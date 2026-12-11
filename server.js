@@ -21,6 +21,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
@@ -45,6 +46,7 @@ function send(res, status, data) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
+    req.setEncoding('utf8');
     req.on('data', (c) => {
       data += c;
       if (data.length > 1e6) {
@@ -116,6 +118,12 @@ route('GET', /^\/api\/stats$/, async () => {
   };
 });
 
+// В запросе для сопоставления нет документов, только массив названий полей.
+route('POST', /^\/api\/documents\/columns$/, async (req) => {
+  const body = await readBody(req);
+  return require('./lib/columns').suggestColumns(body?.columns, require('./lib/gigachat'));
+});
+
 // --- AI-диагност ---
 route('POST', /^\/api\/diagnostics$/, async (req) => {
   const body = await readBody(req);
@@ -124,7 +132,7 @@ route('POST', /^\/api\/diagnostics$/, async (req) => {
     id: store.newId('dg'),
     business: {
       company: str(body.company, 120) || 'Мой бизнес',
-      city: str(body.city, 80) || 'Краснодар',
+      city: str(body.city, 80),
       industry: str(body.industry, 80),
       owner: str(body.owner, 80),
     },
