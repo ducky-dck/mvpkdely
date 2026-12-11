@@ -51,7 +51,9 @@ test('бухгалтер: переводы между своими счетам�
   assert.strictEqual(usn.income, withoutOwn.income);
   assert.strictEqual(usn.excludedTransfers, 300000);
   // возврат покупателю уменьшает доход
-  assert.strictEqual(usn.income, Math.round(usn.incomeGross - usn.refunds));
+  assert.strictEqual(usn.income, Math.round(usn.incomeGross + usn.acquiringFees - usn.refunds));
+  // комиссия банка, удержанная при эквайринге, входит в доход (УСН «доходы»)
+  assert.ok(usn.acquiringFees > 0);
 });
 
 test('бухгалтер: уменьшение налога на взносы — не больше 50%', async () => {

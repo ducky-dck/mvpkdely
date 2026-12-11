@@ -235,17 +235,27 @@ async function viewDiagnosticChat(id) {
           s = await api(`/diagnostics/${id}/answer`, { method: 'POST', body: { answer } });
         } catch (err) {
           toast(err.message, true);
-          s = await api(`/diagnostics/${id}`);
+          try {
+            s = await api(`/diagnostics/${id}`);
+          } catch {
+            // диагностику сбросили или удалили — предлагаем начать заново
+            render(`<div class="card empty"><h2>Диагностика не найдена</h2><p>Возможно, демо-данные были сброшены.</p><a class="btn sun" href="#/diagnostic">Начать новую диагностику</a></div>`);
+            return;
+          }
         }
         draw();
       };
     const demo = document.getElementById('demoAnswer');
     if (demo)
       demo.onclick = async () => {
-        const { answer } = await api(`/diagnostics/${id}/demo-answer`, { method: 'POST' });
-        if (answer) ta.value = answer;
-        else toast('Для этого вопроса примера нет — напишите свой ответ');
-        ta.focus();
+        try {
+          const { answer } = await api(`/diagnostics/${id}/demo-answer`, { method: 'POST' });
+          if (answer) ta.value = answer;
+          else toast('Для этого вопроса примера нет — напишите свой ответ');
+          ta.focus();
+        } catch (err) {
+          toast(err.message, true);
+        }
       };
     const fin = document.getElementById('finishBtn');
     if (fin)
@@ -298,7 +308,7 @@ async function viewReport(id) {
     <div class="stat"><b>${rub(r.pain.lossPerMonth)}</b><span>потери в месяц (оценка владельца)</span></div>
     <div class="stat"><b>${rub(r.economics.monthlySaving)}</b><span>ожидаемая экономия в месяц</span></div>
     <div class="stat"><b>${rub(r.pilot.price)}</b><span>пилот на ${num(r.pilot.durationDays)} дней</span></div>
-    <div class="stat"><b>${r.economics.paybackMonths ?? '—'} мес</b><span>окупаемость пилота</span></div>
+    <div class="stat"><b>${r.economics.paybackMonths != null ? esc(String(r.economics.paybackMonths).replace('.', ',')) : '—'} мес</b><span>окупаемость пилота</span></div>
   </div>
 
   <div class="grid grid-2 section" style="margin-top:1rem">
@@ -545,7 +555,11 @@ async function viewPilot(id) {
   if (isBad) steps[4] = `<div class="st bad">${LABELS[p.status]}</div>`;
   else steps.push('<div class="st">или спор</div>');
 
-  const commission = p.commission ?? Math.round(p.amount * p.commissionRate);
+  const closedNoPay = ['refunded', 'cancelled'].includes(p.status);
+  const commission = closedNoPay ? 0 : p.commission ?? Math.round(p.amount * p.commissionRate);
+  const payoutLabel = closedNoPay
+    ? (p.status === 'refunded' ? `возвращено бизнесу: ${rub(p.amount)}` : 'оплаты не было')
+    : p.payout === null ? 'исполнитель получит' : 'выплачено исполнителю';
   render(`
   <a class="btn ghost" href="#/pilots">← Все пилоты</a>
   <div class="row"><h1 style="margin:0">${esc(p.title)}</h1><span class="spacer"></span>${statusBadge(p)}</div>
@@ -558,8 +572,8 @@ async function viewPilot(id) {
   <div class="money section" style="margin-top:1rem">
     <div class="stat"><b>${rub(p.amount)}</b><span>сумма пилота</span></div>
     <div class="stat"><b>${rub(p.escrowBalance)}</b><span>удерживается в эскроу</span></div>
-    <div class="stat"><b>${rub(commission)}</b><span>комиссия ${Math.round(p.commissionRate * 100)}%${p.commission === null ? ' (после приёмки)' : ''}</span></div>
-    <div class="stat"><b>${rub(p.payout ?? p.amount - commission)}</b><span>${p.payout === null ? 'исполнитель получит' : 'выплачено исполнителю'}</span></div>
+    <div class="stat"><b>${rub(commission)}</b><span>комиссия ${Math.round(p.commissionRate * 100)}%${closedNoPay ? ' (не удерживалась)' : p.commission === null ? ' (после приёмки)' : ''}</span></div>
+    <div class="stat"><b>${rub(closedNoPay ? 0 : p.payout ?? p.amount - commission)}</b><span>${payoutLabel}</span></div>
   </div>
 
   <div id="actions" class="section"></div>
@@ -580,6 +594,8 @@ async function viewPilot(id) {
     </div>
   </div>`);
   renderActions(p);
+  const cur = document.querySelector('.stepper .now, .stepper .bad');
+  if (cur) cur.parentElement.scrollLeft = cur.offsetLeft - 16; // текущий шаг виден и на телефоне
   if (window.renderPilotAgents) window.renderPilotAgents(p);
 }
 

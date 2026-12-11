@@ -128,3 +128,83 @@ test('API: сквозной путь от диагностики до приня
     server.close();
   }
 });
+
+test('регресс: кривой URL не роняет сервер', async () => {
+  const server = createServer().listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const bad = await fetch(`${base}/%`);
+    assert.strictEqual(bad.status, 400);
+    const ok = await fetch(`${base}/api/health`);
+    assert.strictEqual(ok.status, 200);
+  } finally {
+    server.close();
+  }
+});
+
+test('регресс: ответ модели приводится к типам, HTML и мусор не проходят', () => {
+  const session = {
+    business: { company: 'X' },
+    answers: diagnostic.QUESTION_PLAN.map((q, i) => ({ question: q.text, topic: q.topic, answer: diagnostic.DEMO_ANSWERS[i] })),
+  };
+  const base = diagnostic.buildReportOffline(session);
+  const r = diagnostic.normalizeReport(
+    {
+      economics: { paybackMonths: '<img src=x onerror=alert(1)>', monthlySaving: '9 000 000 ₽' },
+      pilot: { price: 'бесплатно' },
+      kpis: [{ name: 'Списания', baseline: '9%', target: '6%', unit: '%' }],
+      brief: { integrations: 'iiko' },
+      onePager: { steps: 'шаг' },
+    },
+    base
+  );
+  assert.strictEqual(typeof r.economics.paybackMonths, 'number');
+  assert.ok(r.economics.monthlySaving <= base.pain.lossPerMonth, 'экономия не больше потерь');
+  assert.strictEqual(r.pilot.price, base.pilot.price);
+  assert.deepStrictEqual(r.kpis[0], { name: 'Списания', baseline: 9, target: 6, unit: '%' });
+  assert.ok(Array.isArray(r.brief.integrations) && Array.isArray(r.onePager.steps));
+});
+
+test('регресс: ошибка при сдаче не портит KPI, лимиты на ввод', () => {
+  const db = store.reset();
+  const ex = db.executors[0];
+  assert.throws(() => pilots.createPilot(db, store.newId, { executor: ex, amount: 1e300, durationDays: 30, kpis: [{ name: 'K', baseline: 1, target: 2 }] }), /10 000 000/);
+  assert.throws(() => pilots.createPilot(db, store.newId, { executor: ex, amount: 50000, durationDays: 30, kpis: [{ name: 'K', baseline: 'x', target: 2 }] }), /числа/);
+  const p = pilots.createPilot(db, store.newId, { executor: ex, amount: 50000, durationDays: 30, kpis: [{ name: 'K', baseline: 10, target: 5 }, { name: 'L', baseline: 1, target: 2 }] });
+  pilots.transition(db, store.newId, p, 'pay');
+  pilots.transition(db, store.newId, p, 'start');
+  assert.throws(() => pilots.transition(db, store.newId, p, 'submit', { kpiActuals: [4] }), /всех KPI/);
+  assert.strictEqual(p.kpis[0].actual, undefined);
+  assert.strictEqual(p.status, 'in_progress');
+  assert.throws(() => {
+    pilots.transition(db, store.newId, p, 'submit', { kpiActuals: [4, 3] });
+    pilots.transition(db, store.newId, p, 'dispute', { reason: '   ' });
+  }, /причину спора/);
+});
+
+test('регресс: «Создать следующий пилот» не плодит дубли', async () => {
+  store.reset();
+  const server = createServer().listen(0);
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  const call = async (p, body) => {
+    const res = await fetch(base + p, body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    const data = await res.json();
+    if (!res.ok) throw new Error(`${p}: ${data.error}`);
+    return data;
+  };
+  try {
+    let s = await call('/diagnostics', { company: 'Хлебный двор' });
+    for (const answer of diagnostic.DEMO_ANSWERS) s = await call(`/diagnostics/${s.id}/answer`, { answer });
+    s = await call(`/diagnostics/${s.id}/finish`, {});
+    const m = await call(`/diagnostics/${s.id}/matches`);
+    let p = await call('/pilots', { diagnosticId: s.id, executorId: m[0].executor.id });
+    for (const a of ['pay', 'start']) p = await call(`/pilots/${p.id}/${a}`, {});
+    p = await call(`/pilots/${p.id}/submit`, { kpiActuals: p.kpis.map((k) => k.target) });
+    p = await call(`/pilots/${p.id}/accept`, { stars: 5 });
+    const n1 = await call(`/pilots/${p.id}/scaling/next`, {});
+    const n2 = await call(`/pilots/${p.id}/scaling/next`, {});
+    assert.strictEqual(n1.id, n2.id);
+  } finally {
+    server.close();
+  }
+});

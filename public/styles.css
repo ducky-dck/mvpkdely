@@ -15,6 +15,7 @@
   font-size: 16px;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -186,6 +187,14 @@ tr.review td { background: #fff8e6; }
 @media (max-width: 760px) {
   .stage-flow { grid-template-columns: 1fr; }
   .stage-col + .stage-col .stage-head::before { content: "↓"; }
+  /* таблица операций бухгалтера — карточками */
+  table.ops thead { display: none; }
+  table.ops, table.ops tbody, table.ops tr, table.ops td { display: block; width: 100%; }
+  table.ops tr { border-bottom: 1px solid var(--line); padding: .5rem 0; display: grid; grid-template-columns: 1fr auto; gap: .2rem .6rem; }
+  table.ops td { border: 0; padding: 0; }
+  table.ops td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  table.ops td.amount { grid-column: 2; grid-row: 1; }
+  table.ops td:nth-child(4) { grid-column: 1 / -1; }
   .hero { grid-template-columns: 1fr; }
   .topbar { flex-wrap: wrap; gap: .5rem; }
   .nav { order: 3; width: 100%; margin-left: 0; justify-content: space-between; }

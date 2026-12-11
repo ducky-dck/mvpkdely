@@ -324,6 +324,9 @@ route('POST', /^\/api\/pilots\/([\w-]+)\/scaling\/next$/, async (req, [id]) => {
   const p = findOr404(db.pilots, id, 'Пилот');
   if (p.status !== 'accepted') throw new HttpError(409, 'Сначала примите пилот');
   const diag = p.diagnosticId ? db.diagnostics.find((d) => d.id === p.diagnosticId) : null;
+  // повторное нажатие не плодит дубли: возвращаем уже созданный следующий пилот
+  const existing = db.pilots.find((x) => x.parentPilotId === p.id && x.status !== 'cancelled');
+  if (existing) return pilotView(db, existing);
   const f = agents.scalingFacts(p, diag, db);
   if (!f.next?.executorId) throw new HttpError(409, 'Нет данных диагностики для следующего пилота');
   const next = pilots.createPilot(db, store.newId, {
@@ -356,8 +359,15 @@ route('POST', /^\/api\/reset$/, async () => {
 
 // ---------- статика ----------
 function serveStatic(req, res, pathname) {
-  let file = path.normalize(path.join(PUBLIC_DIR, decodeURIComponent(pathname)));
-  if (!file.startsWith(PUBLIC_DIR)) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    res.writeHead(400);
+    return res.end();
+  }
+  let file = path.normalize(path.join(PUBLIC_DIR, decoded));
+  if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) {
     res.writeHead(403);
     return res.end();
   }
@@ -368,8 +378,15 @@ function serveStatic(req, res, pathname) {
 
 function createServer() {
   return http.createServer(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost');
-    if (!pathname.startsWith('/api/')) return serveStatic(req, res, pathname);
+    let pathname;
+    try {
+      ({ pathname } = new URL(req.url, 'http://localhost'));
+      if (!pathname.startsWith('/api/')) return serveStatic(req, res, pathname);
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) res.writeHead(400);
+      return res.end();
+    }
     for (const r of routes) {
       if (r.method !== req.method) continue;
       const m = pathname.match(r.pattern);

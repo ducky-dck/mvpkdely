@@ -128,7 +128,7 @@ function drawAccountant(r) {
     .map(
       (o) => `<tr class="${o.source === 'needs_review' ? 'review' : ''}"><td class="nowrap">${esc(new Date(o.date).toLocaleDateString('ru-RU'))}</td>
       <td><div>${esc(o.counterparty)}</div><div class="small muted">${esc(o.purpose)}</div></td>
-      <td class="nowrap" style="text-align:right;color:${o.amount < 0 ? 'var(--danger)' : 'var(--ok)'}">${o.amount < 0 ? '−' : '+'}${rub(Math.abs(o.amount))}</td>
+      <td class="nowrap amount" style="text-align:right;color:${o.amount < 0 ? 'var(--danger)' : 'var(--ok)'}">${o.amount < 0 ? '−' : '+'}${rub(Math.abs(o.amount))}</td>
       <td>${esc(o.categoryName || '')}<div>${src(o)}</div></td></tr>`
     )
     .join('');
@@ -166,7 +166,7 @@ function drawAccountant(r) {
   </div>
   <section class="section"><h2>Черновики документов</h2><div class="grid grid-2">${drafts}</div></section>
   <section class="section"><h2>Операции по статьям</h2>
-    <div class="card"><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Контрагент и назначение</th><th style="text-align:right">Сумма</th><th>Статья</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="card"><div class="table-wrap"><table class="ops"><thead><tr><th>Дата</th><th>Контрагент и назначение</th><th style="text-align:right">Сумма</th><th>Статья</th></tr></thead><tbody>${rows}</tbody></table></div></div>
   </section>`;
 }
 
@@ -195,10 +195,11 @@ window.renderPilotAgents = async function renderPilotAgents(p) {
     <div class="row"><span class="role">Агент · стадия «Пилот»</span></div>
     <div class="row"><h3 style="margin:0">Куратор пилота</h3><span class="spacer"></span><span id="curSrc"></span></div>
     <div class="row" style="margin-top:.6rem">
+      <span ${['in_progress', 'submitted'].includes(p.status) ? '' : 'hidden'} class="row" style="gap:.4rem">
       <label for="asOf" class="small" style="margin:0">Посмотреть на дату:</label>
       <select id="asOf" style="width:auto;min-height:40px">
         <option value="today">сегодня</option><option value="mid">середина срока</option><option value="pre_deadline">за 3 дня до дедлайна</option>
-      </select>
+      </select></span>
       <button class="btn" id="askCurator">Спросить куратора</button>
       ${['submitted', 'disputed', 'accepted'].includes(p.status) ? '<button class="btn secondary" id="actBtn">Черновик акта приёмки</button>' : ''}
     </div>
@@ -215,8 +216,8 @@ window.renderPilotAgents = async function renderPilotAgents(p) {
       const lvl = { low: 'ok', medium: 'warn', high: 'bad' }[c.risk.level];
       document.getElementById('curOut').className = '';
       document.getElementById('curOut').innerHTML = `
-        <div class="row small"><span class="muted">${esc(c.asOfLabel)} · день ${c.day} из ${c.totalDays} · до дедлайна ${Math.max(0, c.daysLeft)} дн.</span></div>
-        <div class="progress" style="margin:.4rem 0"><i style="width:${c.progressPct}%"></i></div>
+        ${c.timeless ? '' : `<div class="row small"><span class="muted">${esc(c.asOfLabel)} · день ${c.day} из ${c.totalDays} · до дедлайна ${Math.max(0, c.daysLeft)} дн.</span></div>
+        <div class="progress" style="margin:.4rem 0"><i style="width:${c.progressPct}%"></i></div>`}
         <p>${esc(c.summary)}</p>
         <p class="small">Риск срыва: <span class="badge ${lvl}">${esc(c.risk.label)}</span> ${c.risk.reasons.map(esc).join('; ')}</p>
         ${c.reminders.length ? `<b class="small">Напоминания</b><ul class="clean small">${c.reminders.map((r) => `<li><b>${esc(r.to)}</b>${r.when ? ` · ${esc(r.when)}` : ''}: ${esc(r.text)}</li>`).join('')}</ul>` : ''}
