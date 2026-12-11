@@ -60,12 +60,13 @@ test('Нулевые потери, часы и оценка в рублях бе
   assert.equal(diagnostic.buildReportOffline(session('Кафе','Заказы','3 часа','10 000')).pain.lossPerMonth,10000);
 });
 
-test('Пример пекарни ведёт к прогнозу спроса, примеры выписки не требуются', () => {
+test('Пример пекарни ведёт к сверке документов, нужны заказы и накладные', () => {
   const s = session(...diagnostic.DEMO_ANSWERS);
   const r = diagnostic.buildReportOffline(s);
-  assert.equal(setup.detect(r,s.business,s.answers),'inventory');
+  assert.equal(setup.detect(r,s.business,s.answers),'documents');
   assert.match(r.brief.integrations.join(' '),/iiko/);
   assert.doesNotMatch(setup.brief('inventory',{}),/выписк/);
+  assert.ok(setup.templates.documents.some(([name]) => name === 'invoice'));
 });
 
 const sample = name => require('node:fs').readFileSync(require('node:path').join(__dirname,'..','public','templates',name+'.csv'),'utf8');

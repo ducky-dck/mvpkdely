@@ -38,22 +38,22 @@ function demoSession() {
   };
 }
 
-test('офлайн-отчёт: боль про списания, гипотеза X/Y, 3 KPI, бриф с тегами', () => {
+test('офлайн-отчёт: боль про ручную сверку накладных, гипотеза X/Y, 3 KPI, бриф с тегами', () => {
   const r = diagnostic.buildReportOffline(demoSession());
   assert.match(r.hypothesis, /^Автоматизируем .+ экономим/);
-  assert.match(r.pain.title, /списан/i);
+  assert.strictEqual(r.scenarioKey, 'documents');
   assert.strictEqual(r.industry, 'HoReCa');
   assert.strictEqual(r.kpis.length, 3);
-  assert.ok(r.brief.tags.includes('прогноз спроса'));
+  assert.ok(r.brief.tags.includes('распознавание документов'));
   assert.ok(r.pilot.price <= 300000, 'цена пилота в пределах бюджета владельца');
   assert.ok(r.economics.monthlySaving > 0);
 });
 
-test('матчинг: под задачу пекарни первым идёт исполнитель по прогнозу спроса', () => {
+test('матчинг: под сверку накладных пекарни первым идёт исполнитель по документам', () => {
   const db = store.reset();
   const r = diagnostic.buildReportOffline(demoSession());
   const m = match(r, db.executors, db.cases);
-  assert.strictEqual(m[0].executor.id, 'ex-kuban-data');
+  assert.strictEqual(m[0].executor.id, 'ex-docrobot');
   assert.ok(m[0].score > m[m.length - 1].score);
 });
 

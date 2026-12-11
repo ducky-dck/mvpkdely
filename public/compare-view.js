@@ -4,8 +4,8 @@
   const amount = n => (n/100).toLocaleString('ru-RU',{style:'currency',currency:'RUB'});
   const header = 'Артикул;Наименование;Количество;Цена;Сумма';
   const examples = [
-    [header,'L-100;Короб 40×30;100;38;3800','L-210;Плёнка;12;420;5040','L-321;Скотч;30;85;2550','L-406;Палета;8;900;7200'].join('\n'),
-    [header,'L-100;Короб 40×30;100;38;3800','L-210;Плёнка;12;460;5520','L-321;Скотч;28;85;2380','L-705;Доставка;1;1500;1500'].join('\n')
+    [header,'P-100;Коробка для торта 30×30;100;38;3800','P-210;Плёнка пищевая 300 м;12;420;5040','P-321;Пакет крафт, уп. 100 шт.;30;85;2550','P-406;Сахар 10 кг;8;900;7200'].join('\n'),
+    [header,'P-100;Коробка для торта 30×30;100;38;3800','P-210;Плёнка пищевая 300 м;12;460;5520','P-321;Пакет крафт, уп. 100 шт.;28;85;2380','P-705;Доставка;1;1500;1500'].join('\n')
   ];
   function download(name, text, type) {
     const link=document.createElement('a');
@@ -16,7 +16,7 @@
   function editor(label, i) {
     return '<div class="card sheet"><label for="sheet'+i+'">'+label+'</label>'+
         '<input type="file" id="file'+i+'" aria-label="Загрузить '+(i===0?'заказ':'накладную')+'" accept=".csv,.tsv,.txt">'+
-        '<textarea spellcheck="false" id="sheet'+i+'" placeholder="'+header+'&#10;L-100;Короб;100;38;3800" rows="6"></textarea></div>';
+        '<textarea spellcheck="false" id="sheet'+i+'" placeholder="'+header+'&#10;P-100;Коробка для торта;100;38;3800" rows="6"></textarea></div>';
   }
   const describe = row => row ? '<div>'+esc(R.units(row.qty))+' × '+esc(amount(row.price))+'</div><b>'+esc(amount(row.total))+'</b>'+
     (row.total!==row.calculated ? '<div class="diff">По расчёту '+esc(amount(row.calculated))+'</div>' : '') : 'Нет позиции';
@@ -75,7 +75,7 @@
       finally{busy(btn,false);}
     };
     el('clear').onclick=()=>{set(0,'');set(1,'');sheets[0].focus();};
-    el('template').onclick=()=>download('shablon.csv','\uFEFF'+header+'\r\nL-100;Короб;100;38;3800','text/csv');
+    el('template').onclick=()=>download('shablon.csv','\uFEFF'+header+'\r\nP-100;Коробка для торта;100;38;3800','text/csv');
     function showMapping(index) {
       let columns;
       try {columns=R.parseTable(sheets[index].value)[0];} catch { return; }
