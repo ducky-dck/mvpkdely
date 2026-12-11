@@ -9,6 +9,7 @@ const diagnostic = require('./lib/diagnostic');
 const { match } = require('./lib/matching');
 const pilots = require('./lib/pilots');
 const agents = require('./lib/agents');
+const auth = require('./lib/auth');
 let accountant = null;
 try {
   accountant = require('./lib/accountant');
@@ -130,6 +131,7 @@ route('POST', /^\/api\/diagnostics$/, async (req) => {
     answers: [],
     current: null,
     report: null,
+    ownerId: auth.userFromRequest(db, req)?.id || null,
     createdAt: new Date().toISOString(),
   };
   session.current = await diagnostic.nextQuestion(session);
@@ -219,6 +221,7 @@ route('POST', /^\/api\/pilots$/, async (req) => {
     kpis: body.kpis ?? diag?.report?.kpis,
     title: body.title ? str(body.title, 200) : undefined,
   });
+  pilot.ownerId = auth.userFromRequest(db, req)?.id || diag?.ownerId || null;
   store.save();
   return pilotView(db, pilot);
 });
@@ -353,6 +356,63 @@ route('POST', /^\/api\/accountant\/run$/, async (req) => {
   return { ...result, aiMode: config.gigachat.enabled ? 'gigachat' : 'offline' };
 });
 
+// ---------- аккаунты ----------
+route('POST', /^\/api\/auth\/register$/, async (req, _p, res) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  let user;
+  try {
+    user = auth.register(db, store.newId, body);
+  } catch (e) {
+    auth.noteFail(req);
+    throw e;
+  }
+  auth.noteSuccess(req);
+  res.setHeader('Set-Cookie', auth.sessionCookie(req, auth.createSession(db, user)));
+  store.save();
+  return { user: auth.publicUser(user) };
+});
+
+route('POST', /^\/api\/auth\/login$/, async (req, _p, res) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  let user;
+  try {
+    user = auth.login(db, body);
+  } catch (e) {
+    auth.noteFail(req);
+    throw e;
+  }
+  auth.noteSuccess(req);
+  res.setHeader('Set-Cookie', auth.sessionCookie(req, auth.createSession(db, user)));
+  store.save();
+  return { user: auth.publicUser(user) };
+});
+
+route('POST', /^\/api\/auth\/logout$/, async (req, _p, res) => {
+  const db = store.get();
+  auth.destroySession(db, req);
+  store.save();
+  res.setHeader('Set-Cookie', auth.clearCookie(req));
+  return { ok: true };
+});
+
+route('GET', /^\/api\/auth\/me$/, async (req) => ({ user: auth.publicUser(auth.userFromRequest(store.get(), req)) }));
+
+route('GET', /^\/api\/me\/overview$/, async (req) => {
+  const db = store.get();
+  const user = auth.userFromRequest(db, req);
+  if (!user) throw new HttpError(401, 'Войдите в кабинет');
+  const diagnostics = db.diagnostics
+    .filter((d) => d.ownerId === user.id)
+    .map((d) => ({ id: d.id, company: d.business.company, createdAt: d.createdAt, answered: d.answers.length, hypothesis: d.report?.hypothesis || null }))
+    .reverse();
+  const myPilots = db.pilots.filter((p) => p.ownerId === user.id).map((p) => pilotView(db, p)).reverse();
+  return { user: auth.publicUser(user), diagnostics, pilots: myPilots };
+});
+
 route('POST', /^\/api\/reset$/, async () => {
   store.reset();
   return { ok: true };
@@ -393,7 +453,7 @@ function createServer() {
       const m = pathname.match(r.pattern);
       if (!m) continue;
       try {
-        return send(res, 200, await r.handler(req, m.slice(1)));
+        return send(res, 200, await r.handler(req, m.slice(1), res));
       } catch (e) {
         const status = e.status || 500;
         if (status >= 500) console.error(e);

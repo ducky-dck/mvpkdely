@@ -68,7 +68,7 @@ async function router() {
   const path = location.hash.replace(/^#/, '') || '/';
   const section = path.split('/')[1] || '';
   document.querySelectorAll('[data-nav]').forEach((a) => {
-    const map = { report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' };
+    const map = { report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots', register: 'login' };
     a.classList.toggle('active', a.dataset.nav === (map[section] || section));
   });
   for (const [re, view] of routes) {
