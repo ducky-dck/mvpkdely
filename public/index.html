@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f3d3e">
+  <title>IQarium — ИИ для малого бизнеса без ТЗ</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="logo" aria-label="IQarium, на главную">
+      <img src="/favicon.svg" alt="" width="28" height="28"> IQarium
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#/diagnostic" data-nav="diagnostic">Диагностика</a>
+      <a href="#/executors" data-nav="executors">Исполнители</a>
+      <a href="#/pilots" data-nav="pilots">Пилоты</a>
+    </nav>
+    <span class="ai-badge" id="aiBadge" title="Режим AI">…</span>
+  </header>
+
+  <main id="app" class="container" tabindex="-1"></main>
+
+  <footer class="footer no-print">
+    <span>IQarium · прототип хакатона · оплата имитируется, реальных платежей нет</span>
+    <button class="link-btn" id="resetBtn" type="button">Сбросить демо-данные</button>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
