@@ -173,7 +173,9 @@ async function viewCabinet() {
   ].filter(Boolean);
   render(`
   <section class="cabinet">
-    <p class="greet">${hello}${chips.length ? ', у вас ' + chips.join(' ') : ' — начните с диагностики: она займёт около 5 минут. <a class="chip blue" href="#/diagnostic">Новая диагностика</a>'}</p>
+    <p class="greet">${hello}${chips.length ? ', у вас ' + chips.join(' ') : user.role === 'executor'
+      ? ' — заполните профиль, и платформа будет предлагать вам пилоты. <a class="chip blue" href="#/executors">Каталог исполнителей</a>'
+      : ' — пройдите опрос или сверьте накладную на примере. <a class="chip blue" href="#/diagnostic">Пройти опрос</a> <a class="chip amber" href="#/compare">Сверка поставки</a>'}</p>
     <div class="ov-stats">
       <a class="ov-card" href="#/diagnostic"><span>Диагностики</span><b>${diagnostics.length}</b><small>${diagnostics.filter((d) => d.hypothesis).length} с результатом</small></a>
       <a class="ov-card" href="#/pilots"><span>Пилоты в работе</span><b>${active.length}</b><small>всего ${pilots.length}</small></a>
