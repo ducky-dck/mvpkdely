@@ -131,7 +131,6 @@ const HOW_STEPS = [
 ];
 
 async function viewHome() {
-  const s = await api('/stats');
   const examples = [
     ['Сверить накладную', 'Загрузите две таблицы и получите список расхождений и письмо поставщику.', '#/compare'],
     ['Разобрать выписку', 'Посмотрите, как помощник распределяет операции на тестовой выписке.', '#/agents/accountant'],
@@ -188,22 +187,44 @@ async function viewHome() {
     </div>
   </section>
 
-  <section class="section grid grid-4">
-    <div class="stat"><b>${s.executors}</b><span>исполнителей в каталоге</span></div>
-    <div class="stat"><b>${s.cases}</b><span>кейсов, подтверждённых KPI</span></div>
-    <div class="stat"><b>${s.pilotsAccepted}</b><span>принятых пилотов</span></div>
-    <div class="stat"><b>${rub(s.inEscrow)}</b><span>сейчас в эскроу</span></div>
+  <section class="flow reveal" aria-labelledby="flowTitle">
+    <h2 id="flowTitle">От задачи до результата</h2>
+    <ol class="flow-steps">
+      ${HOME_FLOW.map(([t, href], i) => `<li style="--i:${i}"><a class="flow-pill" href="${href}"><span class="n">${i + 1}</span>${esc(t)}</a></li>`).join('')}
+    </ol>
   </section>
 
-  <section class="section">
-    <div class="card soft">
-      <div class="row"><div><h3 style="margin:0">Агент на каждой стадии</h3>
-        <p class="muted small" style="margin:.3rem 0 0">Диагност → куратор пилота → агент масштабирования. Плюс агенты-функции (помощник бухгалтера) и маркетплейс агентов исполнителей по подписке.</p></div>
-        <span class="spacer"></span><a class="btn secondary" href="#/agents">Мои агенты</a></div>
-    </div>
-    <p class="small muted" style="margin-top:1rem">Для бизнеса бесплатно. Комиссия ${Math.round(state.config.commissionRate * 100)}% удерживается из эскроу только после приёмки пилота по KPI.</p>
-  </section>`);
+  <section class="cta-band" aria-labelledby="ctaTitle">
+    <h2 id="ctaTitle">Начните с одной задачи</h2>
+    <p>Разберём, где ИИ может помочь, и предложим первый шаг.</p>
+    <a class="cta-btn" href="#/diagnostic">Пройти диагностику
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+  </section>
+  <p class="small muted commission">Для бизнеса бесплатно. Комиссия ${Math.round(state.config.commissionRate * 100)}% удерживается из эскроу только после приёмки пилота по KPI.</p>`);
   initHowSlides();
+  initReveal();
+}
+
+const HOME_FLOW = [
+  ['Диагностика', '#/diagnostic'],
+  ['Подбор исполнителя', '#/executors'],
+  ['Пилот с KPI', '#/pilot/pl-hist-3'],
+  ['Приёмка результата', '#/pilots'],
+];
+
+// Блоки с классом .reveal получают .in-view, когда появляются на экране (анимация плашек).
+function initReveal() {
+  const els = document.querySelectorAll('#app .reveal');
+  if (!('IntersectionObserver' in window)) return els.forEach((el) => el.classList.add('in-view'));
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) {
+        e.target.classList.add('in-view');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.25 });
+  els.forEach((el) => io.observe(el));
 }
 
 // Шаги в карточке первого экрана и вкладки над слайдами переключают одну карусель.
@@ -854,6 +875,9 @@ async function init() {
     setTimeout(scrollToHow, 350);
   };
   window.addEventListener('hashchange', router);
+  const onScroll = () => document.body.classList.toggle('scrolled', window.scrollY > 24);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
   // ждём, пока станет ясно, вошёл ли пользователь (auth.js): от этого зависит шапка
   if (typeof authReady !== 'undefined') await authReady.catch(() => {});
   router();

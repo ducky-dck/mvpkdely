@@ -213,3 +213,6 @@ body.is-auth .cabinet .list li::before { content: ""; position: absolute; left: 
 }
 
 body.is-auth .dup-title { display: none; }
+
+/* iOS увеличивает страницу при фокусе на поле мельче 16px */
+@media (max-width: 900px) { .sb-search input { font-size: 16px; } }
