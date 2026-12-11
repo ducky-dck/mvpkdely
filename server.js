@@ -8,6 +8,13 @@ const store = require('./lib/store');
 const diagnostic = require('./lib/diagnostic');
 const { match } = require('./lib/matching');
 const pilots = require('./lib/pilots');
+const agents = require('./lib/agents');
+let accountant = null;
+try {
+  accountant = require('./lib/accountant');
+} catch (e) {
+  console.warn('[server] модуль помощника бухгалтера не загружен:', e.message);
+}
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -227,6 +234,119 @@ route('POST', /^\/api\/pilots\/([\w-]+)\/(pay|start|submit|accept|dispute|resolv
   pilots.transition(db, store.newId, p, action, body);
   store.save();
   return pilotView(db, p);
+});
+
+// --- Агенты ---
+function agentView(db, a) {
+  const executor = a.executorId ? db.executors.find((e) => e.id === a.executorId) : null;
+  const connected = a.kind !== 'market' || db.agentConnections.some((c) => c.agentId === a.id);
+  return { ...a, executorName: executor?.name || null, connected };
+}
+
+route('GET', /^\/api\/agents$/, async () => {
+  const db = store.get();
+  return {
+    stages: agents.STAGES,
+    builtin: agents.BUILTIN_AGENTS.map((a) => agentView(db, a)),
+    market: db.agents.map((a) => agentView(db, a)),
+    stats: {
+      activePilots: db.pilots.filter((p) => ['created', 'paid_escrow', 'in_progress', 'submitted', 'disputed'].includes(p.status)).length,
+      acceptedPilots: db.pilots.filter((p) => p.status === 'accepted').length,
+      diagnostics: db.diagnostics.filter((d) => d.report).length,
+    },
+  };
+});
+
+route('POST', /^\/api\/agents$/, async (req) => {
+  // Исполнитель публикует своего агента как продукт по подписке
+  const body = await readBody(req);
+  const db = store.get();
+  const executor = findOr404(db.executors, body.executorId, 'Исполнитель');
+  const name = str(body.name, 80);
+  const role = str(body.role, 400);
+  const priceMonth = Math.round(Number(body.priceMonth));
+  if (!name || !role) throw new HttpError(400, 'Укажите название и что делает агент');
+  if (!Number.isFinite(priceMonth) || priceMonth < 0 || priceMonth > 500000) throw new HttpError(400, 'Цена подписки — от 0 до 500 000 ₽ в месяц');
+  const list = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map((x) => str(x, 120)).filter(Boolean).slice(0, 8);
+  const agent = {
+    id: store.newId('mkt'),
+    name,
+    kind: 'market',
+    stage: 'scaling',
+    executorId: executor.id,
+    role,
+    sees: list(body.sees),
+    can: list(body.can),
+    kpi: list(body.kpi),
+    human: str(body.human, 200) || 'Бизнес подтверждает действия агента',
+    priceMonth,
+    tags: executor.tags.slice(0, 4),
+    publishedAt: new Date().toISOString(),
+  };
+  db.agents.push(agent);
+  store.save();
+  return agentView(db, agent);
+});
+
+route('POST', /^\/api\/agents\/([\w-]+)\/(connect|disconnect)$/, async (req, [id, action]) => {
+  const db = store.get();
+  const a = findOr404(db.agents, id, 'Агент');
+  db.agentConnections = db.agentConnections.filter((c) => c.agentId !== a.id);
+  if (action === 'connect') db.agentConnections.push({ agentId: a.id, at: new Date().toISOString(), note: 'Подписка имитируется' });
+  store.save();
+  return agentView(db, a);
+});
+
+route('POST', /^\/api\/pilots\/([\w-]+)\/curator$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  return agents.curate(p, db.executors.find((e) => e.id === p.executorId), { asOf: str(body.asOf, 40) });
+});
+
+route('GET', /^\/api\/pilots\/([\w-]+)\/act$/, async (req, [id]) => {
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  if (!['submitted', 'disputed', 'accepted'].includes(p.status)) throw new HttpError(409, 'Акт готовится после сдачи результата');
+  return agents.actDraft(p, db.executors.find((e) => e.id === p.executorId));
+});
+
+route('GET', /^\/api\/pilots\/([\w-]+)\/scaling$/, async (req, [id]) => {
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  if (p.status !== 'accepted') throw new HttpError(409, 'Агент масштабирования работает после приёмки пилота');
+  const diag = p.diagnosticId ? db.diagnostics.find((d) => d.id === p.diagnosticId) : null;
+  return agents.scale(p, diag, db);
+});
+
+route('POST', /^\/api\/pilots\/([\w-]+)\/scaling\/next$/, async (req, [id]) => {
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  if (p.status !== 'accepted') throw new HttpError(409, 'Сначала примите пилот');
+  const diag = p.diagnosticId ? db.diagnostics.find((d) => d.id === p.diagnosticId) : null;
+  const f = agents.scalingFacts(p, diag, db);
+  if (!f.next?.executorId) throw new HttpError(409, 'Нет данных диагностики для следующего пилота');
+  const next = pilots.createPilot(db, store.newId, {
+    diagnostic: diag,
+    executor: db.executors.find((e) => e.id === f.next.executorId),
+    amount: f.next.price,
+    durationDays: f.next.durationDays,
+    kpis: f.next.kpis,
+    title: f.next.title,
+  });
+  next.hypothesis = `Следующий шаг после пилота «${p.title}»: ${f.next.x}.`;
+  next.parentPilotId = p.id;
+  next.history[0].note = 'Карточка создана агентом масштабирования';
+  store.save();
+  return pilotView(db, next);
+});
+
+route('POST', /^\/api\/accountant\/run$/, async (req) => {
+  const body = await readBody(req);
+  if (!accountant) throw new HttpError(503, 'Модуль «Помощник бухгалтера» недоступен');
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today || '') ? body.today : new Date().toISOString().slice(0, 10);
+  const result = await accountant.run({ today, classify: config.gigachat.enabled ? agents.accountantClassify : undefined });
+  return { ...result, aiMode: config.gigachat.enabled ? 'gigachat' : 'offline' };
 });
 
 route('POST', /^\/api\/reset$/, async () => {

@@ -167,7 +167,25 @@ details summary { cursor: pointer; font-weight: 600; padding: .3rem 0; }
 .onepager .block { margin-top: 1rem; }
 .onepager .block h3 { color: var(--brand-2); font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .3rem; }
 
+/* --- агенты --- */
+.stage-flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1rem; }
+.stage-col { display: flex; flex-direction: column; gap: .6rem; }
+.stage-head { display: flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--brand); }
+.stage-num { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--sun); display: grid; place-items: center; font-size: .85rem; }
+.stage-col + .stage-col .stage-head::before { content: "→"; color: var(--muted); margin-right: .2rem; }
+.agent-card details { margin: .2rem 0 .6rem; }
+.agent-panel { border-left: 4px solid var(--mint); }
+.warn-banner { background: #fdf0d3; color: #8a5a00; }
+.draft { border-style: dashed; }
+pre.doc { white-space: pre-wrap; font: .85rem/1.5 ui-monospace, Menlo, Consolas, monospace; background: #faf9f5; border: 1px solid var(--line); border-radius: 10px; padding: .8rem; overflow-x: auto; }
+tr.review td { background: #fff8e6; }
+.nowrap { white-space: nowrap; }
+.doc-dialog { width: min(760px, 94vw); border: 0; border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.doc-dialog::backdrop { background: rgba(20, 33, 31, .45); }
+
 @media (max-width: 760px) {
+  .stage-flow { grid-template-columns: 1fr; }
+  .stage-col + .stage-col .stage-head::before { content: "↓"; }
   .hero { grid-template-columns: 1fr; }
   .topbar { flex-wrap: wrap; gap: .5rem; }
   .nav { order: 3; width: 100%; margin-left: 0; justify-content: space-between; }

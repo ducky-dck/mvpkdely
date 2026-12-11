@@ -122,6 +122,11 @@ async function viewHome() {
       <div class="card"><h3>Пилот с KPI</h3><p class="muted small">Срок, KPI и сумма в одной карточке. Деньги ждут в эскроу банка-партнёра.</p></div>
       <div class="card"><h3>Приёмка → кейс</h3><p class="muted small">KPI достигнуты — исполнитель получает оплату, а результат становится его подтверждённым кейсом.</p></div>
     </div>
+    <div class="card section agent-panel" style="margin-top:1rem">
+      <div class="row"><div><h3 style="margin:0">Агент на каждой стадии</h3>
+        <p class="muted small" style="margin:.3rem 0 0">Диагност → куратор пилота → агент масштабирования. Плюс агенты-функции (помощник бухгалтера) и маркетплейс агентов исполнителей по подписке.</p></div>
+        <span class="spacer"></span><a class="btn secondary" href="#/agents">Мои агенты</a></div>
+    </div>
   </section>`);
 }
 
@@ -402,11 +407,13 @@ async function viewExecutor(id) {
   render(`
   <a class="btn ghost" href="#/executors">← Все исполнители</a>
   ${execCard(e, `<div>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-    <div class="small muted">Команда: ${e.team} чел. · отвечает в среднем за ${e.responseHours} ч · отрасли: ${e.industries.map(esc).join(', ')}</div>`)}
+    <div class="small muted">Команда: ${e.team} чел. · отвечает в среднем за ${e.responseHours} ч · отрасли: ${e.industries.map(esc).join(', ')}</div>
+    <div id="publishAgent" class="no-print"></div>`)}
   <div class="section"><h2>Подтверждённые кейсы</h2>
     <p class="small muted">Кейс появляется автоматически, когда бизнес принимает пилот по KPI, а деньги выходят из эскроу.</p>
     <div class="grid grid-2">${e.cases.length ? e.cases.map(caseCard).join('') : '<div class="card empty">Пока нет принятых пилотов</div>'}</div>
   </div>`);
+  if (window.renderPublishAgent) window.renderPublishAgent(e);
 }
 
 async function viewMatches(id) {
@@ -556,6 +563,7 @@ async function viewPilot(id) {
   </div>
 
   <div id="actions" class="section"></div>
+  <div id="pilotAgents" class="section"></div>
 
   <div class="grid grid-2 section">
     <div class="card"><h3>KPI</h3>${kpiTable(p.kpiSummary.kpis, true)}
@@ -572,6 +580,7 @@ async function viewPilot(id) {
     </div>
   </div>`);
   renderActions(p);
+  if (window.renderPilotAgents) window.renderPilotAgents(p);
 }
 
 function renderActions(p) {
