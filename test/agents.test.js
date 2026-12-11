@@ -94,4 +94,6 @@ test('масштабирование без диагностики не выду
   assert.strictEqual(s.hasDiagnostic, false);
   assert.strictEqual(s.annual, 0);
   assert.strictEqual(s.next, null);
+  const text = JSON.stringify(s.proposals || []);
+  assert.ok(!/\d{4,}%/.test(text), 'нет абсурдных процентов окупаемости');
 });

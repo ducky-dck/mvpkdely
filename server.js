@@ -1,5 +1,5 @@
 'use strict';
-// IQarium — MVP. Node.js без внешних зависимостей: `node server.js`.
+// «К делу» — MVP. Node.js без внешних зависимостей: `node server.js`.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -22,6 +22,7 @@ const MIME = {
   '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
   '.json': 'application/json; charset=utf-8',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
@@ -406,7 +407,7 @@ function createServer() {
 if (require.main === module) {
   store.get(); // создаёт data/db.json из сидов при первом запуске
   createServer().listen(config.port, () => {
-    console.log(`IQarium MVP: http://localhost:${config.port}`);
+    console.log(`«К делу» MVP: http://localhost:${config.port}`);
     console.log(
       config.gigachat.enabled
         ? `AI: GigaChat (${config.gigachat.baseUrl}, модель ${config.gigachat.model})`

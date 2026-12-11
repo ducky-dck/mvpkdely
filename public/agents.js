@@ -13,7 +13,7 @@ function agentCard(a, extra = '') {
     <div class="row"><b>${esc(a.name)}</b><span class="spacer"></span>
       ${a.kind === 'market' ? `<span class="badge">${a.priceMonth ? `${rub(a.priceMonth)}/мес` : 'бесплатно'}</span>` : a.connected ? '<span class="badge ok">активен</span>' : ''}
     </div>
-    <div class="small muted">${a.kind === 'market' ? `Автор: ${esc(a.executorName || '')}` : 'Агент IQarium'}</div>
+    <div class="small muted">${a.kind === 'market' ? `Автор: ${esc(a.executorName || '')}` : 'Агент платформы «К делу»'}</div>
     <p class="small" style="margin:.4rem 0">${esc(a.role)}</p>
     <details class="small"><summary>Шаблон агента: что видит, что умеет, KPI</summary>
       <b>Видит</b><ul class="clean">${list(a.sees)}</ul>

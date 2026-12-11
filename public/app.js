@@ -1,5 +1,5 @@
 'use strict';
-// IQarium — клиент без фреймворков. Хеш-маршрутизация, рендер строками с экранированием.
+// «К делу» — клиент без фреймворков. Хеш-маршрутизация, рендер строками с экранированием.
 
 const $app = document.getElementById('app');
 const state = { config: null };
@@ -89,25 +89,40 @@ async function router() {
 // ---------- главная ----------
 async function viewHome() {
   const s = await api('/stats');
+  const examples = [
+    ['Сверять счета с заказами', 'Агент сверяет счета поставщиков с заказами и находит расхождения до оплаты.'],
+    ['Разбирать входящие заявки', 'Заявки из почты, сайта и мессенджеров сортируются и попадают к нужному менеджеру.'],
+    ['Готовить ответы клиентам', 'Черновики ответов на частые вопросы и отзывы — сотрудник только проверяет.'],
+  ];
   render(`
   <section class="hero">
     <div>
-      <h1>ИИ для вашего бизнеса — без ТЗ и без риска</h1>
-      <p class="lead">Ответьте на 8 вопросов о том, где теряются деньги и время. AI-диагност на GigaChat сформулирует задачу, подберёт проверенного исполнителя из Краснодарского края, а деньги за пилот уйдут ему только после результата по KPI.</p>
+      <p class="eyebrow">Платформа для действующего бизнеса</p>
+      <h1>Проверьте, где ИИ поможет бизнесу</h1>
+      <p class="lead">Подберите решение под рабочую задачу и проверьте его на примере до внедрения.</p>
       <div class="row">
-        <a class="btn sun lg" href="#/diagnostic">Пройти диагностику — 5 минут</a>
-        <a class="btn secondary lg" href="#/executors">Каталог исполнителей</a>
+        <a class="btn lg" href="#/diagnostic">Подобрать решение</a>
+        <a class="btn ghost" href="#/pilot/pl-hist-1">Смотреть пример →</a>
       </div>
-      <p class="small muted" style="margin-top:.8rem">Для бизнеса бесплатно. Комиссия ${Math.round(state.config.commissionRate * 100)}% удерживается из эскроу только после приёмки пилота.</p>
     </div>
-    <div class="hero-card" aria-hidden="true">
-      <div class="q">Где вы теряете деньги чаще всего?</div>
-      <div class="q" style="background:rgba(127,209,185,.25)">Списания выпечки — около 180 тыс. ₽ в месяц</div>
-      <div class="a">Автоматизируем прогноз спроса и автозаказ — экономим ≈ 90 тыс. ₽ в месяц</div>
+    <div class="how" id="how">
+      <p class="eyebrow">Как это работает</p>
+      <ol>
+        <li><span class="n">1</span><b>Опишите задачу</b><span>Что команда сейчас делает вручную?</span></li>
+        <li><span class="n">2</span><b>Сравните решения</b><span>Узнайте, что подойдёт к вашим данным.</span></li>
+        <li><span class="n">3</span><b>Попробуйте на примере</b><span>Посмотрите результат до внедрения.</span></li>
+      </ol>
     </div>
   </section>
 
-  <section class="grid grid-4">
+  <section class="examples">
+    <p class="eyebrow">Примеры задач</p>
+    <div class="grid">
+      ${examples.map(([t, d]) => `<div><a href="#/diagnostic">${esc(t)}</a><p>${esc(d)}</p></div>`).join('')}
+    </div>
+  </section>
+
+  <section class="section grid grid-4">
     <div class="stat"><b>${s.executors}</b><span>исполнителей в каталоге</span></div>
     <div class="stat"><b>${s.cases}</b><span>кейсов, подтверждённых KPI</span></div>
     <div class="stat"><b>${s.pilotsAccepted}</b><span>принятых пилотов</span></div>
@@ -115,18 +130,19 @@ async function viewHome() {
   </section>
 
   <section class="section">
-    <h2>Как это работает</h2>
+    <h2>От задачи до результата</h2>
     <div class="steps">
       <div class="card"><h3>Диагностика вместо ТЗ</h3><p class="muted small">6–10 простых вопросов. На выходе — боль, гипотеза «автоматизируем X, экономим Y», KPI и бриф.</p></div>
       <div class="card"><h3>Подбор исполнителя</h3><p class="muted small">Матчинг брифа с профилями: компетенции, отрасль, рейтинг и кейсы, подтверждённые прошлыми пилотами.</p></div>
       <div class="card"><h3>Пилот с KPI</h3><p class="muted small">Срок, KPI и сумма в одной карточке. Деньги ждут в эскроу банка-партнёра.</p></div>
       <div class="card"><h3>Приёмка → кейс</h3><p class="muted small">KPI достигнуты — исполнитель получает оплату, а результат становится его подтверждённым кейсом.</p></div>
     </div>
-    <div class="card section agent-panel" style="margin-top:1rem">
+    <div class="card soft section" style="margin-top:1rem">
       <div class="row"><div><h3 style="margin:0">Агент на каждой стадии</h3>
         <p class="muted small" style="margin:.3rem 0 0">Диагност → куратор пилота → агент масштабирования. Плюс агенты-функции (помощник бухгалтера) и маркетплейс агентов исполнителей по подписке.</p></div>
         <span class="spacer"></span><a class="btn secondary" href="#/agents">Мои агенты</a></div>
     </div>
+    <p class="small muted" style="margin-top:1rem">Для бизнеса бесплатно. Комиссия ${Math.round(state.config.commissionRate * 100)}% удерживается из эскроу только после приёмки пилота по KPI.</p>
   </section>`);
 }
 
@@ -197,7 +213,7 @@ async function viewDiagnosticChat(id) {
         <span class="small muted">Вопрос ${Math.min(answered + 1, maxQuestions)} из ${maxQuestions}</span></div>
       <div class="progress" style="margin-top:.6rem" aria-hidden="true"><i style="width:${(answered / maxQuestions) * 100}%"></i></div>
       <div class="chat" aria-live="polite">
-        <div class="bubble ai">Здравствуйте! Я AI-диагност IQarium. Задам несколько вопросов, чтобы найти, где ваш бизнес теряет деньги и время. Отвечайте как удобно — цифры можно примерно.</div>
+        <div class="bubble ai">Здравствуйте! Я AI-диагност платформы «К делу». Задам несколько вопросов, чтобы найти, где ваш бизнес теряет деньги и время. Отвечайте как удобно — цифры можно примерно.</div>
         ${bubbles}${current}
         ${thinking ? `<div class="bubble ai typing"><span class="loader"></span> ${esc(thinking)}</div>` : ''}
       </div>
@@ -351,7 +367,7 @@ async function viewOnePager(id) {
     <button class="btn secondary" onclick="window.print()">Печать / сохранить PDF</button>
   </div>
   <article class="onepager">
-    <p class="small muted">IQarium · одностраничник для собственника · ${new Date(s.finishedAt || Date.now()).toLocaleDateString('ru-RU')}</p>
+    <p class="small muted">«К делу» · одностраничник для собственника · ${new Date(s.finishedAt || Date.now()).toLocaleDateString('ru-RU')}</p>
     <h1>${esc(o.headline)}</h1>
     <div class="hypothesis">${esc(r.hypothesis)}</div>
     <div class="block"><h3>Проблема</h3><p>${esc(o.problem)}</p></div>
