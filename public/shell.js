@@ -21,6 +21,7 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  compare: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>',
 };
 const icon = (name, size = 18) =>
@@ -32,6 +33,7 @@ const NAV = [
     items: [
       { id: 'cabinet', label: 'Обзор', href: '#/cabinet', icon: 'grid' },
       { id: 'diagnostic', label: 'ИИ-диагностика', href: '#/diagnostic', icon: 'chat' },
+      { id: 'compare', label: 'Сверка поставки', href: '#/compare', icon: 'compare' },
       { id: 'pilots', label: 'Пилоты', href: '#/pilots', icon: 'rocket' },
       { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users' },
     ],
@@ -48,7 +50,7 @@ const NAV = [
     id: 'demo',
     title: 'Демо и проект',
     items: [
-      { id: 'example', label: 'Пример пилота', href: '#/pilot/pl-hist-1', icon: 'filecheck' },
+      { id: 'example', label: 'Пример пилота', href: '#/pilot/pl-hist-3', icon: 'filecheck' },
       { id: 'home', label: 'Главная страница', href: '#/home', icon: 'home' },
       { id: 'about', label: 'О проекте', href: '/about.html', icon: 'info' },
     ],
@@ -64,8 +66,10 @@ const TITLES = {
   executor: 'Исполнитель',
   pilots: 'Пилоты',
   pilot: 'Пилот',
-  agents: 'ИИ-агенты',
+  agents: 'Мои агенты',
   home: 'Главная страница',
+  compare: 'Сверка поставки',
+  setup: 'Подготовка данных',
 };
 
 const shell = { built: false, userId: null, overview: null, path: '' };
@@ -77,9 +81,9 @@ function activeNavId(path) {
   const parts = path.split('/').filter(Boolean);
   const [a, b] = parts;
   if (!a) return 'cabinet';
-  if (a === 'pilot' && b === 'pl-hist-1') return 'example';
+  if (a === 'pilot' && b === 'pl-hist-3') return 'example';
   if (a === 'agents') return b === 'accountant' ? 'accountant' : 'agents';
-  return { report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' }[a] || a;
+  return { setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' }[a] || a;
 }
 
 function firstName(u) {
@@ -367,7 +371,7 @@ function applyShell() {
     $sidebar.innerHTML = '';
     $head.innerHTML = '';
     closeMobileMenu();
-    document.title = 'К делу — проверьте, где ИИ поможет бизнесу';
+    document.title = 'К делу — готовые инструменты и внедрение под ключ';
     return;
   }
   const path = location.hash.replace(/^#/, '') || '/';

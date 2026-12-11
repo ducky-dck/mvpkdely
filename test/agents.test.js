@@ -30,7 +30,7 @@ function setup() {
   };
   session.report = diagnostic.buildReportOffline(session);
   db.diagnostics.push(session);
-  const ex = db.executors.find((e) => e.id === 'ex-kuban-data');
+  const ex = db.executors.find((e) => e.id === 'ex-docrobot');
   const p = pilots.createPilot(db, store.newId, { diagnostic: session, executor: ex, amount: 250000, durationDays: 45, kpis: session.report.kpis });
   return { db, session, ex, p };
 }
@@ -82,8 +82,9 @@ test('масштабирование: эффект в ₽/год, следующ
   assert.strictEqual(s.annual, session.report.economics.monthlySaving * 12);
   assert.ok(s.proposals.length >= 3);
   assert.notStrictEqual(s.next.scenarioKey, session.report.scenarioKey);
-  assert.strictEqual(s.next.executorId, 'ex-botfabrika');
-  assert.ok(s.proposals.some((x) => x.agentId === 'mkt-autoorder'), 'предлагает подписку на агента того же исполнителя');
+  assert.strictEqual(s.next.scenarioKey, 'inventory');
+  assert.strictEqual(s.next.executorId, 'ex-kuban-data');
+  assert.ok(s.proposals.some((x) => x.agentId === 'mkt-invoice'), 'предлагает подписку на агента того же исполнителя');
   assert.ok(ex);
 });
 

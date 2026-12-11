@@ -47,9 +47,10 @@ async function viewAgents() {
   </div>
 
   <section class="section">
-    <h2>Агенты-функции</h2>
-    <p class="muted small">Подключаются на любой стадии, когда бизнес готов.</p>
-    <div class="grid grid-2">${byStage('function').map(card).join('')}</div>
+    <h2>Готовые инструменты</h2>
+    <div class="card row"><div><h3>Сверка поставки</h3><p class="small">Сопоставляет заказ с накладной и готовит письмо по спорным позициям.</p></div>
+      <span class="spacer"></span><a class="btn" href="#/compare">Открыть сверку</a></div>
+    <div class="grid grid-2" style="margin-top:1rem">${byStage('function').map(card).join('')}</div>
   </section>
 
   <section class="section">
