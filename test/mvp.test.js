@@ -14,7 +14,7 @@ process.env.COMMISSION_RATE = '0.12';
 const diagnostic = require('../lib/diagnostic');
 const pilots = require('../lib/pilots');
 const store = require('../lib/store');
-const { match } = require('../lib/matching');
+const { match, reputation } = require('../lib/matching');
 const { createServer } = require('../server');
 
 test('парсер денег и часов', () => {
@@ -52,16 +52,17 @@ test('офлайн-отчёт: боль про ручную сверку нак�
 test('матчинг: под сверку накладных пекарни первым идёт исполнитель по документам', () => {
   const db = store.reset();
   const r = diagnostic.buildReportOffline(demoSession());
-  const m = match(r, db.executors, db.cases);
+  const m = match(r, db.executors, db.pilots);
+  assert.strictEqual(m.length, 3, 'показываем трёх исполнителей');
   assert.strictEqual(m[0].executor.id, 'ex-docrobot');
   assert.ok(m[0].score > m[m.length - 1].score);
 });
 
-test('машина состояний пилота: полный путь, комиссия, кейс, рейтинг', () => {
+test('машина состояний пилота: полный путь, комиссия, кейс, репутация', () => {
   const db = store.reset();
   const ex = db.executors.find((e) => e.id === 'ex-kuban-data');
   const casesBefore = db.cases.length;
-  const reviewsBefore = ex.reviews;
+  const repBefore = reputation(ex.id, db.pilots);
   const p = pilots.createPilot(db, store.newId, {
     executor: ex,
     amount: 250000,
@@ -80,7 +81,9 @@ test('машина состояний пилота: полный путь, ко�
   assert.strictEqual(p.payout, 220000);
   assert.strictEqual(pilots.escrowBalance(db, p.id), 0);
   assert.strictEqual(db.cases.length, casesBefore + 1);
-  assert.strictEqual(ex.reviews, reviewsBefore + 1);
+  const repAfter = reputation(ex.id, db.pilots);
+  assert.strictEqual(repAfter.accepted, repBefore.accepted + 1, 'принятый пилот добавился в репутацию');
+  assert.strictEqual(repAfter.kpiDone, repBefore.kpiDone + 1);
 });
 
 test('спор: деньги в эскроу до решения, возврат обнуляет баланс', () => {

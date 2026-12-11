@@ -388,6 +388,15 @@ async function viewOnePager(id) {
 }
 
 // ---------- исполнители ----------
+// Репутация — только по пилотам на платформе, без звёзд и отзывов
+function repLine(r) {
+  if (!r || !r.accepted) return '<span class="badge warn">пока нет принятых пилотов</span>';
+  const parts = [`<b>${r.accepted}</b> принят(о) по KPI`, `KPI выполнено ${r.kpiDone} из ${r.kpiTotal}`];
+  if (r.hiddenPassed) parts.push(`скрытые примеры пройдены: ${r.hiddenPassed}`);
+  if (r.refunded) parts.push(`<span style="color:var(--danger)">возвратов: ${r.refunded}</span>`);
+  return parts.join(' · ');
+}
+
 function execCard(e, extra = '') {
   return `<div class="card exec-card">
     <div class="exec-head"><div class="avatar">${esc(initials(e.name))}</div>
@@ -396,8 +405,7 @@ function execCard(e, extra = '') {
       <span class="spacer"></span>
       ${e.verified ? '<span class="badge ok" title="Профиль проверен">✓ проверен</span>' : '<span class="badge warn">новый</span>'}
     </div>
-    <div class="small"><span class="stars" aria-label="Рейтинг ${e.rating}">${stars(e.rating)}</span> <b>${Number(e.rating).toFixed(1)}</b>
-      <span class="muted">· ${e.reviews} отзывов · ${e.casesCount} кейс(ов) · от ${rub(e.priceFrom)}</span></div>
+    <div class="small">${repLine(e.reputation)} <span class="muted">· от ${rub(e.priceFrom)}</span></div>
     <p class="small muted" style="margin:0">${esc(e.about)}</p>
     ${extra}
   </div>`;
@@ -415,7 +423,7 @@ async function viewExecutors() {
   };
   render(`
   <div class="row"><h1 style="margin:0">Исполнители</h1><span class="spacer"></span><a class="btn sun" href="#/diagnostic">Подобрать под мою задачу</a></div>
-  <p class="muted">Студии, компании и самозанятые, которые внедряют ИИ в малом бизнесе. Рейтинг формируется только по принятым пилотам.</p>
+  <p class="muted">Студии, компании и самозанятые, которые внедряют ИИ в малом бизнесе. Репутация считается только по пилотам на платформе: сколько принято, какая доля KPI выполнена, были ли возвраты. Отзывы в неё не входят.</p>
   <div class="field"><input id="q" type="search" placeholder="Поиск: чат-бот, 1С, Сочи, прогноз спроса…" aria-label="Поиск исполнителей"></div>
   <div class="row" style="margin-bottom:1rem">${tags.map((t) => `<button class="tag link-btn" style="text-decoration:none" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
   <div class="grid grid-2" id="execList"></div>`);
@@ -432,7 +440,8 @@ function caseCard(c) {
     <ul class="clean small">${(c.kpis || [])
       .map((k) => `<li>${esc(k.name)}: ${num(k.baseline)} → <b>${num(k.actual)}</b> ${esc(k.unit)} (цель ${num(k.target)})</li>`)
       .join('')}</ul>
-    ${c.review ? `<div class="small"><span class="stars">${stars(c.stars)}</span> «${esc(c.review)}»</div>` : ''}
+    ${c.reference ? `<div class="small"><span class="badge ok">✓ скрытые примеры: ${c.reference.correct} из ${c.reference.total}</span></div>` : ''}
+    ${c.review ? `<div class="small muted">Отзыв клиента: «${esc(c.review)}»</div>` : ''}
   </div>`;
 }
 
@@ -457,7 +466,7 @@ async function viewMatches(id) {
   render(`
   <a class="btn ghost" href="#/report/${id}">← К результату диагностики</a>
   <h1>Подходящие исполнители</h1>
-  <p class="muted">Под задачу «${esc(r.brief.title)}». Учитываем компетенции, отрасль, подтверждённые кейсы, рейтинг, регион и бюджет пилота (${rub(r.pilot.price)}).</p>
+  <p class="muted">Под задачу «${esc(r.brief.title)}». Учитываем компетенции, отрасль, пилоты, принятые по KPI, регион и бюджет пилота (${rub(r.pilot.price)}).</p>
   <div class="grid grid-2">
   ${matches
     .map(
@@ -500,6 +509,9 @@ function pilotForm(s, executor) {
         )
         .join('')}
       </tbody></table></div>
+      <div class="field section"><label for="examples">Эталонные примеры: по одному в строке, «входные данные => правильный ответ»</label>
+        <textarea id="examples" name="examples" rows="6" placeholder="Например: Сахар 10 кг: заказ 8 меш. по 900 ₽; в накладной нет => недовоз"></textarea>
+        <p class="small muted" style="margin:.3rem 0 0">Платформа случайно скроет 30% примеров от исполнителя. Деньги выйдут из эскроу, только если решение верно ответит не меньше чем на 90% скрытых примеров. Оставьте поле пустым, чтобы принимать только по KPI.</p></div>
       <p class="small muted" id="commissionNote"></p>
       <button class="btn sun lg" type="submit">Создать пилот</button>
     </form>
@@ -514,6 +526,15 @@ function pilotForm(s, executor) {
   };
   amount.oninput = note;
   note();
+  // для сверки накладных подставляем готовый эталон «Хлебного двора»
+  if (r.scenarioKey === 'documents' || (r.brief.tags || []).includes('распознавание документов') || /свер|накладн/i.test(r.brief.title || '')) {
+    api('/reference-templates/documents')
+      .then((tpl) => {
+        const ta = document.getElementById('examples');
+        if (ta && !ta.value) ta.value = tpl.examples.map((x) => `${x.input} => ${x.expected}`).join('\n');
+      })
+      .catch(() => {});
+  }
   document.getElementById('pf').scrollIntoView({ behavior: 'smooth' });
   document.getElementById('createPilot').onsubmit = async (e) => {
     e.preventDefault();
@@ -524,11 +545,19 @@ function pilotForm(s, executor) {
       target: Number(f.get(`k${i}target`)),
       unit: f.get(`k${i}unit`),
     }));
+    const examples = String(f.get('examples') || '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const at = line.lastIndexOf('=>');
+        return at < 0 ? { input: line, expected: '' } : { input: line.slice(0, at).trim(), expected: line.slice(at + 2).trim() };
+      });
     busy(e.submitter, true, 'Создаём…');
     try {
       const p = await api('/pilots', {
         method: 'POST',
-        body: { diagnosticId: s.id, executorId: executor.id, title: f.get('title'), amount: Number(f.get('amount')), durationDays: Number(f.get('durationDays')), kpis },
+        body: { diagnosticId: s.id, executorId: executor.id, title: f.get('title'), amount: Number(f.get('amount')), durationDays: Number(f.get('durationDays')), kpis, examples },
       });
       toast('Пилот создан');
       location.hash = `#/pilot/${p.id}`;
@@ -603,6 +632,7 @@ async function viewPilot(id) {
   ${['created','paid_escrow','in_progress'].includes(p.status) ? `<div class="card soft row section"><div><h3>Данные для пилота</h3>Согласуйте примеры, правила и способ проверки с исполнителем.</div>
   <span class="spacer"></span><a class="btn" href="#/setup/pilot/${id}">Подготовить данные</a></div>` : ''}
   <div id="actions" class="section"></div>
+  ${referenceCard(p)}
   <div id="pilotAgents" class="section"></div>
 
   <div class="grid grid-2 section">
@@ -623,6 +653,40 @@ async function viewPilot(id) {
   const cur = document.querySelector('.stepper .now, .stepper .bad');
   if (cur) cur.parentElement.scrollLeft = cur.offsetLeft - 16; // текущий шаг виден и на телефоне
   if (window.renderPilotAgents) window.renderPilotAgents(p);
+}
+
+// Эталон: что видит исполнитель до сдачи и чем закончилась проверка на скрытых примерах
+function referenceCard(p) {
+  const ref = p.reference;
+  if (!ref) return '';
+  const res = ref.result;
+  const head = res
+    ? `<p>${res.passed ? '<span class="badge ok">Проверка пройдена</span>' : '<span class="badge bad">Проверка не пройдена</span>'} На скрытых примерах решение ответило верно на ${res.correct} из ${res.total} (порог ${Math.round(res.minAccuracy * 100)}%).</p>`
+    : `<p class="small muted">Всего ${ref.total} примеров. ${ref.open.length} открыты исполнителю с ответами. ${ref.hiddenCount} скрыты: исполнитель их не видит, бизнес прогонит на них решение после сдачи. Порог — ${Math.round(ref.minAccuracy * 100)}% верных ответов.</p>`;
+  const rows = res
+    ? `<div class="table-wrap"><table><thead><tr><th>Скрытый пример</th><th>Ответ решения</th><th>Эталон</th></tr></thead><tbody>${res.rows
+        .map((r) => {
+          const ex = ref.hidden.find((x) => x.id === r.id);
+          return `<tr><td class="small">${esc(ex ? ex.input : r.id)}</td><td>${r.correct ? '✓' : '✗'} ${esc(r.answer)}</td><td>${esc(r.expected)}</td></tr>`;
+        })
+        .join('')}</tbody></table></div>`
+    : '';
+  return `<div class="card section"><h3>Приёмка по эталону</h3>${head}${rows}
+    <details><summary class="small">Открытые примеры (${ref.open.length})</summary><ul class="clean small">${ref.open
+      .map((x) => `<li>${esc(x.input)} → <b>${esc(x.expected)}</b></li>`)
+      .join('')}</ul></details></div>`;
+}
+
+// Демо-«решение» исполнителя для сверки накладных: сравнивает количество и цену в строке
+function demoSolve(input) {
+  if (/в заказе нет/i.test(input)) return 'лишняя позиция';
+  if (/в накладной нет/i.test(input)) return 'недовоз';
+  const m = String(input).match(/заказ (\d+) \S+ по (\d+) ₽; в накладной (\d+) \S+ по (\d+) ₽/);
+  if (!m) return '';
+  const [oq, op, iq, ip] = m.slice(1).map(Number);
+  if (iq < oq) return 'недовоз';
+  if (ip > op) return 'переплата';
+  return 'совпадает';
 }
 
 function renderActions(p) {
@@ -663,9 +727,25 @@ function renderActions(p) {
         <div class="field"><label for="rep">Короткий отчёт</label><textarea id="rep" name="report" maxlength="2000" placeholder="Что сделано, как измеряли"></textarea></div>
         <div class="row"><button class="btn lg" type="submit">Сдать на приёмку</button><button class="btn ghost" type="button" id="fillDemo">Заполнить примером (демо)</button></div>
       </form></div>`,
-    submitted: `<div class="card"><div class="role">Шаг бизнеса</div><h3>Приёмка по KPI</h3>
+    submitted: p.reference && !p.reference.result ? `<div class="card"><div class="role">Шаг бизнеса</div><h3>Проверьте решение на скрытых примерах</h3>
+      <p class="small muted">Исполнитель не видел эти примеры (${p.reference.hidden.length} шт.). Прогоните на них сданное решение и внесите его ответы. Платформа сравнит их с вашим эталоном, проверка проводится один раз.</p>
+      <form id="checkForm">${p.reference.hidden
+        .map((x) => `<div class="field"><label for="h_${x.id}">${esc(x.input)}</label><select id="h_${x.id}" name="${x.id}" required><option value="">Ответ решения…</option>${p.reference.labels
+          .map((l) => `<option>${esc(l)}</option>`)
+          .join('')}</select></div>`)
+        .join('')}
+        <div class="row"><button class="btn sun lg" type="submit">Проверить</button><button class="btn ghost" type="button" id="runDemo">Прогнать решение исполнителя (демо)</button><button class="btn danger" type="button" id="disputeToggle">Открыть спор</button></div>
+      </form>
+      <div id="disputeBox" hidden class="section" style="margin-top:1rem"><div class="field"><label for="reason">Причина спора</label><textarea id="reason" maxlength="1000"></textarea></div>
+      <button class="btn danger" id="disputeBtn">Отправить спор</button></div></div>`
+    : p.reference && !p.reference.result.passed ? `<div class="card"><div class="role">Шаг бизнеса</div><h3>Решение не прошло проверку</h3>
+      <p>Деньги остаются в эскроу. Откройте спор: арбитраж платформы сверит результат с эталоном.</p>
+      <div class="row"><button class="btn danger" id="disputeToggle">Открыть спор</button></div>
+      <div id="disputeBox" hidden class="section" style="margin-top:1rem"><div class="field"><label for="reason">Причина спора</label><textarea id="reason" maxlength="1000">Решение ошиблось на скрытых эталонных примерах</textarea></div>
+      <button class="btn danger" id="disputeBtn">Отправить спор</button></div></div>`
+    : `<div class="card"><div class="role">Шаг бизнеса</div><h3>Приёмка по KPI</h3>
       <p>${p.kpiSummary.allMet ? '<span class="badge ok">Все KPI достигнуты</span> Рекомендуем принять пилот.' : `<span class="badge warn">KPI выполнено ${p.kpiSummary.met} из ${p.kpiSummary.total}</span> Можно принять или открыть спор.`}</p>
-      <div class="field"><label>Оценка исполнителя</label><div class="star-input" id="stars">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-s="${n}" class="on" aria-label="${n} из 5">★</button>`).join('')}</div></div>
+      <div class="field"><label>Оценка исполнителя (видна в кейсе, в репутацию не входит)</label><div class="star-input" id="stars">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-s="${n}" class="on" aria-label="${n} из 5">★</button>`).join('')}</div></div>
       <div class="field"><label for="review">Отзыв (станет частью кейса)</label><textarea id="review" maxlength="500" placeholder="Что изменилось в бизнесе"></textarea></div>
       <div class="row"><button class="btn sun lg" id="acceptBtn">Принять и выпустить деньги из эскроу</button><button class="btn danger" id="disputeToggle">Открыть спор</button></div>
       <div id="disputeBox" hidden class="section" style="margin-top:1rem"><div class="field"><label for="reason">Причина спора</label><textarea id="reason" maxlength="1000" placeholder="Какой KPI не достигнут и почему вы не согласны"></textarea></div>
@@ -696,6 +776,33 @@ function renderActions(p) {
       const f = new FormData(sf);
       const kpiActuals = p.kpis.map((_, i) => f.get(`a${i}`));
       act('submit', { kpiActuals, report: f.get('report') }, e.submitter);
+    };
+  }
+  const cf = document.getElementById('checkForm');
+  if (cf) {
+    document.getElementById('runDemo').onclick = () =>
+      p.reference.hidden.forEach((x) => (document.getElementById(`h_${x.id}`).value = demoSolve(x.input)));
+    cf.onsubmit = async (e) => {
+      e.preventDefault();
+      const answers = Object.fromEntries(p.reference.hidden.map((x) => [x.id, document.getElementById(`h_${x.id}`).value]));
+      busy(e.submitter, true, 'Проверяем…');
+      try {
+        const res = await api(`/pilots/${p.id}/check`, { method: 'POST', body: { answers } });
+        await viewPilot(p.id);
+        toast(res.reference.result.passed ? 'Проверка пройдена: можно принимать пилот' : 'Решение не прошло проверку', !res.reference.result.passed);
+      } catch (err) {
+        toast(err.message, true);
+        busy(e.submitter, false);
+      }
+    };
+  }
+  const dt = document.getElementById('disputeToggle');
+  if (dt && !document.getElementById('stars')) {
+    dt.onclick = () => (document.getElementById('disputeBox').hidden = false);
+    document.getElementById('disputeBtn').onclick = (e) => {
+      const reason = document.getElementById('reason').value.trim();
+      if (!reason) return toast('Опишите причину спора', true);
+      act('dispute', { reason }, e.currentTarget);
     };
   }
   const starsBox = document.getElementById('stars');
