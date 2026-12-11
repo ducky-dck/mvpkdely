@@ -1,0 +1,3 @@
+Montserrat — © The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat).
+Лицензия SIL Open Font License 1.1 (https://openfontlicense.org): шрифт можно встраивать и распространять вместе с приложением.
+Файлы взяты из Google Fonts (v31): подмножества cyrillic и latin, вариативный вес 400–800.
