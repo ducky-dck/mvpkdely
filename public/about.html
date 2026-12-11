@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="«К делу» — платформа, которая сводит малый и средний бизнес с исполнителями ИИ-решений: AI-диагностика вместо ТЗ, подбор по подтверждённым кейсам, пилот с KPI и оплатой после результата. Резюме проекта для хакатона IQarium.">
+  <title>К делу — резюме проекта</title>
+  <link rel="preload" href="/fonts/montserrat-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/about.css">
+</head>
+<body class="about">
+  <a class="skip" href="#main">Перейти к содержанию</a>
+
+  <header class="ab-top">
+    <div class="ab-top-in">
+      <a href="/" class="logo" aria-label="К делу, перейти в приложение">
+        <img src="/logo.svg" alt="К делу" width="103" height="46">
+      </a>
+      <nav class="ab-nav" aria-label="Разделы резюме">
+        <a href="#problem">Проблема</a>
+        <a href="#solution">Решение</a>
+        <a href="#agents">Агенты</a>
+        <a href="#diff">Отличия</a>
+        <a href="#model">Экономика</a>
+        <a href="#market">Рынок</a>
+        <a href="#finance">Финплан</a>
+        <a href="#roadmap">План</a>
+        <a href="#tech">Технологии</a>
+        <a href="#team">Команда</a>
+      </nav>
+      <div class="ab-actions">
+        <a class="btn ghost" href="/#/login">Войти</a>
+        <a class="btn" href="/#/diagnostic">Попробовать демо</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="ab-main" tabindex="-1">
+
+    <!-- ===== Герой ===== -->
+    <section class="hero ab-hero" aria-labelledby="h-hero">
+      <div>
+        <p class="eyebrow">Резюме проекта · MVP для хакатона IQarium</p>
+        <h1 id="h-hero">ИИ для малого бизнеса — без ТЗ и без риска</h1>
+        <p class="lead">«К делу» сводит малый и средний бизнес с исполнителями ИИ-решений и доводит заказ до результата: диагностика вместо ТЗ, исполнитель с подтверждёнными кейсами, пилот с KPI и оплата только после приёмки. Старт — Краснодарский край.</p>
+        <div class="row">
+          <a class="btn lg" href="/#/diagnostic">Попробовать демо</a>
+          <a class="btn ghost" href="/#/pilot/pl-hist-1">Пример принятого пилота →</a>
+        </div>
+      </div>
+      <div class="how" aria-label="Петля «заказ → результат»">
+        <p class="eyebrow">Петля «заказ → результат»</p>
+        <ol>
+          <li><span class="n">1</span><b>AI-диагност вместо ТЗ</b><span>6–10 вопросов на GigaChat: где теряются деньги и время.</span></li>
+          <li><span class="n">2</span><b>Подбор по кейсам</b><span>Исполнители с принятыми пилотами и объяснением, почему они подходят.</span></li>
+          <li><span class="n">3</span><b>Пилот с KPI и эскроу</b><span>Деньги у банка-партнёра до приёмки (в MVP — имитация).</span></li>
+          <li><span class="n">4</span><b>Результат → кейс</b><span>Принятый пилот становится проверенным кейсом исполнителя.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="ab-kpis grid" aria-label="Ключевые цифры">
+      <div class="stat"><b>≈4% <small>против</small> ≈15%</b><span>используют ИИ: около 4% организаций до 100 человек против почти 15% крупных (ИСИЭЗ НИУ ВШЭ, Росстат, 2025)<a class="fn" href="#src-1" aria-label="Источник 1">¹</a></span></div>
+      <div class="stat"><b>12%</b><span>комиссия платформы — только после приёмки по KPI; для бизнеса вход бесплатный <em class="est">оценка</em></span></div>
+      <div class="stat"><b>≈20 тыс. ₽</b><span>доход платформы с одного пилота после прямых расходов <em class="est">оценка</em></span></div>
+      <div class="stat"><b>≈4,5 млн ₽</b><span>потребность; окупаемость с 20-го по 29-й месяц по трём сценариям <em class="est">оценка</em></span></div>
+    </section>
+
+    <!-- ===== Проблема ===== -->
+    <section id="problem" class="ab-sec" aria-labelledby="h-problem">
+      <p class="eyebrow">Проблема</p>
+      <h2 id="h-problem">Малый бизнес остаётся без ИИ</h2>
+      <div class="ab-split">
+        <div class="card soft ab-gap">
+          <p class="ab-gap-title">Доля организаций, использующих ИИ</p>
+          <div class="ab-bar">
+            <span class="ab-bar-label">До 100 человек</span>
+            <span class="ab-bar-track"><i style="width:26.7%"></i></span>
+            <b>≈4%</b>
+          </div>
+          <div class="ab-bar">
+            <span class="ab-bar-label">Крупные, 500+</span>
+            <span class="ab-bar-track"><i class="dark" style="width:100%"></i></span>
+            <b>≈15%</b>
+          </div>
+          <p class="small muted ab-note">Разрыв в 3,5 раза. Сам малый бизнес в эту статистику даже не попадает: субъекты малого предпринимательства исключены из выборки Росстата. По данным ИСИЭЗ НИУ ВШЭ (Росстат, 2025)<a class="fn" href="#src-1" aria-label="Источник 1">¹</a><a class="fn" href="#src-2" aria-label="Источник 2">²</a>.</p>
+        </div>
+        <div>
+          <p class="ab-sub">Почему не внедряют <em class="est">гипотезы, проверяем опросом</em></p>
+          <ol class="ab-list">
+            <li><b>Не может сформулировать задачу.</b> Владелец знает, где болит («списания», «пропущенные звонки»), но не умеет писать ТЗ на ИИ.</li>
+            <li><b>Не доверяет исполнителям.</b> Предоплата фрилансеру и сорванный срок — типовая история, портфолио непроверяемы.</li>
+            <li><b>Не понимает экономику.</b> Сколько стоит, когда окупится и как понять, что сработало.</li>
+            <li><b>У исполнителей обратная проблема:</b> дорогая продажа малому бизнесу и «хотелки» вместо измеримой задачи.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Решение ===== -->
+    <section id="solution" class="ab-sec" aria-labelledby="h-solution">
+      <p class="eyebrow">Решение и путь клиента</p>
+      <h2 id="h-solution">Четыре шага от боли до результата</h2>
+      <div class="steps">
+        <div class="card soft"><h3>Диагностика без ТЗ</h3><p class="muted small">5–10 минут, 6–10 вопросов. На выходе: боль, гипотеза «автоматизируем X, экономим Y», KPI пилота, бриф и одностраничник для собственника.</p></div>
+        <div class="card soft"><h3>Подбор исполнителя</h3><p class="muted small">3–5 кандидатов по прозрачному скорингу: компетенции, отрасль, подтверждённые кейсы, рейтинг, регион, бюджет — с причинами выбора.</p></div>
+        <div class="card soft"><h3>Пилот с KPI</h3><p class="muted small">Срок, KPI и сумма в одной карточке. Деньги в эскроу до приёмки; не достигли KPI — спор и арбитраж, возможен возврат.</p></div>
+        <div class="card soft"><h3>Кейс и следующий шаг</h3><p class="muted small">Принятый пилот публикуется как подтверждённый кейс и обновляет рейтинг. Агент масштабирования предлагает следующий пилот.</p></div>
+      </div>
+
+      <div class="ab-shots">
+        <figure>
+          <img src="/img/about-diagnostic.png" width="1280" height="830" alt="Экран «Результат диагностики» в прототипе: гипотеза «Автоматизируем прогноз спроса и автозаказ — экономим ≈119 000 ₽ в месяц», потери 180 000 ₽ в месяц, пилот 300 000 ₽ на 45 дней, окупаемость 2,5 месяца, таблица KPI пилота: списания с 9% до 6%.">
+          <figcaption>Результат диагностики: гипотеза с экономикой и KPI пилота.</figcaption>
+        </figure>
+        <figure>
+          <img src="/img/about-pilot.png" width="1280" height="600" alt="Экран принятого пилота в прототипе: статусы «Создан → Оплачен в эскроу → В работе → Сдан → Принят», сумма пилота 300 000 ₽, комиссия 12% — 36 000 ₽, выплачено исполнителю 264 000 ₽, блоки «Куратор пилота» и «Агент масштабирования».">
+          <figcaption>Принятый пилот: 264 000 ₽ исполнителю, 36 000 ₽ (12%) платформе, результат стал кейсом.</figcaption>
+        </figure>
+      </div>
+      <p class="small muted">Скриншоты рабочего прототипа. Пекарня «Хлебный двор» и исполнители — демо-данные, все компании вымышлены; оплата имитируется.</p>
+    </section>
+
+    <!-- ===== Агенты ===== -->
+    <section id="agents" class="ab-sec" aria-labelledby="h-agents">
+      <p class="eyebrow">Агенты</p>
+      <h2 id="h-agents">Агент на каждой стадии — подписывает человек</h2>
+      <p class="ab-lead">Агент — шаблон: роль, стадия, какие данные видит, что умеет, по какому KPI его оценивают и где обязателен человек. Цифры и документы считает код, тексты формулирует GigaChat.</p>
+      <ol class="ab-flow">
+        <li class="card soft">
+          <span class="ab-stage">Диагностика</span>
+          <h3>AI-диагност</h3>
+          <p class="small muted">Вопросы вместо ТЗ → боль, гипотеза, KPI, бриф.</p>
+          <p class="small ab-kpi">KPI: завершённых диагностик ≥ 60% <em class="est">оценка</em></p>
+        </li>
+        <li class="card soft">
+          <span class="ab-stage">Пилот</span>
+          <h3>Куратор пилота</h3>
+          <p class="small muted">Сроки и KPI, риск срыва, напоминания сторонам, черновик акта приёмки.</p>
+          <p class="small ab-kpi">KPI: сдано в срок ≥ 90%, споров ≤ 10% <em class="est">оценка</em></p>
+        </li>
+        <li class="card soft">
+          <span class="ab-stage">Масштабирование</span>
+          <h3>Агент масштабирования</h3>
+          <p class="small muted">Фактический эффект пилота в ₽/год и карточка следующего пилота.</p>
+          <p class="small ab-kpi">KPI: повторный пилот за 6 мес. ≥ 30% <em class="est">оценка</em></p>
+        </li>
+      </ol>
+      <div class="grid grid-2 ab-mt">
+        <div class="card">
+          <span class="ab-stage">Агент-функция</span>
+          <h3>Помощник бухгалтера</h3>
+          <p class="small muted">Разносит банковскую выписку, считает УСН 6%, ведёт календарь сроков, готовит черновики платёжки ЕНП, уведомления и строк декларации. Ничего не отправляет. В MVP — только тестовая выписка.</p>
+        </div>
+        <div class="card">
+          <span class="ab-stage">Маркетплейс</span>
+          <h3>Агенты исполнителей по подписке</h3>
+          <p class="small muted">Исполнитель публикует своего агента за ₽/мес, бизнес подключает его на экране «Мои агенты». В демо: «Агент автозаказа» — 4 900 ₽/мес, «AI-администратор записи» — 3 900 ₽/мес, «Ответы на отзывы» — 1 900 ₽/мес. Подписка имитируется.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Отличия ===== -->
+    <section id="diff" class="ab-sec" aria-labelledby="h-diff">
+      <p class="eyebrow">Чем отличаемся</p>
+      <h2 id="h-diff">Мы доводим не до ТЗ, а до результата</h2>
+      <div class="table-wrap ab-table" role="region" aria-labelledby="h-diff" tabindex="0">
+        <table>
+          <caption class="sr-only">Сравнение «К делу» с альтернативами</caption>
+          <thead>
+            <tr><th scope="col">Критерий</th><th scope="col" class="ab-us">«К делу»</th><th scope="col">Сбер «Кофаундер»*</th><th scope="col">Фриланс-биржи</th><th scope="col">Интеграторы</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Вход без ТЗ</th><td data-label="«К делу»" class="ab-us">Да, AI-диагностика</td><td data-label="Сбер «Кофаундер»*">Да: идея → ТЗ</td><td data-label="Фриланс-биржи">Нет</td><td data-label="Интеграторы">Платный пресейл</td></tr>
+            <tr><th scope="row">Подбор исполнителя под задачу</th><td data-label="«К делу»" class="ab-us">По подтверждённым кейсам</td><td data-label="Сбер «Кофаундер»*">Нет</td><td data-label="Фриланс-биржи">Ищешь сам</td><td data-label="Интеграторы">—</td></tr>
+            <tr><th scope="row">Оплата после результата</th><td data-label="«К делу»" class="ab-us">Эскроу + приёмка по KPI</td><td data-label="Сбер «Кофаундер»*">Нет</td><td data-label="Фриланс-биржи">Безопасная сделка без KPI</td><td data-label="Интеграторы">Нет</td></tr>
+            <tr><th scope="row">Репутация по результату</th><td data-label="«К делу»" class="ab-us">Кейс из принятого пилота</td><td data-label="Сбер «Кофаундер»*">Нет</td><td data-label="Фриланс-биржи">Отзывы</td><td data-label="Интеграторы">Портфолио</td></tr>
+            <tr><th scope="row">Доступно малому бизнесу</th><td data-label="«К делу»" class="ab-us">Вход бесплатный</td><td data-label="Сбер «Кофаундер»*">Да</td><td data-label="Фриланс-биржи">Да</td><td data-label="Интеграторы">Дорогой вход</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted">* «Кофаундер» — цифровой помощник предпринимателя на базе GigaChat<a class="fn" href="#src-3" aria-label="Источник 3">³</a>. Он ведёт от идеи до ТЗ и питча. Подробную функциональность в открытых источниках подтвердить не удалось, сведения сверяем перед питчем. Мы не конкурируем, а продолжаем его путь; возможная точка партнёрства — показывать исполнителей «К делу» в разделе-витрине «Кофаундера».</p>
+    </section>
+
+    <!-- ===== Бизнес-модель ===== -->
+    <section id="model" class="ab-sec" aria-labelledby="h-model">
+      <p class="eyebrow">Бизнес-модель и юнит-экономика</p>
+      <h2 id="h-model">Платит исполнитель — и только за результат</h2>
+      <div class="ab-split">
+        <div>
+          <ul class="ab-rev">
+            <li><b>Комиссия с пилота — с первого дня.</b> Удерживается из эскроу после приёмки по KPI; сумма пилота для бизнеса не меняется. 10–15%, в модели 12% <em class="est">оценка</em></li>
+            <li><b>Подписка исполнителей — через 6–12 мес.</b> Приоритет в выдаче, аналитика спроса, CRM пилотов. 4 900 ₽/мес <em class="est">оценка</em></li>
+            <li><b>Платная диагностика — через 6–12 мес.</b> Углублённая, с выгрузкой из 1С или iiko и экспертом; базовая остаётся бесплатной. 15 000 ₽ <em class="est">оценка</em></li>
+            <li><b>Маркетплейс агентов — через 12–24 мес.</b> Комиссия ≈20% с подписки <em class="est">оценка</em>; в финмодель не заложена.</li>
+          </ul>
+        </div>
+        <div class="card soft">
+          <p class="ab-sub">Экономика одного пилота <em class="est">оценка</em></p>
+          <div class="ab-ladder" role="list">
+            <div role="listitem"><b>250 тыс. ₽</b><span>средний чек пилота</span></div>
+            <div role="listitem"><b>30 тыс. ₽</b><span>комиссия 12%</span></div>
+            <div role="listitem" class="hit"><b>≈20 тыс. ₽</b><span>доход платформы</span></div>
+          </div>
+          <p class="small muted">Прямые расходы ≈10 тыс. ₽: эскроу ≈1,5% (3,75 тыс.), партнёрский канал 15% от комиссии (4,5 тыс.), GigaChat и модерация (≈1,75 тыс.).</p>
+          <div class="grid ab-mini">
+            <div class="stat"><b>1,5</b><span>пилота на клиента за 24 мес.</span></div>
+            <div class="stat"><b>≈30 / ≈10</b><span>LTV / CAC, тыс. ₽</span></div>
+            <div class="stat"><b>≈3</b><span>LTV/CAC</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Рынок ===== -->
+    <section id="market" class="ab-sec" aria-labelledby="h-market">
+      <p class="eyebrow">Рынок</p>
+      <h2 id="h-market">Старт на Кубани, потолок — вся Россия</h2>
+      <div class="grid grid-3">
+        <div class="stat ab-big"><b>≈55 млрд ₽</b><span>SAM в год: ≈220 тыс. малых и средних компаний от ~15 сотрудников × 1 пилот × 250 тыс. ₽ <em class="est">оценка</em></span></div>
+        <div class="stat ab-big"><b>15–37 млн ₽</b><span>SOM, Кубань, год 1: 60–150 пилотов (оборот пилотов) <em class="est">оценка</em></span></div>
+        <div class="stat ab-big"><b>0,45–1,25 млрд ₽</b><span>SOM, год 4: 1 800–5 000 пилотов, 0,8–2,3% SAM <em class="est">оценка</em></span></div>
+      </div>
+      <div class="ab-split ab-mt">
+        <p><b>Почему Кубань.</b> Около 320 тыс. субъектов МСП<a class="fn" href="#src-4" aria-label="Источник 4">⁴</a>, плотный малый бизнес в HoReCa, туризме, АПК и рознице с выраженной сезонностью — там прогноз спроса и обработка заявок дают быстрый эффект <em class="est">допущение</em>.</p>
+        <p><b>Кто клиент.</b> Пользуется бесплатно: владелец бизнеса на 10–250 сотрудников. Ранние последователи — сети из 2–10 точек, у которых потери уже посчитаны в деньгах. Платит: исполнитель — студия, интегратор, самозанятый.</p>
+      </div>
+    </section>
+
+    <!-- ===== Финплан ===== -->
+    <section id="finance" class="ab-sec" aria-labelledby="h-finance">
+      <p class="eyebrow">Финплан на 4 года <em class="est">черновик, все цифры — оценка</em></p>
+      <h2 id="h-finance">Три сценария, окупаемость с 20-го по 29-й месяц</h2>
+      <div class="grid grid-3 ab-scen">
+        <article class="card">
+          <h3>Основной</h3>
+          <dl>
+            <div><dt>Пилотов в год 1</dt><dd>60</dd></div>
+            <div><dt>Выручка в год 4</dt><dd>89,5 млн ₽</dd></div>
+            <div><dt>Пиковый дефицит</dt><dd>−4,4 млн ₽</dd></div>
+            <div><dt>Окупаемость</dt><dd>≈29-й месяц</dd></div>
+          </dl>
+        </article>
+        <article class="card ab-target">
+          <h3>Цель</h3>
+          <dl>
+            <div><dt>Пилотов в год 1</dt><dd>100</dd></div>
+            <div><dt>Выручка в год 4</dt><dd>149,2 млн ₽</dd></div>
+            <div><dt>Пиковый дефицит</dt><dd>−2,7 млн ₽</dd></div>
+            <div><dt>Окупаемость</dt><dd>≈25-й месяц</dd></div>
+          </dl>
+        </article>
+        <article class="card">
+          <h3>Мечта</h3>
+          <dl>
+            <div><dt>Пилотов в год 1</dt><dd>150</dd></div>
+            <div><dt>Выручка в год 4</dt><dd>250,6 млн ₽</dd></div>
+            <div><dt>Пиковый дефицит</dt><dd>−2,7 млн ₽</dd></div>
+            <div><dt>Окупаемость</dt><dd>≈20-й месяц</dd></div>
+          </dl>
+        </article>
+      </div>
+
+      <div class="ab-split ab-mt">
+        <div class="card soft">
+          <p class="ab-sub">Потребность ≈4,5 млн ₽</p>
+          <p class="small">Пиковый дефицит основного сценария плюс запас: <b>0,5 млн ₽</b> — свои силы основателей, <b>4,0 млн ₽</b> — посевные инвестиции (ориентир 10–15% доли <em class="est">оценка</em>). Гранты не закладываем.</p>
+          <div class="ab-stack" aria-hidden="true">
+            <i class="c1" style="width:53%"></i><i class="c2" style="width:24%"></i><i class="c3" style="width:9%"></i><i class="c4" style="width:7%"></i><i class="c5" style="width:7%"></i>
+          </div>
+          <ul class="ab-legend small">
+            <li><i class="c1"></i>Команда — 2,4 млн ₽ (53%)</li>
+            <li><i class="c2"></i>Привлечение бизнеса и исполнителей — 1,1 (24%)</li>
+            <li><i class="c3"></i>Юрист, 152-ФЗ, банк — 0,4 (9%)</li>
+            <li><i class="c4"></i>Инфраструктура и GigaChat — 0,3 (7%)</li>
+            <li><i class="c5"></i>Запас — 0,3 (7%)</li>
+          </ul>
+        </div>
+        <div>
+          <p class="ab-sub">Что важно знать</p>
+          <ul class="ab-list ab-bullets">
+            <li>Доходы — только выручка платформы, оборот пилотов в неё не входит. Резерв 10% и УСН 6% уже в расходах.</li>
+            <li>Модель устойчива к снижению комиссии до 10% (окупаемость ≈33-й месяц) и чека до 180 тыс. ₽ (≈36-й месяц).</li>
+            <li><b>Ключевая зависимость — подписка исполнителей:</b> без неё основной сценарий окупается лишь к ≈45-му месяцу. Её ценность проверяем с исполнителями в первом квартале.</li>
+            <li>НДС на УСН в модели пока не учтён — пересчитываем с бухгалтером.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Дорожная карта ===== -->
+    <section id="roadmap" class="ab-sec" aria-labelledby="h-roadmap">
+      <p class="eyebrow">Дорожная карта</p>
+      <h2 id="h-roadmap">Кубань → юг → Россия</h2>
+      <ol class="ab-road">
+        <li class="card soft">
+          <span class="ab-stage">0–6 мес.</span>
+          <h3>Кубань</h3>
+          <p class="small muted">Краснодар, Сочи, Новороссийск. 20+ верифицированных исполнителей, 30+ оплаченных пилотов, ≥ 70% принятых по KPI, договор об эскроу с банком, интеграция с iiko и 1С.</p>
+        </li>
+        <li class="card soft">
+          <span class="ab-stage">6–12 мес.</span>
+          <h3>Юг России</h3>
+          <p class="small muted">Ростовская обл., Адыгея, Ставрополье, Крым. Подписка исполнителей и платная диагностика, 60–150 пилотов за год, отраслевые шаблоны диагностики.</p>
+        </li>
+        <li class="card soft">
+          <span class="ab-stage">12–24 мес.</span>
+          <h3>Вся Россия</h3>
+          <p class="small muted">Федеральные партнёрские каналы, 300–800 пилотов в год, самообслуживание исполнителей, API для витрин партнёров, платный маркетплейс агентов.</p>
+        </li>
+      </ol>
+
+      <div class="grid grid-2 ab-mt">
+        <div class="card">
+          <h3>Уже есть</h3>
+          <ul class="ab-check">
+            <li>Рабочий MVP всей петли на GigaChat API, адаптивный под телефон</li>
+            <li>Агенты на всех стадиях, «Помощник бухгалтера», маркетплейс агентов</li>
+            <li>29 автотестов: эскроу, матчинг, агенты с офлайн-режимом, аккаунты, сквозной путь</li>
+            <li>Замер: 50 одновременных сценариев, p95 ответа API — 176 мс (локально, офлайн-режим)</li>
+            <li>Бизнес-модель, финмодель на 4 года, гайд интервью и опрос</li>
+          </ul>
+          <p class="small muted ab-honest">Честно: интервью с владельцами пока 0 (цель — 15 до 31.12.2026), исполнители в демо тестовые, подписанных партнёрств нет.</p>
+        </div>
+        <div class="card">
+          <h3>Ищем</h3>
+          <ul class="ab-seek">
+            <li>Банк-партнёр для эскроу</li>
+            <li>Центр «Мой бизнес» Краснодарского края, ассоциации рестораторов и отельеров</li>
+            <li>20 исполнителей ИИ-решений на Кубани и юге</li>
+            <li>Посевной инвестор или акселератор</li>
+            <li>Интеграции с 1С, Контуром, «Моим делом»</li>
+            <li>Сбер: каналы СберБизнеса и «Витрина» «Кофаундера»; cloud.ru: льготные лимиты GigaChat</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card soft ab-risk ab-mt">
+        <p class="ab-sub">Главный риск — бизнес не запускает платный пилот</p>
+        <p class="small">Проверяем в декабре 2026: 15 интервью, опрос (≥ 50 ответов), 5 диагностик с реальными владельцами. <b>Критерий:</b> ≥ 3 письма о намерениях или 1 оплаченный пилот. Если не подтвердится — мини-пилоты от 50 тыс. ₽ и платная диагностика как первый продукт. К марту 2027 — 10 оплаченных пилотов.</p>
+      </div>
+    </section>
+
+    <!-- ===== Технологии ===== -->
+    <section id="tech" class="ab-sec" aria-labelledby="h-tech">
+      <p class="eyebrow">Технологии и безопасность</p>
+      <h2 id="h-tech">Код считает деньги, GigaChat пишет тексты</h2>
+      <div class="grid grid-4 ab-tech">
+        <div class="card soft">
+          <h3>GigaChat</h3>
+          <p class="small muted">Формулирует вопросы, гипотезу, бриф и тексты агентов. Матчинг, эскроу, комиссия, налоги и сроки — детерминированный код: деньги ИИ не доверяем.</p>
+        </div>
+        <div class="card soft">
+          <h3>Офлайн-режим</h3>
+          <p class="small muted">Нет сети, таймаут или лимиты — диагност и агенты переходят на правила и не падают; в интерфейсе видно, кто ответил. <code>AI_MODE=demo</code> — показ без интернета.</p>
+        </div>
+        <div class="card soft">
+          <h3>Ключи в env</h3>
+          <p class="small muted">Ключ и адреса API — только в переменных окружения и <code>.env</code> вне git. Переезд GigaChat API на cloud.ru — правка конфигурации, а не кода.</p>
+        </div>
+        <div class="card soft">
+          <h3>152-ФЗ</h3>
+          <p class="small muted">План для продакшена: хранение в РФ, уведомление Роскомнадзора, обезличивание перед отправкой в GigaChat, договор поручения с провайдером. В прототипе ПДн нет.</p>
+        </div>
+      </div>
+      <p class="small muted">Стек MVP: Node.js без внешних зависимостей, SPA без фреймворков, шрифты локально. Реальных платежей нет: эскроу и подписки имитируются.</p>
+    </section>
+
+    <!-- ===== Команда ===== -->
+    <section id="team" class="ab-sec" aria-labelledby="h-team">
+      <p class="eyebrow">Команда</p>
+      <h2 id="h-team">Заполним перед питчем</h2>
+      <div class="grid grid-3 ab-team">
+        <div class="card ab-slot"><span class="ab-stage">CEO / продукт</span><p class="small muted">Имя и опыт — перед питчем</p></div>
+        <div class="card ab-slot"><span class="ab-stage">CTO</span><p class="small muted">Имя и опыт — перед питчем</p></div>
+        <div class="card ab-slot"><span class="ab-stage">BizDev / продажи</span><p class="small muted">Имя и опыт — перед питчем</p></div>
+      </div>
+      <p class="small muted">Ищем: юриста-партнёра по 152-ФЗ и эскроу, эдвайзера из банковского сектора.</p>
+    </section>
+
+    <!-- ===== Призыв ===== -->
+    <section class="ab-cta" aria-labelledby="h-cta">
+      <h2 id="h-cta">Посмотрите петлю целиком за 3 минуты</h2>
+      <p>От диагностики пекарни до принятого пилота, кейса и следующего шага — в рабочем прототипе.</p>
+      <div class="row">
+        <a class="btn lg" href="/#/diagnostic">Попробовать демо</a>
+        <a class="btn lg secondary" href="/#/agents">Мои агенты</a>
+        <a class="btn ghost" href="/#/login">Войти</a>
+      </div>
+    </section>
+
+    <!-- ===== Источники ===== -->
+    <section class="ab-sources" aria-labelledby="h-src">
+      <h2 id="h-src" class="eyebrow">Источники и обозначения</h2>
+      <p class="small muted"><em class="est">оценка</em> — допущение команды: проверяем интервью, опросом и первыми сделками. Все финансовые цифры — черновик модели.</p>
+      <ol class="small muted">
+        <li id="src-1">ИСИЭЗ НИУ ВШЭ. Распространение ИИ в организациях разной величины (экспресс-информация, март 2026): <a href="https://issek.hse.ru/news/542527560.html" rel="noopener">issek.hse.ru</a></li>
+        <li id="src-2">ИСИЭЗ НИУ ВШЭ. Аналитические материалы об использовании ИИ (данные Росстата, 2025; организации без субъектов малого предпринимательства): <a href="https://issek.hse.ru/mirror/pubs/share/1139128903.pdf" rel="noopener">issek.hse.ru (PDF)</a></li>
+        <li id="src-3">ИИ как соучредитель: как нейросети помогают новичкам создавать технологический бизнес // Inc. Russia: <a href="https://incrussia.ru/news/ii-kak-souchreditel-kak-nejroseti-pomogayut-novichkam-sozdavat-tehnologicheskij-biznes/" rel="noopener">incrussia.ru</a></li>
+        <li id="src-4">Коммерсантъ-Кубань: число субъектов МСП Краснодарского края по итогам 2025 года: <a href="https://www.kommersant.ru/doc/8604619" rel="noopener">kommersant.ru</a></li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span><img src="/logo.svg" alt="" width="58" height="26">прототип хакатона IQarium · оплата имитируется, реальных платежей нет</span>
+    <a href="/">Открыть приложение</a>
+  </footer>
+</body>
+</html>

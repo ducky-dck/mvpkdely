@@ -254,6 +254,13 @@ tr.review td { background: #fff8e6; }
 .doc-dialog { width: min(760px, 94vw); border: 0; border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
 .doc-dialog::backdrop { background: rgba(25, 32, 39, .45); }
 
+/* планшет: навигация переезжает во вторую строку шапки */
+@media (max-width: 1000px) {
+  .topbar { flex-wrap: wrap; row-gap: .3rem; }
+  .nav { order: 3; width: 100%; margin-left: 0; }
+  .nav-login { margin-left: auto; }
+}
+
 @media (max-width: 760px) {
   .stage-flow { grid-template-columns: 1fr; }
   .stage-col + .stage-col .stage-head::before { content: "↓"; }
