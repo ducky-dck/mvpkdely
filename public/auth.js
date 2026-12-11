@@ -155,20 +155,30 @@ async function viewCabinet() {
   const pilotList = pilots.length
     ? `<ul class="list">${pilots
         .map((p) => `<li><a href="#/pilot/${esc(p.id)}"><b>${esc(p.title)}</b></a>
-          <span class="small muted">${esc(p.executor?.name || '')} · ${rub(p.amount)} · <span class="badge">${esc(p.statusLabel)}</span></span></li>`)
+          <span class="small muted">${esc(p.executor?.name || '')} · ${rub(p.amount)} · <span class="badge st-${esc(p.status)}">${esc(p.statusLabel)}</span></span></li>`)
         .join('')}</ul>`
     : `<p class="muted">Пилотов пока нет — они появятся после диагностики и выбора исполнителя.</p>`;
 
+  const active = pilots.filter((p) => ['created', 'paid_escrow', 'in_progress', 'submitted', 'disputed'].includes(p.status));
+  const escrow = pilots.reduce((sum, p) => sum + (Number(p.escrowBalance) || 0), 0);
+  const accepted = pilots.filter((p) => p.status === 'accepted').length;
+  const h = new Date().getHours();
+  const hello = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
+  const plural = (n, a, b, c) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c}`;
+  const waiting = pilots.filter((p) => ['created', 'submitted', 'disputed'].includes(p.status)).length;
+  const chips = [
+    active.length ? `<a class="chip blue" href="#/pilots">${plural(active.length, 'пилот', 'пилота', 'пилотов')} в работе</a>` : '',
+    waiting ? `<a class="chip red" href="#/pilots">${plural(waiting, 'пилот ждёт', 'пилота ждут', 'пилотов ждут')} вашего действия</a>` : '',
+    diagnostics.length ? `<a class="chip amber" href="#/diagnostic">${plural(diagnostics.length, 'диагностика', 'диагностики', 'диагностик')}</a>` : '',
+  ].filter(Boolean);
   render(`
   <section class="cabinet">
-    <div class="row">
-      <div>
-        <p class="eyebrow">Кабинет · ${esc(user.roleLabel)}</p>
-        <h1>Здравствуйте, ${esc(user.name)}</h1>
-        <p class="muted">${esc(user.email)}${user.company ? ` · ${esc(user.company)}` : ''}</p>
-      </div>
-      <span class="spacer"></span>
-      <button class="btn secondary" id="logoutBtn" type="button">Выйти</button>
+    <p class="greet">${hello}${chips.length ? ', у вас ' + chips.join(' ') : ' — начните с диагностики: она займёт около 5 минут. <a class="chip blue" href="#/diagnostic">Новая диагностика</a>'}</p>
+    <div class="ov-stats">
+      <a class="ov-card" href="#/diagnostic"><span>Диагностики</span><b>${diagnostics.length}</b><small>${diagnostics.filter((d) => d.hypothesis).length} с результатом</small></a>
+      <a class="ov-card" href="#/pilots"><span>Пилоты в работе</span><b>${active.length}</b><small>всего ${pilots.length}</small></a>
+      <a class="ov-card" href="#/pilots"><span>В эскроу</span><b>${rub(escrow)}</b><small>до приёмки по KPI</small></a>
+      <a class="ov-card" href="#/pilots"><span>Принято пилотов</span><b>${accepted}</b><small>${user.company ? esc(user.company) : esc(user.roleLabel)}</small></a>
     </div>
 
     ${isBiz ? `
@@ -201,8 +211,11 @@ async function viewCabinet() {
     </div>`}
   </section>`);
 
-  document.getElementById('logoutBtn').onclick = async (e) => {
-    busy(e.currentTarget, true, 'Выходим…');
+}
+
+// Выход — из меню профиля в боковой панели (shell.js)
+async function logout() {
+  {
     try {
       await api('/auth/logout', { method: 'POST' });
     } catch {
@@ -212,8 +225,8 @@ async function viewCabinet() {
     drawAuthLink();
     toast('Вы вышли из кабинета');
     location.hash = '#/';
-  };
+  }
 }
 
 routes.unshift([/^\/login$/, () => viewAuth('login')], [/^\/register$/, () => viewAuth('register')], [/^\/cabinet$/, viewCabinet]);
-loadMe();
+const authReady = loadMe();
