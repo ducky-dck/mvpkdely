@@ -6,7 +6,8 @@ const path = require('path');
 const config = require('./lib/config');
 const store = require('./lib/store');
 const diagnostic = require('./lib/diagnostic');
-const { match } = require('./lib/matching');
+const { match, reputation } = require('./lib/matching');
+const referenceLib = require('./lib/reference');
 const pilots = require('./lib/pilots');
 const agents = require('./lib/agents');
 const auth = require('./lib/auth');
@@ -21,6 +22,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
@@ -45,6 +47,7 @@ function send(res, status, data) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
+    req.setEncoding('utf8');
     req.on('data', (c) => {
       data += c;
       if (data.length > 1e6) {
@@ -68,12 +71,15 @@ const str = (v, max = 2000) => String(v ?? '').trim().slice(0, max);
 
 function executorView(db, e) {
   const cases = db.cases.filter((c) => c.executorId === e.id);
-  return { ...e, casesCount: cases.length };
+  return { ...e, casesCount: cases.length, reputation: reputation(e.id, db.pilots) };
 }
 
 function pilotView(db, p) {
+  const { reference, referenceResult, ...rest } = p;
   return {
-    ...p,
+    ...rest,
+    // правильные ответы скрытых примеров наружу не отдаём до проверки
+    reference: referenceLib.publicReference(reference, { status: p.status, result: referenceResult }),
     statusLabel: pilots.STATUS_LABELS[p.status],
     executor: db.executors.find((e) => e.id === p.executorId) || null,
     escrowBalance: pilots.escrowBalance(db, p.id),
@@ -116,6 +122,12 @@ route('GET', /^\/api\/stats$/, async () => {
   };
 });
 
+// В запросе для сопоставления нет документов, только массив названий полей.
+route('POST', /^\/api\/documents\/columns$/, async (req) => {
+  const body = await readBody(req);
+  return require('./lib/columns').suggestColumns(body?.columns, require('./lib/gigachat'));
+});
+
 // --- AI-диагност ---
 route('POST', /^\/api\/diagnostics$/, async (req) => {
   const body = await readBody(req);
@@ -124,7 +136,7 @@ route('POST', /^\/api\/diagnostics$/, async (req) => {
     id: store.newId('dg'),
     business: {
       company: str(body.company, 120) || 'Мой бизнес',
-      city: str(body.city, 80) || 'Краснодар',
+      city: str(body.city, 80),
       industry: str(body.industry, 80),
       owner: str(body.owner, 80),
     },
@@ -179,13 +191,15 @@ route('GET', /^\/api\/diagnostics\/([\w-]+)\/matches$/, async (req, [id]) => {
   const db = store.get();
   const s = findOr404(db.diagnostics, id, 'Диагностика');
   if (!s.report) throw new HttpError(409, 'Сначала завершите диагностику');
-  return match(s.report, db.executors, db.cases).map((m) => ({ ...m, executor: executorView(db, m.executor) }));
+  return match(s.report, db.executors, db.pilots).map((m) => ({ ...m, executor: executorView(db, m.executor) }));
 });
 
 // --- Каталог исполнителей ---
 route('GET', /^\/api\/executors$/, async () => {
   const db = store.get();
-  return db.executors.map((e) => executorView(db, e)).sort((a, b) => b.rating - a.rating);
+  return db.executors
+    .map((e) => executorView(db, e))
+    .sort((a, b) => b.reputation.score - a.reputation.score || b.casesCount - a.casesCount);
 });
 
 route('GET', /^\/api\/executors\/([\w-]+)$/, async (req, [id]) => {
@@ -220,6 +234,7 @@ route('POST', /^\/api\/pilots$/, async (req) => {
     durationDays: body.durationDays ?? diag?.report?.pilot?.durationDays,
     kpis: body.kpis ?? diag?.report?.kpis,
     title: body.title ? str(body.title, 200) : undefined,
+    examples: Array.isArray(body.examples) ? body.examples.slice(0, referenceLib.LIMITS.maxExamples + 1) : undefined,
   });
   pilot.ownerId = auth.userFromRequest(db, req)?.id || diag?.ownerId || null;
   store.save();
@@ -229,6 +244,19 @@ route('POST', /^\/api\/pilots$/, async (req) => {
 route('GET', /^\/api\/pilots\/([\w-]+)$/, async (req, [id]) => {
   const db = store.get();
   return pilotView(db, findOr404(db.pilots, id, 'Пилот'));
+});
+
+// Эталонные примеры для типовой задачи (сейчас — сверка накладных)
+route('GET', /^\/api\/reference-templates\/([\w-]+)$/, async (req, [key]) => ({ key, examples: referenceLib.template(key) }));
+
+// Бизнес прогоняет сданное решение на скрытых примерах, платформа сверяет ответы с эталоном
+route('POST', /^\/api\/pilots\/([\w-]+)\/check$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  pilots.checkReference(p, body.answers);
+  store.save();
+  return pilotView(db, p);
 });
 
 route('POST', /^\/api\/pilots\/([\w-]+)\/(pay|start|submit|accept|dispute|resolve_accept|resolve_refund|cancel)$/, async (req, [id, action]) => {
