@@ -296,3 +296,6 @@ tr.review td { background: #fff8e6; }
 .setup .card p { line-height: 1.5; }
 .setup .card h2 { font-size: 1.35rem; }
 .setup .row .btn { white-space: normal; text-align: center; }
+.setup .samples { margin: 1rem 0; }
+.setup .samples input { margin-top: .5rem; height: auto; font-size: .85rem; }
+.setup .samples [role="status"]:not(:empty) { padding: .8rem; background: white; border-radius: 10px; }

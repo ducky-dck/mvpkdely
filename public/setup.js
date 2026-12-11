@@ -76,6 +76,72 @@ const Setup = (() => {
     },
   };
 
+  const templates = {
+    documents: [['order','Заказ'],['invoice','Накладная']],
+    hotel: [['hotel','Вопросы гостей'],['hotel-rates','Тарифы и правила']],
+    inventory: [['inventory','Продажи и остатки']],
+    leads: [['leads','Заявки']],
+    support: [['support','Вопросы и ответы']],
+    content: [['content','Отзывы']],
+    accounting: [['accounting','Тестовые операции']],
+    custom: [['custom','Примеры операции']],
+  };
+
+  // При проверке по шаблону не отображаем значения строк и не отправляем их на сервер.
+  function inspect(template, source) {
+    const parse = typeof module === 'undefined' ? Reconcile.parseTable : require('./reconcile').parseTable;
+    const [expected] = parse(template);
+    const [header,...rows] = parse(source);
+    const norm = s => s.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
+    const names = header.map(norm);
+    if (names.includes('') || new Set(names).size !== names.length) throw Error('Укажите уникальные непустые названия столбцов.');
+    const missing = expected.filter(label => !names.includes(norm(label)));
+    const extras = names.filter(name => !expected.some(label => norm(label) === name)).length;
+    const required = expected.filter(label => !['Первый ответ','Оценка'].includes(label)).map(label=>names.indexOf(norm(label))).filter(i=>i>=0);
+    const issues = [];
+    rows.forEach((row,i)=>{
+      if (row.length !== names.length || required.some(j=>!row[j])) issues.push(i+2);
+    });
+    return { missing, extras, issues, count:rows.length };
+  }
+
+  function samplePanel(key) {
+    const links = templates[key].map(([file,label])=>
+      `<a class="btn secondary" href="/templates/${file}.csv" download>${label} · CSV ↓</a>`).join('');
+    const choices = templates[key].map(([file,label])=>`
+      <label>${label}<input type="file" data-template="${file}" accept=".csv,.tsv,.txt"></label>
+      <p role="status" class="small"></p>`).join('');
+    return `<div class="samples"><h3>Скачать примеры заполнения</h3><div class="row">${links}</div>
+      ${key==='documents' ? '' : `<details><summary>Проверить структуру своего файла</summary>
+      <p class="small">Выберите обезличенный CSV или TSV в UTF-8 до 2 МБ. Браузер сверит заголовки с шаблоном и проверит заполненность полей. Файл остаётся на устройстве. Содержание и наличие личных данных не проверяются.</p>
+      ${choices}</details>`}</div>`;
+  }
+
+  async function checkSample(event) {
+    const input = event.target;
+    const status = input.parentElement.nextElementSibling;
+    const file = input.files[0];
+    status.textContent = '';
+    if (!file) return;
+    try {
+      if (file.size > 2000000) throw Error('Файл превышает 2 МБ.');
+      if (!/\.(csv|tsv|txt)$/i.test(file.name)) throw Error('Сохраните таблицу в CSV или TSV.');
+      // Запрашиваем только публичный образец, без содержимого и имени файла пользователя.
+      const res = await fetch('/templates/'+input.dataset.template+'.csv');
+      if (!res.ok) throw Error('Не удалось открыть образец.');
+      const result = inspect(await res.text(),await file.text());
+      if (input.files[0] !== file) return;
+      const lines = ['Проверено строк — '+result.count+'.'];
+      if (result.missing.length) lines.push('Не хватает столбцов — '+result.missing.join(', ')+'.');
+      if (result.issues.length) lines.push('Проверьте заполнение строк — '+result.issues.slice(0,8).join(', ')+(result.issues.length>8?' и других.':'.'));
+      if (!result.missing.length && !result.issues.length) lines.push('Структура соответствует шаблону.');
+      if (result.extras) lines.push('Дополнительных столбцов — '+result.extras+'. Удалите лишние поля перед передачей.');
+      status.textContent = lines.join(' ');
+    } catch (e) {
+      if (input.files[0] === file) status.textContent = e.message;
+    }
+  }
+
   function detect(report = {}, business = {}, answers = []) {
     const work = answers.filter(a => a.topic === 'время' || a.topic === 'деньги').map(a => a.answer).join(' ');
     const title = report.brief?.title || '';
@@ -156,7 +222,9 @@ const Setup = (() => {
         <div class="card soft"><h2>Что подготовить для пробы</h2>
           <p>${esc(task.data)}</p><p>${esc(task.fields)}</p>
           <p><b>Как проверить.</b> Отложите несколько примеров с известным результатом. Включите хотя бы одно исключение. Сравните с работой сотрудника.</p>
+          ${samplePanel(key)}
           ${action}</div>`;
+      document.querySelectorAll('#requirements [data-template]').forEach(input=>{input.onchange=checkSample;});
       function input(name, hint) {
         return '<div class="field"><label for="prep-'+name+'">'+esc(fields[name])+'</label><input id="prep-'+name+'" name="'+name+'" value="'+esc(values[name])+'" maxlength="400" placeholder="'+esc(hint)+'"></div>';
       }
@@ -202,7 +270,7 @@ const Setup = (() => {
     };
     draw();
   }
-  return { tasks, detect, brief, view, clear: () => drafts.clear() };
+  return { tasks, templates, inspect, detect, brief, view, clear: () => drafts.clear() };
 })();
 if (typeof module !== 'undefined') module.exports = Setup;
 else routes.unshift([/^\/setup\/(report|pilot)\/([\w-]+)$/,Setup.view]);

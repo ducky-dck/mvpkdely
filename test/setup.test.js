@@ -67,3 +67,31 @@ test('Пример пекарни ведёт к прогнозу спроса, �
   assert.match(r.brief.integrations.join(' '),/iiko/);
   assert.doesNotMatch(setup.brief('inventory',{}),/выписк/);
 });
+
+const sample = name => require('node:fs').readFileSync(require('node:path').join(__dirname,'..','public','templates',name+'.csv'),'utf8');
+test('Каждому типу задачи соответствуют скачиваемые шаблоны с корректными строками', () => {
+  for (const key of Object.keys(setup.tasks)) {
+    assert.ok(setup.templates[key].length);
+    for(const [name] of setup.templates[key]) {
+      const file = sample(name);
+      const review = setup.inspect(file,file);
+      assert.ok(review.count>=2);
+      assert.deepEqual(review.issues,[]);
+      assert.deepEqual(review.missing,[]);
+      assert.equal(review.extras,0);
+    }
+  }
+});
+test('Структура файла проверяется по именам, пропущенным значениям и лишним полям', () => {
+  const csv = 'Код;Товар;Дата\n1;Хлеб;01.01';
+  const review = setup.inspect(csv,'Товар;Код;Комментарий\nХлеб;1;данные\nМука;;текст');
+  assert.deepEqual(review,{missing:['Дата'],issues:[3],extras:1,count:2});
+  assert.throws(()=>setup.inspect(csv,'Код;код\n1;2'),/уникальные/);
+  assert.throws(()=>setup.inspect(csv,''),/Добавьте таблицу/);
+});
+test('Скачиваемые заказ и накладная воспроизводят демонстрационную сверку', () => {
+  const result = require('../public/reconcile').compare(sample('order'),sample('invoice'));
+  assert.equal(result.issues.length,4);
+  assert.equal(result.over,198000);
+  assert.equal(result.under,737000);
+});
