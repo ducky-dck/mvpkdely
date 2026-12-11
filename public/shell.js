@@ -359,11 +359,21 @@ function setTitle(path) {
 }
 
 // Вызывается из drawAuthLink (вход/выход) и при загрузке.
+// Главная (лендинг) показывается целиком, как гостю: без бокового меню и шапки кабинета.
+function onLanding() {
+  return document.body.classList.contains('is-landing');
+}
+function syncShellVisibility() {
+  const on = Boolean(state.user) && !onLanding();
+  document.body.classList.toggle('is-auth', on);
+  $sidebar.hidden = !on;
+  $head.hidden = !on;
+  if (!on) closeMobileMenu();
+}
+
 function applyShell() {
   const u = state.user;
-  document.body.classList.toggle('is-auth', Boolean(u));
-  $sidebar.hidden = !u;
-  $head.hidden = !u;
+  syncShellVisibility();
   if (!u) {
     shell.built = false;
     shell.userId = null;
@@ -393,12 +403,18 @@ function shellBeforeRoute(path) {
     location.replace('#/cabinet');
     return true;
   }
+  syncShellVisibility();
   return false;
 }
 
 function shellAfterRoute(path) {
   shell.path = path;
+  syncShellVisibility();
   if (!state.user) return;
+  if (onLanding()) {
+    document.title = 'К делу — готовые инструменты и внедрение под ключ';
+    return;
+  }
   const id = activeNavId(path);
   $sidebar.querySelectorAll('.sb-link').forEach((a) => {
     const on = a.dataset.id === id;

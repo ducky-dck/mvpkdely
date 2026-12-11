@@ -10,7 +10,7 @@ function drawAuthLink() {
   if (!a) return;
   if (state.user) {
     a.href = '#/cabinet';
-    a.textContent = state.user.name.split(' ')[0] || 'Кабинет';
+    a.textContent = 'В кабинет';
     a.title = `Кабинет · ${state.user.email}`;
   } else {
     a.href = '#/login';
