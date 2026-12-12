@@ -1049,3 +1049,87 @@ body.as-open .as-fab { display: none; }
 
 /* --- документы в настройках --- */
 .st-docs { margin: .2rem 0 .6rem; padding-left: 1.1rem; display: grid; gap: .35rem; }
+
+/* --- варианты решения в чате --- */
+.as-vars { display: grid; gap: .6rem; margin: .2rem 0 .4rem; }
+.as-var { border: 1px solid var(--line); border-radius: 14px; padding: .8rem .9rem; background: #fff; display: grid; gap: .45rem; font-size: .88rem; }
+.as-var header { display: flex; gap: .5rem; align-items: center; }
+.as-var-n { width: 22px; height: 22px; border-radius: 50%; background: var(--accent, #1f6feb); color: #fff; display: inline-grid; place-items: center; font-size: .75rem; flex: none; }
+.as-var p { margin: 0; }
+.as-var-ai { color: var(--muted); font-size: .82rem; }
+.as-var-note { color: var(--muted); font-size: .76rem; margin: .2rem 0 0; }
+.as-var-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; margin: 0; }
+.as-var-nums div { background: #f4f6f8; border-radius: 10px; padding: .35rem .5rem; }
+.as-var-nums dt { font-size: .7rem; color: var(--muted); }
+.as-var-nums dd { margin: 0; font-weight: 600; }
+.as-var-svc { margin: 0; padding-left: 1rem; font-size: .82rem; }
+.as-var .btn { justify-self: start; }
+.as-var .btn[disabled] { display: none; }
+
+/* --- проекты --- */
+.pj-start { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.pj-start h2 { margin: 0 0 .3rem; }
+.pj-item { display: flex; gap: 1rem; justify-content: space-between; text-decoration: none; color: inherit; transition: box-shadow .15s; }
+.pj-item:hover { box-shadow: 0 6px 24px rgba(16, 32, 44, .08); }
+.pj-item h3 { margin: 0; }
+.pj-item-main { flex: 1; min-width: 0; }
+.pj-item-side { display: grid; text-align: right; align-content: start; gap: .1rem; }
+.pj-item-side small { color: var(--muted); font-size: .75rem; }
+.pj-bar { height: 6px; border-radius: 6px; background: #eef1f4; overflow: hidden; margin: .5rem 0; }
+.pj-bar span { display: block; height: 100%; background: var(--ok, #1a7f4b); }
+.pj-late { color: #b3261e; }
+.pj-dec { color: #a15c00; }
+.pj-page { display: grid; gap: 1rem; }
+.pjv-head h2 { margin: .2rem 0 .4rem; }
+.pj-variant { margin: 0 0 .8rem; }
+.pj-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.pj-num { border-radius: 14px; padding: .8rem 1rem; background: #f4f6f8; display: grid; gap: .2rem; }
+.pj-num span { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.pj-num small { color: var(--muted); }
+.pj-num.ok { background: #eaf6ef; }
+.pj-num.warn { background: #fff4e5; }
+.pjv-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 1rem; align-items: start; }
+.pj-main, .pj-side { display: grid; gap: 1rem; }
+.pj-side { position: sticky; top: 1rem; }
+.pj-now { display: flex; gap: 1rem; justify-content: space-between; align-items: center; flex-wrap: wrap; border-left: 4px solid var(--accent, #1f6feb); }
+.pj-now h3 { margin: .2rem 0; }
+.pj-now.late { border-left-color: #b3261e; }
+.pj-now.done { border-left-color: var(--ok, #1a7f4b); }
+.pj-lock { color: var(--muted); }
+.pj-dec-box { border: 1px solid var(--line); border-radius: 14px; padding: .8rem; margin-top: .6rem; }
+.pj-dec-box.open { border-color: #f0b35a; background: #fffaf2; }
+.pj-dec-box p { margin: 0 0 .5rem; }
+.pj-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-bottom: .4rem; }
+.pj-opt { text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: .6rem .7rem; background: #fff; display: grid; gap: .2rem; cursor: pointer; font: inherit; }
+.pj-opt small { font-size: .76rem; }
+.pj-opt.on { border-color: var(--accent, #1f6feb); box-shadow: 0 0 0 2px rgba(31, 111, 235, .15); }
+.pj-plan { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+.pj-month { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: .8rem 0 .3rem; }
+.pj-st { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: .6rem; padding: .55rem 0; border-bottom: 1px solid #eef1f4; align-items: start; }
+.pj-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #c9d1d9; display: grid; place-items: center; font-size: .7rem; margin-top: .1rem; }
+.pj-st.done .pj-dot { background: var(--ok, #1a7f4b); border-color: var(--ok, #1a7f4b); color: #fff; }
+.pj-st.doing .pj-dot { border-color: var(--accent, #1f6feb); background: #e8f0fe; }
+.pj-st.checkpoint .pj-dot { border-color: #6f42c1; color: #6f42c1; }
+.pj-st.locked { opacity: .6; }
+.pj-st.done b { color: var(--muted); }
+.pj-st.late:not(.done) .pj-dates { color: #b3261e; font-weight: 600; }
+.pj-st-body { display: grid; gap: .15rem; min-width: 0; }
+.pj-st-top { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .78rem; color: var(--muted); }
+.pj-kind { font-size: .7rem; padding: .05rem .45rem; border-radius: 999px; background: #f1f4f6; color: #3b4652; }
+.pj-st.legal .pj-kind, .pj-st.wait .pj-kind { background: #fdecea; color: #8a2a20; }
+.pj-st-act { display: flex; gap: .3rem; align-items: center; }
+.pj-shift { border: 1px solid var(--line); background: #fff; border-radius: 8px; width: 30px; height: 30px; cursor: pointer; }
+.pj-cp { display: grid; gap: .5rem; margin-top: .5rem; padding: .7rem; border-radius: 12px; background: #f7f5fc; }
+.pj-cp label { display: grid; gap: .2rem; font-size: .85rem; }
+.pj-cp input { max-width: 200px; }
+.pj-cpres { margin-top: .4rem; padding: .6rem .8rem; border-radius: 12px; font-size: .85rem; }
+.pj-cpres.ok { background: #eaf6ef; }
+.pj-cpres.warn { background: #fff4e5; }
+.pj-cpres ul { margin: .3rem 0; padding-left: 1.1rem; }
+.pj-cpres li.bad { color: #b3261e; }
+.pj-cpres p { margin: .3rem 0; }
+.pj-chat { display: grid; gap: .5rem; }
+.pj-chat h2 { margin: 0; }
+.pj-log { max-height: 480px; overflow: auto; display: grid; gap: .5rem; align-content: start; padding-right: .2rem; }
+.pj-chat .as-form { position: static; }
+@media (max-width: 960px) { .pjv-cols { grid-template-columns: 1fr; } .pj-side { position: static; } .pj-nums, .pj-opts { grid-template-columns: 1fr; } }

@@ -37,7 +37,7 @@ const NAV = [
     items: [
       { id: 'cabinet', label: 'Обзор', href: '#/cabinet', icon: 'grid' },
       { id: 'assistant', label: 'Помощник', href: '#', icon: 'sparkles', action: 'assistant' },
-      { id: 'diagnostic', label: 'Диагностика', href: '#/diagnostic', icon: 'chat', only: 'business' },
+      { id: 'projects', label: 'Проекты', href: '#/projects', icon: 'folder', only: 'business' },
       { id: 'business', label: 'Мой бизнес', href: '#/business', icon: 'rocket', only: 'business' },
       { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users', only: 'business' },
     ],
@@ -61,7 +61,8 @@ const NAV = [
 ];
 
 const TITLES = {
-  diagnostic: 'Диагностика',
+  projects: 'Проекты',
+  project: 'Проект',
   report: 'Результат диагностики',
   onepager: 'Одностраничник',
   match: 'Подбор исполнителей',
@@ -91,7 +92,7 @@ function activeNavId(path) {
   const parts = path.split('/').filter(Boolean);
   const [a, b] = parts;
   if (!a) return 'cabinet';
-  return { setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'business', pilots: 'business' }[a] || a;
+  return { project: 'projects', match: 'executors', executor: 'executors', pilot: 'business', pilots: 'business' }[a] || a;
 }
 
 function firstName(u) {
@@ -416,8 +417,8 @@ function applyShell() {
 
 // Хук роутера app.js: вошедшего с главной ведём в кабинет (лендинг — по «Главная страница»).
 // Разделы по ролям: бизнес-инструменты исполнителю не нужны, а резюме и отклики — бизнесу.
-const BUSINESS_ONLY = new Set(['business', 'diagnostic', 'report', 'onepager', 'match', 'setup', 'pilots', 'pilot', 'executors', 'executor', 'agents', 'hire']);
-const EXECUTOR_ONLY = new Set(['resume', 'openings', 'invitations', 'projects']);
+const BUSINESS_ONLY = new Set(['business', 'project', 'diagnostic', 'report', 'onepager', 'match', 'setup', 'pilots', 'pilot', 'executors', 'executor', 'agents', 'hire']);
+const EXECUTOR_ONLY = new Set(['resume', 'openings', 'invitations']);
 
 function shellBeforeRoute(path) {
   if (state.user && (path === '/' || path === '')) {
@@ -426,6 +427,11 @@ function shellBeforeRoute(path) {
   }
   const section = path.split('/')[1] || '';
   const role = state.user?.role;
+  // диагностики больше нет: задачу описывают помощнику, результат — в «Проектах»
+  if (role === 'business' && ['diagnostic', 'report', 'onepager', 'setup'].includes(section)) {
+    location.replace('#/projects');
+    return true;
+  }
   if ((role === 'executor' && BUSINESS_ONLY.has(section)) || (role === 'business' && EXECUTOR_ONLY.has(section))) {
     location.replace('#/cabinet');
     return true;

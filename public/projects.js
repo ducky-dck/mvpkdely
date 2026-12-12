@@ -262,24 +262,23 @@ async function pcUpload(list) {
 // ---------- кабинет бизнеса: «Обзор» и «Мой бизнес» ----------
 async function businessData() {
   const [chat, hire, ov, executors] = await Promise.all([
-    api('/project-chat').catch(() => null),
+    api('/solutions').catch(() => ({ projects: [] })),
     api('/hire').catch(() => ({ profile: null, openings: [], inbox: [], levels: {} })),
     api('/me/overview').catch(() => ({ pilots: [] })),
     api('/executors').catch(() => []),
   ]);
-  return { project: chat?.project || null, hire, pilots: ov.pilots || [], executors };
+  return { projects: chat.projects || [], hire, pilots: ov.pilots || [], executors };
 }
 
-function projectSummaryHtml(p) {
-  if (!p)
-    return `<p class="muted">Описания проекта пока нет. Расскажите о задаче в диагностике — помощник составит его за пару сообщений.</p>
-      <div class="tl-row"><a class="btn" href="#/diagnostic">Описать задачу</a></div>`;
-  return `<h3 class="bz-title">${esc(p.title)}</h3>
-    ${okvedLine(p.okved)}
-    <p class="muted small">${esc([p.industry, p.budget ? `бюджет ${rub(p.budget)}` : '', p.durationDays ? `${p.durationDays} дн.` : ''].filter(Boolean).join(' · '))}</p>
-    ${p.summary || p.problem ? `<p>${esc((p.summary || p.problem).slice(0, 400))}</p>` : ''}
-    ${p.tasks?.length ? `<ul class="bz-list">${p.tasks.slice(0, 5).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-    <div class="tl-row"><a class="btn" href="#/diagnostic">Подобрать исполнителей</a><a class="btn secondary" href="#/diagnostic">Дополнить описание</a></div>`;
+function projectsSummaryHtml(list) {
+  if (!list.length)
+    return `<p class="muted">Проектов пока нет. Опишите задачу помощнику одной фразой — он задаст пару вопросов, найдёт цены, предложит варианты решения и составит календарный план.</p>
+      <div class="tl-row"><button type="button" class="btn" data-open-assistant>Описать задачу помощнику</button></div>`;
+  return `<ul class="bz-list">${list
+    .slice(0, 5)
+    .map((p) => `<li><a href="#/project/${esc(p.id)}"><b>${esc(p.title)}</b></a> · ${p.forecast.current ? `сейчас: ${esc(p.forecast.current.title)}` : 'все этапы выполнены'}${p.forecast.overdue ? ` · <b class="pj-late">просрочено ${p.forecast.overdue} дн.</b>` : ''}${p.openDecisions ? ` · <b class="pj-dec">нужно решение</b>` : ''}</li>`)
+    .join('')}</ul>
+    <div class="tl-row"><a class="btn secondary" href="#/projects">Все проекты</a><button type="button" class="btn secondary" data-open-assistant>Новая задача</button></div>`;
 }
 
 async function viewBusinessHome() {
@@ -287,15 +286,16 @@ async function viewBusinessHome() {
   const name = state.user?.name?.split(/\s+/)[0] || '';
   const published = d.hire.openings.filter((o) => o.status === 'published').length;
   const fresh = d.hire.inbox.filter((i) => i.from === 'specialist' && i.status === 'sent').length;
+  const cur = d.projects.find((p) => p.forecast.current);
   render(`
   <div class="tl-page">
-    <p class="tl-hello">Здравствуйте${name ? `, ${esc(name)}` : ''}! ${d.project ? 'Описание вашего проекта готово — можно подбирать исполнителя.' : 'Начните с диагностики: опишите задачу, и помощник составит описание проекта.'}</p>
+    <p class="tl-hello">Здравствуйте${name ? `, ${esc(name)}` : ''}! ${cur ? `Сейчас по проекту «${esc(cur.title)}»: ${esc(cur.forecast.current.title)} — до ${esc(new Date(`${cur.forecast.current.end}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }))}.` : 'Опишите задачу бизнеса помощнику одной фразой — он предложит варианты решения и составит план.'}</p>
     <div class="tl-home">
-      <a class="tl-stat" href="#/diagnostic"><span>Проект</span><b>${d.project ? 'готов' : '—'}</b><small>${d.project ? esc(d.project.title.slice(0, 40)) : 'опишите задачу'}</small></a>
+      <a class="tl-stat${d.projects.some((p) => p.forecast.overdue || p.openDecisions) ? ' hot' : ''}" href="#/projects"><span>Проекты</span><b>${d.projects.length}</b><small>${cur ? esc(cur.forecast.current.title.slice(0, 40)) : 'опишите задачу'}</small></a>
       <a class="tl-stat${fresh ? ' hot' : ''}" href="#/hire"><span>Подбор специалистов</span><b>${published}</b><small>${fresh ? `новых откликов: ${fresh}` : 'опубликовано вакансий'}</small></a>
       <a class="tl-stat" href="#/executors"><span>Исполнители</span><b>${d.executors.length}</b><small>${d.executors.length ? 'в каталоге' : 'скоро появятся'}</small></a>
     </div>
-    <section class="card"><h2>Ваш проект</h2>${projectSummaryHtml(d.project)}</section>
+    <section class="card"><h2>Проекты</h2>${projectsSummaryHtml(d.projects)}</section>
     ${d.hire.inbox.length ? `<section class="card"><h2>Последние отклики и приглашения</h2><ul class="bz-list">${d.hire.inbox.slice(0, 4).map((i) => `<li>${esc(i.candidate?.name || 'Кандидат')} — ${esc(i.candidate?.position || '')}${i.openingTitle ? ` · ${esc(i.openingTitle)}` : ''} · <span class="muted">${i.from === 'specialist' ? 'отклик' : 'приглашение'}</span></li>`).join('')}</ul><a class="tl-link" href="#/hire">Все отклики →</a></section>` : ''}
   </div>`);
 }
@@ -312,7 +312,7 @@ async function viewMyBusiness() {
         <a class="btn secondary" href="#/hire">Изменить анкету компании</a>`
       : `<p class="muted">Анкета компании не заполнена: пять коротких вопросов и коды ОКВЭД помогут точнее подбирать исполнителей и специалистов.</p><a class="btn" href="#/hire">Заполнить анкету</a>`}
     </section>
-    <section class="card"><h2>Проект</h2>${projectSummaryHtml(d.project)}</section>
+    <section class="card"><h2>Проекты</h2>${projectsSummaryHtml(d.projects)}</section>
     <section class="card"><h2>Вакансии и стажировки</h2>
       ${d.hire.openings.length ? `<ul class="bz-list">${d.hire.openings.map((o) => `<li><b>${esc(o.title)}</b> · ${o.status === 'published' ? 'опубликована' : o.status === 'draft' ? 'черновик' : 'закрыта'}</li>`).join('')}</ul>` : '<p class="muted">Пока нет. Опишите, кто нужен, в «Подборе специалистов».</p>'}
       <a class="tl-link" href="#/hire">Подбор специалистов →</a>
@@ -321,4 +321,4 @@ async function viewMyBusiness() {
   </div>`);
 }
 
-routes.unshift([/^\/diagnostic$/, viewDiagChat], [/^\/business$/, viewMyBusiness]);
+routes.unshift([/^\/business$/, viewMyBusiness]);

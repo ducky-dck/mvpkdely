@@ -21,6 +21,8 @@ const assistant = require('./lib/assistant');
 const projects = require('./lib/projects');
 const okved = require('./lib/okved');
 const totp = require('./lib/totp');
+const plans = require('./lib/plans');
+const solve = require('./lib/solve');
 const mailer = require('./lib/mailer');
 const { codeMail } = require('./lib/mail-templates');
 
@@ -891,6 +893,100 @@ route('POST', /^\/api\/assistant\/reset$/, async (req) => {
   Object.assign(ctx.s, { messages: [], log: [], pending: null, draft: null });
   store.save();
   return assistant.publicState(ctx.s, ctx.user.role);
+});
+
+// ---------- проекты с календарным планом (из помощника-решателя) ----------
+function solutionCtx(db, req, id) {
+  const ctx = assistantCtx(db, req);
+  if (ctx.user.role !== 'business') throw new HttpError(403, 'Проекты доступны бизнесу');
+  const p = solve.myProject(db, ctx.user, id);
+  if (!p.chat) p.chat = { messages: [], log: [], pending: null };
+  return { ...ctx, s: p.chat, state: p.chat, project: p, tools: assistant.PROJECT_TOOLS, prompt: solve.projectPrompt(ctx.user, p) };
+}
+const solutionReply = (ctx) => ({ project: solve.view(ctx.project), chat: assistant.publicState(ctx.s, 'project'), navigate: ctx.out.navigate || null });
+
+route('GET', /^\/api\/solutions$/, async (req) => {
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const t = solve.today();
+  return {
+    projects: (db.projects || [])
+      .filter((p) => p.ownerId === user.id && p.kind === 'solution')
+      .reverse()
+      .map((p) => ({ id: p.id, title: p.title, status: p.status, variant: p.variant?.title, createdAt: p.createdAt, economics: { savingsMonthly: p.economics?.savingsMonthly ?? null, staffBefore: p.economics?.staffBefore ?? null, staffAfter: p.economics?.staffAfter ?? null }, forecast: plans.forecast(p, t), openDecisions: (p.decisions || []).filter((d) => !d.chosen).length, total: p.plan.length, done: p.plan.filter((x) => x.status === 'done').length })),
+  };
+});
+
+route('GET', /^\/api\/solutions\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  return solutionReply(ctx);
+});
+
+route('POST', /^\/api\/solutions\/([\w-]+)\/stage$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  const sid = str(body.stageId, 40);
+  if (body.action === 'shift') plans.shift(ctx.project, sid, body.days);
+  else if (['doing', 'done', 'todo'].includes(body.action)) plans.setStatus(ctx.project, sid, body.action, solve.today());
+  else throw new HttpError(400, 'Неизвестное действие');
+  ctx.project.updatedAt = new Date().toISOString();
+  store.save();
+  return solutionReply(ctx);
+});
+
+route('POST', /^\/api\/solutions\/([\w-]+)\/checkpoint$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  const f = body.facts && typeof body.facts === 'object' ? body.facts : {};
+  const rec = await solve.recordCheckpoint(ctx.project, str(body.stageId, 40), { aiShare: f.aiShare, errors: f.errors, cost: f.cost });
+  store.save();
+  return { ...solutionReply(ctx), checkpoint: rec };
+});
+
+route('POST', /^\/api\/solutions\/([\w-]+)\/decision$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  const d = (ctx.project.decisions || []).find((x) => x.id === str(body.decisionId, 40));
+  if (!d) throw new HttpError(404, 'Решение не найдено');
+  plans.applyDecision(ctx.project, d, str(body.option, 20), body.note);
+  ctx.project.updatedAt = new Date().toISOString();
+  store.save();
+  return solutionReply(ctx);
+});
+
+route('POST', /^\/api\/solutions\/([\w-]+)\/chat$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  const now = Date.now();
+  const hits = (assistantHits.get(ctx.user.id) || []).filter((t) => now - t < 60_000);
+  if (hits.length >= 12) throw new HttpError(429, 'Слишком много сообщений подряд — подождите минуту');
+  hits.push(now);
+  assistantHits.set(ctx.user.id, hits);
+  await assistant.handleMessage(ctx, body.text);
+  store.save();
+  return solutionReply(ctx);
+});
+
+route('POST', /^\/api\/solutions\/([\w-]+)\/chat\/confirm$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  await assistant.handleConfirm(ctx, str(body.id, 60), body.ok === true);
+  store.save();
+  return solutionReply(ctx);
+});
+
+route('DELETE', /^\/api\/solutions\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  db.projects = db.projects.filter((x) => x.id !== ctx.project.id);
+  store.save();
+  return { deleted: true };
 });
 
 // ---------- личный кабинет: избранное, настройки, удаление аккаунта ----------

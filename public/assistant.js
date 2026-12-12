@@ -10,6 +10,34 @@ const asFmt = (t) =>
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/\n/g, '<br>');
 
+// Запись переписки: текст, карточки вариантов решения, ссылка на созданный проект (общая для панели и страницы проекта)
+const asRub = (n) => (n === null || n === undefined ? '—' : `${Math.round(n).toLocaleString('ru-RU')} ₽`);
+function asEntryHtml(m) {
+  if (m.role === 'variants')
+    return `<div class="as-vars">${m.items
+      .map(
+        (v) => `<article class="as-var">
+        <header><span class="as-var-n">${v.n}</span><b>${esc(v.title)}</b></header>
+        <p>${esc(v.approach || '')}</p>
+        ${v.aiTakes?.length ? `<p class="as-var-ai">ИИ забирает: ${esc(v.aiTakes.join(', '))}</p>` : ''}
+        <dl class="as-var-nums">
+          <div><dt>Экономия</dt><dd>${v.e.savingsMonthly !== null ? `${asRub(v.e.savingsMonthly)}/мес` : '—'}</dd></div>
+          <div><dt>Вложения</dt><dd>${asRub(v.e.oneTime)}</dd></div>
+          <div><dt>Окупаемость</dt><dd>${v.e.paybackMonths !== null ? `${String(v.e.paybackMonths).replace('.', ',')} мес` : '—'}</dd></div>
+          <div><dt>Внедрение</dt><dd>~${v.weeks} нед.</dd></div>
+        </dl>
+        ${v.e.staffBefore ? `<p class="as-var-ai">Штат: ${v.e.staffBefore} → ${v.e.staffAfter ?? v.e.staffBefore}</p>` : ''}
+        ${v.services?.length ? `<ul class="as-var-svc">${v.services.map((x) => `<li>${esc(x.name)}${x.plan ? `, ${esc(x.plan)}` : ''}${x.monthly ? ` — ${asRub(x.monthly)}/мес` : ''}${x.source ? ` <a href="${esc(x.source)}" target="_blank" rel="noopener nofollow">источник</a>` : ''}</li>`).join('')}</ul>` : ''}
+        ${v.specialists?.length ? `<p class="as-var-ai">Нужен человек: ${esc(v.specialists.join(', '))} — подберём на платформе</p>` : ''}
+        ${v.e.assumptions?.length ? `<p class="as-var-note">${esc(v.e.assumptions.join('. '))}</p>` : ''}
+        <button type="button" class="btn small" data-pick="${v.n}">Выбрать вариант ${v.n}</button>
+      </article>`,
+      )
+      .join('')}</div>`;
+  if (m.role === 'project') return `<div class="as-msg act">${asFmt(m.text)} <a href="#/project/${esc(m.projectId)}">Открыть проект →</a></div>`;
+  return `<div class="as-msg ${m.role === 'user' ? 'me' : m.role === 'action' ? 'act' : 'ai'}">${asFmt(m.text)}</div>`;
+}
+
 function asMount() {
   if (AS.mounted) return;
   AS.mounted = true;
@@ -76,10 +104,10 @@ function asDraw() {
   const log = document.getElementById('asLog');
   const hello = state.user?.role === 'executor'
     ? 'Здравствуйте! Я помогу собрать резюме, найти стажировки и вакансии, откликнуться и ответить на приглашения. Просто напишите, что нужно.'
-    : 'Здравствуйте! Я помогу с вашим бизнесом: описать задачу в диагностике, подобрать исполнителя и запустить пилот, составить вакансию или стажировку, найти и пригласить кандидатов. Просто напишите, что нужно.';
+    : 'Здравствуйте! Опишите задачу бизнеса одной фразой — например, «у меня 10 сотрудников, хочу оставить 5 и часть работы отдать ИИ». Я задам пару вопросов, найду цены, предложу варианты решения и составлю проект с календарным планом.';
   log.innerHTML =
     `<div class="as-msg ai">${esc(hello)}</div>` +
-    d.log.map((m) => `<div class="as-msg ${m.role === 'user' ? 'me' : m.role === 'action' ? 'act' : 'ai'}">${asFmt(m.text)}</div>`).join('') +
+    d.log.map(asEntryHtml).join('') +
     (d.pending
       ? `<div class="as-confirm"><b>${esc(d.pending.title)}</b>${d.pending.details ? `<p>${asFmt(d.pending.details)}</p>` : ''}
           <div class="as-row"><button type="button" class="btn" id="asYes">Подтвердить</button><button type="button" class="btn secondary" id="asNo">Отмена</button></div></div>`
@@ -90,6 +118,7 @@ function asDraw() {
   const sugg = document.getElementById('asSugg');
   sugg.innerHTML = !d.log.length && !AS.busy ? d.suggestions.map((s) => `<button type="button" data-s="${esc(s)}">${esc(s)}</button>`).join('') : '';
   sugg.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => asSend(b.dataset.s)));
+  log.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => asSend(`Выбираю вариант ${b.dataset.pick}`)));
   const yes = document.getElementById('asYes');
   if (yes) {
     yes.onclick = () => asConfirm(true);
@@ -153,3 +182,10 @@ function assistantSync() {
   }
 }
 window.addEventListener('hashchange', () => setTimeout(assistantSync, 0));
+// кнопки «Описать задачу помощнику» на страницах: открыть панель и, если задано, отправить фразу
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-open-assistant]');
+  if (!b) return;
+  e.preventDefault();
+  asToggle(true).then(() => b.dataset.say && asSend(b.dataset.say));
+});
