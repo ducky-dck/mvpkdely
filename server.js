@@ -10,6 +10,8 @@ const { match } = require('./lib/matching');
 const pilots = require('./lib/pilots');
 const agents = require('./lib/agents');
 const auth = require('./lib/auth');
+const mailer = require('./lib/mailer');
+const { codeMail } = require('./lib/mail-templates');
 let accountant = null;
 try {
   accountant = require('./lib/accountant');
@@ -21,8 +23,13 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.json': 'application/json; charset=utf-8',
   '.ico': 'image/x-icon',
@@ -45,6 +52,7 @@ function send(res, status, data) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
+    req.setEncoding('utf8');
     req.on('data', (c) => {
       data += c;
       if (data.length > 1e6) {
@@ -100,6 +108,7 @@ route('GET', /^\/api\/config$/, async () => ({
   commissionRate: config.commissionRate,
   minQuestions: diagnostic.MIN_QUESTIONS,
   maxQuestions: diagnostic.MAX_QUESTIONS,
+  mail: mailer.enabled(), // есть ли отправка писем: подтверждение почты и сброс пароля
 }));
 
 route('GET', /^\/api\/stats$/, async () => {
@@ -116,6 +125,12 @@ route('GET', /^\/api\/stats$/, async () => {
   };
 });
 
+// В запросе для сопоставления нет документов, только массив названий полей.
+route('POST', /^\/api\/documents\/columns$/, async (req) => {
+  const body = await readBody(req);
+  return require('./lib/columns').suggestColumns(body?.columns, require('./lib/gigachat'));
+});
+
 // --- AI-диагност ---
 route('POST', /^\/api\/diagnostics$/, async (req) => {
   const body = await readBody(req);
@@ -124,7 +139,7 @@ route('POST', /^\/api\/diagnostics$/, async (req) => {
     id: store.newId('dg'),
     business: {
       company: str(body.company, 120) || 'Мой бизнес',
-      city: str(body.city, 80) || 'Краснодар',
+      city: str(body.city, 80),
       industry: str(body.industry, 80),
       owner: str(body.owner, 80),
     },
@@ -357,21 +372,43 @@ route('POST', /^\/api\/accountant\/run$/, async (req) => {
 });
 
 // ---------- аккаунты ----------
+// Письмо с кодом. Если не ушло — код отзываем, чтобы сразу можно было запросить новый.
+async function sendCode(db, user, purpose) {
+  const { code, undo } = auth.issueCode(db, user, purpose);
+  store.save();
+  try {
+    await mailer.sendMail({ to: user.email, ...codeMail({ kind: purpose, name: user.name, code }) });
+  } catch (e) {
+    undo();
+    store.save();
+    console.error(`[mail] не удалось отправить письмо (${purpose}): ${e.message}`);
+    throw new HttpError(502, 'Не удалось отправить письмо с кодом. Проверьте адрес почты или попробуйте через минуту.');
+  }
+}
+
+function signIn(req, res, db, user) {
+  res.setHeader('Set-Cookie', auth.sessionCookie(req, auth.createSession(db, user)));
+  store.save();
+  return { user: auth.publicUser(user) };
+}
+
 route('POST', /^\/api\/auth\/register$/, async (req, _p, res) => {
   auth.checkRate(req);
   const body = await readBody(req);
   const db = store.get();
+  const verify = mailer.enabled();
   let user;
   try {
-    user = auth.register(db, store.newId, body);
+    user = auth.register(db, store.newId, body, { verify });
   } catch (e) {
     auth.noteFail(req);
     throw e;
   }
   auth.noteSuccess(req);
-  res.setHeader('Set-Cookie', auth.sessionCookie(req, auth.createSession(db, user)));
+  if (!verify) return signIn(req, res, db, user); // почта не настроена — входим сразу, как раньше
   store.save();
-  return { user: auth.publicUser(user) };
+  await sendCode(db, user, 'verify');
+  return { needVerify: true, email: user.email };
 });
 
 route('POST', /^\/api\/auth\/login$/, async (req, _p, res) => {
@@ -386,9 +423,85 @@ route('POST', /^\/api\/auth\/login$/, async (req, _p, res) => {
     throw e;
   }
   auth.noteSuccess(req);
-  res.setHeader('Set-Cookie', auth.sessionCookie(req, auth.createSession(db, user)));
-  store.save();
-  return { user: auth.publicUser(user) };
+  if (user.pendingVerification) {
+    if (!mailer.enabled()) {
+      auth.confirmEmail(user); // отправку писем отключили — не держим человека за дверью
+    } else {
+      // пароль верный, почта не подтверждена: шлём свежий код, если старый уже не действует
+      if (!auth.hasLiveCode(db, user, 'verify')) await sendCode(db, user, 'verify').catch(() => {});
+      throw new auth.AuthError(403, 'Почта ещё не подтверждена — введите код из письма', { needVerify: true, email: user.email });
+    }
+  }
+  return signIn(req, res, db, user);
+});
+
+route('POST', /^\/api\/auth\/verify$/, async (req, _p, res) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  const user = auth.findUser(db, body.email);
+  if (user && !user.pendingVerification) throw new HttpError(409, 'Почта уже подтверждена — войдите');
+  try {
+    auth.useCode(db, user, 'verify', body.code);
+  } catch (e) {
+    auth.noteFail(req);
+    store.save(); // неверная попытка засчитана
+    throw e;
+  }
+  auth.noteSuccess(req);
+  auth.confirmEmail(user);
+  return signIn(req, res, db, user);
+});
+
+// Повторная отправка кода. Ответ одинаковый, есть такой аккаунт или нет.
+route('POST', /^\/api\/auth\/resend$/, async (req) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  if (!mailer.enabled()) throw new HttpError(503, 'Отправка писем пока не настроена');
+  const purpose = body.purpose === 'reset' ? 'reset' : 'verify';
+  const db = store.get();
+  const user = auth.findUser(db, body.email);
+  const fits = user && (purpose === 'reset' || user.pendingVerification);
+  if (fits) await sendCode(db, user, purpose);
+  return { ok: true, retryIn: 60 };
+});
+
+route('POST', /^\/api\/auth\/forgot$/, async (req) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  if (!mailer.enabled()) throw new HttpError(503, 'Восстановление пароля пока недоступно — напишите нам');
+  const db = store.get();
+  const user = auth.findUser(db, body.email);
+  if (user) {
+    try {
+      await sendCode(db, user, 'reset');
+    } catch (e) {
+      if (e.status !== 429) throw e; // код уже отправлен недавно — прежний ещё действует
+    }
+  } else {
+    auth.noteFail(req); // перебор адресов тоже ограничиваем
+  }
+  return { ok: true, retryIn: 60 };
+});
+
+route('POST', /^\/api\/auth\/reset$/, async (req, _p, res) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  const user = auth.findUser(db, body.email);
+  try {
+    auth.validatePassword(String(body.password ?? ''));
+    if (!user) throw new auth.AuthError(400, 'Неверный код — проверьте письмо или отправьте новый');
+    auth.useCode(db, user, 'reset', body.code);
+  } catch (e) {
+    auth.noteFail(req);
+    store.save();
+    throw e;
+  }
+  auth.noteSuccess(req);
+  auth.resetPassword(db, user, body.password);
+  if (user.pendingVerification) auth.confirmEmail(user); // код из письма подтверждает и почту
+  return signIn(req, res, db, user);
 });
 
 route('POST', /^\/api\/auth\/logout$/, async (req, _p, res) => {
@@ -457,7 +570,9 @@ function createServer() {
       } catch (e) {
         const status = e.status || 500;
         if (status >= 500) console.error(e);
-        return send(res, status, { error: status >= 500 ? 'Внутренняя ошибка сервера' : e.message });
+        // текст HttpError (в т. ч. 502/503) написан для пользователя; прочие сбои — без подробностей
+        const shown = status < 500 || e instanceof HttpError;
+        return send(res, status, shown ? { error: e.message, ...(e.extra || {}) } : { error: 'Внутренняя ошибка сервера' });
       }
     }
     send(res, 404, { error: 'Не найдено' });

@@ -47,14 +47,15 @@ async function viewAgents() {
   </div>
 
   <section class="section">
-    <h2>Агенты-функции</h2>
-    <p class="muted small">Подключаются на любой стадии, когда бизнес готов.</p>
-    <div class="grid grid-2">${byStage('function').map(card).join('')}</div>
+    <h2>Готовые инструменты</h2>
+    <div class="card row"><div><h3>Сверка поставки</h3><p class="small">Сопоставляет заказ с накладной и готовит письмо по спорным позициям.</p></div>
+      <span class="spacer"></span><a class="btn" href="#/compare">Открыть сверку</a></div>
+    <div class="grid grid-2" style="margin-top:1rem">${byStage('function').map(card).join('')}</div>
   </section>
 
   <section class="section">
     <h2>Маркетплейс агентов исполнителей</h2>
-    <p class="muted small">Исполнители публикуют своих агентов как продукт по подписке. Подписка в прототипе имитируется.</p>
+    <p class="muted small">Исполнители публикуют своих агентов как продукт по подписке.</p>
     <div class="grid grid-2" id="market">${data.market
       .map((a) =>
         agentCard(
@@ -75,7 +76,7 @@ async function viewAgents() {
         busy(b, true);
         try {
           await api(`/agents/${id}/${b.dataset.connect ? 'connect' : 'disconnect'}`, { method: 'POST' });
-          toast(b.dataset.connect ? 'Агент подключён (подписка имитируется)' : 'Агент отключён');
+          toast(b.dataset.connect ? 'Агент подключён' : 'Агент отключён');
           viewAgents();
         } catch (e) {
           toast(e.message, true);
@@ -94,13 +95,13 @@ async function viewAccountant() {
   <p class="muted">Разносит банковскую выписку по статьям, считает налог УСН, напоминает о сроках и готовит черновики платёжек и отчётов.</p>
   <div class="banner warn-banner">Черновик. Проверьте и подпишите — агент ничего не отправляет ни в банк, ни в налоговую.</div>
   <div class="card section" style="margin-top:1rem">
-    <div class="row"><b>Источник данных</b><span class="spacer"></span><span class="small muted">в MVP — тестовая выписка ООО «Хлебный двор» за 4 квартал 2026</span></div>
+    <div class="row"><b>Источник данных</b><span class="spacer"></span><span class="small muted">тестовая выписка ООО «Хлебный двор» за 4 квартал 2026</span></div>
     <div class="row" style="margin-top:.6rem" id="integrations"></div>
     <div class="row" style="margin-top:.8rem"><button class="btn sun lg" id="runAcc">Разнести тестовую выписку</button></div>
   </div>
   <div id="accResult"></div>`);
   const integ = ['1С:Бухгалтерия', 'Контур.Бухгалтерия', '«Моё дело»'];
-  document.getElementById('integrations').innerHTML = integ.map((n) => `<span class="tag" title="Интеграция — заглушка в MVP">${esc(n)}: не подключено</span>`).join('');
+  document.getElementById('integrations').innerHTML = integ.map((n) => `<span class="tag" title="Интеграция пока не подключена">${esc(n)}: не подключено</span>`).join('');
   const runBtn = document.getElementById('runAcc');
   runBtn.onclick = async () => {
     busy(runBtn, true, 'Разношу операции…');
@@ -318,7 +319,7 @@ window.renderPublishAgent = function renderPublishAgent(executor) {
         <div class="field"><label for="agKpi">KPI агента</label><input id="agKpi" name="kpi" maxlength="200"></div>
         <div class="field"><label for="agPrice">Цена подписки, ₽/мес</label><input id="agPrice" name="priceMonth" type="number" min="0" max="500000" step="100" value="2900" required></div>
       </div>
-      <div class="row"><button class="btn" type="submit">Опубликовать</button><button class="btn ghost" type="button" id="pubDemo">Заполнить примером (демо)</button></div>
+      <div class="row"><button class="btn" type="submit">Опубликовать</button><button class="btn ghost" type="button" id="pubDemo">Заполнить примером</button></div>
     </form>`;
   const form = document.getElementById('pubForm');
   document.getElementById('pubToggle').onclick = () => (form.hidden = !form.hidden);

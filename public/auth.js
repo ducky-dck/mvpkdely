@@ -1,7 +1,7 @@
 'use strict';
 // «К делу» — вход, регистрация и кабинет. Сессия — HttpOnly-cookie, ставит сервер.
-// Демо-сценарий работает и без входа; вошедшему пользователю диагностики и пилоты
-// записываются в кабинет.
+// Без входа открыты только лендинг, вход и регистрация (см. router в app.js);
+// после входа пользователь попадает в раздел, куда шёл.
 
 state.user = null;
 
@@ -10,7 +10,7 @@ function drawAuthLink() {
   if (!a) return;
   if (state.user) {
     a.href = '#/cabinet';
-    a.textContent = state.user.name.split(' ')[0] || 'Кабинет';
+    a.textContent = 'В кабинет';
     a.title = `Кабинет · ${state.user.email}`;
   } else {
     a.href = '#/login';
@@ -29,15 +29,125 @@ async function loadMe() {
   drawAuthLink();
 }
 
-const AUTH_ASIDE = `
-  <aside class="how auth-aside">
-    <p class="eyebrow">Зачем кабинет</p>
-    <ol>
-      <li><span class="n">1</span><b>Все диагностики в одном месте</b><span>Вернитесь к отчёту и одностраничнику в любой момент.</span></li>
-      <li><span class="n">2</span><b>Пилоты под контролем</b><span>Статус, KPI и деньги в эскроу — без переписки в мессенджерах.</span></li>
-      <li><span class="n">3</span><b>Агенты на каждой стадии</b><span>Куратор напомнит о сроках, агент масштабирования подскажет следующий шаг.</span></li>
-    </ol>
-  </aside>`;
+// Общая рамка экранов входа (макет «регистр.svg»): синий фон, белая карточка по центру.
+function authShell(title, inner) {
+  return `
+  <div class="authx">
+    <div class="authx-bg" aria-hidden="true"><span class="shine-glow"></span></div>
+    <header class="authx-top">
+      <a href="#/" class="authx-logo" aria-label="К делу, на главную"><img src="/logo.svg" alt="К делу" width="103" height="46"></a>
+      <a href="#/" class="authx-link">На главную</a>
+    </header>
+    <section class="authx-card" aria-labelledby="authTitle">
+      <h1 id="authTitle">${title}</h1>
+      ${inner}
+    </section>
+    <footer class="authx-foot">
+      <span>© К делу, 2026</span>
+      <a href="/about.html">О проекте</a>
+    </footer>
+  </div>`;
+}
+
+const passField = (id, autocomplete, placeholder, hint) => `
+        <div class="field">
+          <div class="authx-label-row"><label for="${id}">${id === 'password' && autocomplete === 'current-password' ? 'Пароль' : 'Новый пароль'}</label>${hint === 'forgot' ? '<a href="#/forgot" class="authx-forgot" id="forgotLink">Забыли пароль?</a>' : ''}</div>
+          <div class="pass">
+            <input id="${id}" name="password" type="password" autocomplete="${autocomplete}" required maxlength="200" placeholder="${placeholder}" ${hint === 'rules' ? 'aria-describedby="passHint"' : ''}>
+            <button type="button" class="pass-toggle" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+          </div>
+          ${hint === 'rules' ? '<p class="authx-hint" id="passHint">Минимум 8 символов, буквы и цифра.</p>' : ''}
+        </div>`;
+
+const codeField = () => `
+        <div class="field">
+          <label for="code">Код из письма</label>
+          <input id="code" name="code" class="authx-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required placeholder="000000" aria-describedby="codeHint">
+          <p class="authx-hint" id="codeHint">Письмо приходит за минуту. Если его нет — проверьте «Спам».</p>
+        </div>`;
+
+function wirePassToggles() {
+  document.querySelectorAll('.pass-toggle').forEach((b) => {
+    b.onclick = () => {
+      const input = b.previousElementSibling;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      b.textContent = show ? 'Скрыть' : 'Показать';
+      b.setAttribute('aria-pressed', String(show));
+      b.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
+    };
+  });
+}
+
+function formErrors(form) {
+  const errBox = form.querySelector('.form-error');
+  return {
+    clear: () => (errBox.hidden = true),
+    fail: (msg, field) => {
+      errBox.textContent = msg;
+      errBox.hidden = false;
+      if (field) document.getElementById(field)?.focus();
+    },
+  };
+}
+
+// После входа — туда, куда человек шёл до входа, иначе в кабинет.
+function afterSignIn(user, message) {
+  state.user = user;
+  drawAuthLink();
+  toast(message);
+  const next = sessionStorage.getItem('kdNext');
+  sessionStorage.removeItem('kdNext');
+  sessionStorage.removeItem('kdVerifyEmail');
+  sessionStorage.removeItem('kdResetEmail');
+  location.hash = next ? `#${next}` : '#/cabinet';
+}
+
+function goVerify(email) {
+  sessionStorage.setItem('kdVerifyEmail', email);
+  location.hash = '#/verify';
+}
+
+// Кнопка «Отправить код ещё раз» с обратным отсчётом.
+function wireResend(btn, send, wait = 60) {
+  let timer;
+  const tick = (left) => {
+    clearInterval(timer);
+    btn.disabled = left > 0;
+    btn.textContent = left > 0 ? `Отправить код ещё раз через ${left} с` : 'Отправить код ещё раз';
+    if (left > 0) {
+      timer = setInterval(() => {
+        if (!document.body.contains(btn)) return clearInterval(timer);
+        left -= 1;
+        btn.disabled = left > 0;
+        btn.textContent = left > 0 ? `Отправить код ещё раз через ${left} с` : 'Отправить код ещё раз';
+        if (left <= 0) clearInterval(timer);
+      }, 1000);
+    }
+  };
+  tick(wait);
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const r = await send();
+      toast('Новый код отправлен');
+      tick(r?.retryIn || 60);
+    } catch (e) {
+      toast(e.message, true);
+      tick(e.data?.retryIn || 0);
+    }
+  };
+}
+
+// Код: только цифры; как только набрано 6 — отправляем форму сами.
+function wireCodeInput(form) {
+  const input = document.getElementById('code');
+  input.addEventListener('input', () => {
+    const digits = input.value.replace(/\D/g, '').slice(0, 6);
+    if (input.value !== digits) input.value = digits;
+    if (digits.length === 6 && !form.dataset.busy && !document.getElementById('password')) form.requestSubmit();
+  });
+}
 
 function viewAuth(mode) {
   if (state.user) {
@@ -45,70 +155,40 @@ function viewAuth(mode) {
     return;
   }
   const isLogin = mode === 'login';
-  render(`
-  <section class="auth">
-    <div class="auth-main">
-      <p class="eyebrow">${isLogin ? 'С возвращением' : 'Регистрация — 1 минута'}</p>
-      <h1>${isLogin ? 'Войдите в кабинет' : 'Создайте кабинет'}</h1>
-      <div class="tabs" role="tablist" aria-label="Вход или регистрация">
-        <a role="tab" href="#/login" aria-selected="${isLogin}" class="${isLogin ? 'on' : ''}">Вход</a>
-        <a role="tab" href="#/register" aria-selected="${!isLogin}" class="${!isLogin ? 'on' : ''}">Регистрация</a>
-      </div>
+  const canReset = Boolean(state.config?.mail);
+  render(authShell(isLogin ? 'Вход в кабинет' : 'Регистрация', `
+      ${sessionStorage.getItem('kdNext') ? `<p class="authx-lead">${isLogin ? 'Войдите' : 'Создайте кабинет'}, чтобы продолжить — нужный раздел откроется сразу после этого.</p>` : ''}
       <form id="authForm" class="auth-form" novalidate>
         ${isLogin ? '' : `
-        <fieldset class="roles">
+        <fieldset class="authx-roles">
           <legend>Кто вы</legend>
-          <label class="role-opt"><input type="radio" name="role" value="business" checked>
-            <span><b>Бизнес</b><small>Хочу найти, где ИИ сэкономит деньги и время</small></span></label>
-          <label class="role-opt"><input type="radio" name="role" value="executor">
-            <span><b>Исполнитель</b><small>Делаю ИИ-решения и хочу получать пилоты</small></span></label>
+          <label><input type="radio" name="role" value="business" checked><span>Бизнес</span></label>
+          <label><input type="radio" name="role" value="executor"><span>Исполнитель</span></label>
         </fieldset>
         <div class="field"><label for="name">Имя</label><input id="name" name="name" autocomplete="name" required maxlength="80" placeholder="Анна Иванова"></div>
-        <div class="field"><label for="company">Компания <span class="muted small">(необязательно)</span></label><input id="company" name="company" autocomplete="organization" maxlength="120" placeholder="«Хлебный двор»"></div>`}
-        <div class="field"><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="you@company.ru"></div>
-        <div class="field">
-          <label for="password">Пароль</label>
-          <div class="pass">
-            <input id="password" name="password" type="password" autocomplete="${isLogin ? 'current-password' : 'new-password'}" required minlength="${isLogin ? 1 : 8}" maxlength="200" ${isLogin ? '' : 'aria-describedby="passHint"'}>
-            <button type="button" class="btn ghost" id="togglePass" aria-label="Показать пароль" aria-pressed="false">Показать</button>
-          </div>
-          ${isLogin ? '' : '<p class="small muted" id="passHint" style="margin:.35rem 0 0">Минимум 8 символов, буквы и цифра.</p>'}
-        </div>
+        <div class="field"><label for="company">Компания <span class="opt">необязательно</span></label><input id="company" name="company" autocomplete="organization" maxlength="120" placeholder="«Хлебный двор»"></div>`}
+        <div class="field"><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="name@example.com"></div>
+        ${isLogin ? passField('password', 'current-password', 'Введите пароль', canReset ? 'forgot' : '') : passField('password', 'new-password', 'Придумайте пароль', 'rules').replace('>Новый пароль<', '>Пароль<')}
         ${isLogin ? '' : `
         <label class="check"><input type="checkbox" id="consent" name="consent">
           <span>Согласен на обработку персональных данных (152-ФЗ): имя, почта и компания нужны для кабинета, хранятся на сервере платформы и не передаются третьим лицам.</span></label>`}
         <p class="form-error" id="authError" role="alert" hidden></p>
-        <button class="btn lg auth-submit" type="submit">${isLogin ? 'Войти' : 'Зарегистрироваться'}</button>
-        <p class="small muted auth-alt">${isLogin
-          ? 'Нет кабинета? <a href="#/register">Зарегистрируйтесь</a> — это бесплатно для бизнеса.'
-          : 'Уже есть кабинет? <a href="#/login">Войдите</a>.'}</p>
-        <p class="small muted">Можно и без входа: <a href="#/diagnostic">пройти диагностику</a> сразу.</p>
+        <button class="btn authx-submit auth-submit" type="submit">${isLogin ? 'Войти' : 'Зарегистрироваться'}</button>
       </form>
-    </div>
-    ${AUTH_ASIDE}
-  </section>`);
-
-  const pass = document.getElementById('password');
-  document.getElementById('togglePass').onclick = (e) => {
-    const show = pass.type === 'password';
-    pass.type = show ? 'text' : 'password';
-    e.currentTarget.textContent = show ? 'Скрыть' : 'Показать';
-    e.currentTarget.setAttribute('aria-pressed', String(show));
-    e.currentTarget.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
-  };
-  document.getElementById(isLogin ? 'email' : 'name').focus();
+      <p class="authx-alt">${isLogin
+        ? 'Нет аккаунта? <a href="#/register">Зарегистрироваться</a>'
+        : 'Уже есть аккаунт? <a href="#/login">Войти</a>'}</p>`));
+  wirePassToggles();
+  if (matchMedia('(hover: hover)').matches) document.getElementById(isLogin ? 'email' : 'name').focus();
+  const forgot = document.getElementById('forgotLink');
+  if (forgot) forgot.onclick = () => sessionStorage.setItem('kdResetEmail', document.getElementById('email').value.trim());
 
   const form = document.getElementById('authForm');
-  const errBox = document.getElementById('authError');
+  const { clear, fail } = formErrors(form);
   form.onsubmit = async (e) => {
     e.preventDefault();
-    errBox.hidden = true;
+    clear();
     const f = Object.fromEntries(new FormData(form));
-    const fail = (msg, field) => {
-      errBox.textContent = msg;
-      errBox.hidden = false;
-      if (field) document.getElementById(field)?.focus();
-    };
     // быстрые проверки на клиенте; окончательные — на сервере
     if (!isLogin && String(f.name || '').trim().length < 2) return fail('Укажите имя', 'name');
     if (!/^\S+@\S+\.\S{2,}$/.test(String(f.email || '').trim())) return fail('Проверьте адрес почты', 'email');
@@ -120,11 +200,129 @@ function viewAuth(mode) {
       const body = isLogin
         ? { email: f.email, password: f.password }
         : { name: f.name, company: f.company, email: f.email, password: f.password, role: f.role, consent: true };
-      const { user } = await api(isLogin ? '/auth/login' : '/auth/register', { method: 'POST', body });
-      state.user = user;
-      drawAuthLink();
-      toast(isLogin ? `Здравствуйте, ${user.name}!` : 'Кабинет создан');
-      location.hash = '#/cabinet';
+      const r = await api(isLogin ? '/auth/login' : '/auth/register', { method: 'POST', body });
+      if (r.needVerify) return goVerify(r.email);
+      afterSignIn(r.user, isLogin ? `Здравствуйте, ${r.user.name}!` : 'Кабинет создан');
+    } catch (err) {
+      busy(btn, false);
+      if (err.data?.needVerify) return goVerify(err.data.email);
+      fail(err.message);
+    }
+  };
+}
+
+// Подтверждение почты кодом из письма (после регистрации или при входе в неподтверждённый аккаунт).
+function viewVerify() {
+  if (state.user) return (location.hash = '#/cabinet');
+  const email = sessionStorage.getItem('kdVerifyEmail');
+  if (!email) return location.replace('#/register');
+  render(authShell('Подтвердите почту', `
+      <p class="authx-lead">Мы отправили 6-значный код на <b>${esc(email)}</b>. Введите его, и кабинет откроется.</p>
+      <form id="authForm" class="auth-form" novalidate>
+        ${codeField()}
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn authx-submit auth-submit" type="submit">Подтвердить</button>
+        <button class="authx-resend" type="button" id="resendBtn"></button>
+      </form>
+      <p class="authx-alt">Ошиблись в адресе? <a href="#/register">Изменить почту</a></p>`));
+  const form = document.getElementById('authForm');
+  const { clear, fail } = formErrors(form);
+  wireCodeInput(form);
+  wireResend(document.getElementById('resendBtn'), () => api('/auth/resend', { method: 'POST', body: { email, purpose: 'verify' } }));
+  if (matchMedia('(hover: hover)').matches) document.getElementById('code').focus();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    clear();
+    const code = document.getElementById('code').value.replace(/\D/g, '');
+    if (code.length !== 6) return fail('Введите 6 цифр из письма', 'code');
+    const btn = form.querySelector('.auth-submit');
+    form.dataset.busy = '1';
+    busy(btn, true, 'Проверяем…');
+    try {
+      const { user } = await api('/auth/verify', { method: 'POST', body: { email, code } });
+      afterSignIn(user, 'Почта подтверждена — добро пожаловать!');
+    } catch (err) {
+      busy(btn, false);
+      delete form.dataset.busy;
+      if (err.status === 409) return (location.hash = '#/login');
+      document.getElementById('code').select();
+      fail(err.message);
+    }
+  };
+}
+
+// «Забыли пароль?» — шаг 1: почта.
+function viewForgot() {
+  if (state.user) return (location.hash = '#/cabinet');
+  if (!state.config?.mail) {
+    render(authShell('Восстановление пароля', `
+      <p class="authx-lead">Восстановление пароля по почте скоро заработает. Пока напишите организаторам — поможем войти.</p>
+      <p class="authx-alt"><a href="#/login">Вернуться ко входу</a></p>`));
+    return;
+  }
+  render(authShell('Восстановление пароля', `
+      <p class="authx-lead">Укажите почту, на которую зарегистрирован кабинет, — пришлём код для смены пароля.</p>
+      <form id="authForm" class="auth-form" novalidate>
+        <div class="field"><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="name@example.com" value="${esc(sessionStorage.getItem('kdResetEmail') || '')}"></div>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn authx-submit auth-submit" type="submit">Получить код</button>
+      </form>
+      <p class="authx-alt">Вспомнили пароль? <a href="#/login">Войти</a></p>`));
+  const form = document.getElementById('authForm');
+  const { clear, fail } = formErrors(form);
+  if (matchMedia('(hover: hover)').matches) document.getElementById('email').focus();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    clear();
+    const email = document.getElementById('email').value.trim();
+    if (!/^\S+@\S+\.\S{2,}$/.test(email)) return fail('Проверьте адрес почты', 'email');
+    const btn = form.querySelector('.auth-submit');
+    busy(btn, true, 'Отправляем…');
+    try {
+      await api('/auth/forgot', { method: 'POST', body: { email } });
+      sessionStorage.setItem('kdResetEmail', email);
+      location.hash = '#/reset';
+    } catch (err) {
+      busy(btn, false);
+      fail(err.message);
+    }
+  };
+}
+
+// Шаг 2: код из письма + новый пароль.
+function viewReset() {
+  if (state.user) return (location.hash = '#/cabinet');
+  const email = sessionStorage.getItem('kdResetEmail');
+  if (!email) return location.replace('#/forgot');
+  render(authShell('Новый пароль', `
+      <p class="authx-lead">Если кабинет с почтой <b>${esc(email)}</b> есть, мы отправили на неё код. Введите код и придумайте новый пароль.</p>
+      <form id="authForm" class="auth-form" novalidate>
+        <input type="email" name="email" autocomplete="username" value="${esc(email)}" hidden>
+        ${codeField()}
+        ${passField('password', 'new-password', 'Придумайте новый пароль', 'rules')}
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn authx-submit auth-submit" type="submit">Сохранить и войти</button>
+        <button class="authx-resend" type="button" id="resendBtn"></button>
+      </form>
+      <p class="authx-alt">Другая почта? <a href="#/forgot">Изменить</a></p>`));
+  const form = document.getElementById('authForm');
+  const { clear, fail } = formErrors(form);
+  wirePassToggles();
+  wireCodeInput(form);
+  wireResend(document.getElementById('resendBtn'), () => api('/auth/forgot', { method: 'POST', body: { email } }));
+  if (matchMedia('(hover: hover)').matches) document.getElementById('code').focus();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    clear();
+    const code = document.getElementById('code').value.replace(/\D/g, '');
+    const password = document.getElementById('password').value;
+    if (code.length !== 6) return fail('Введите 6 цифр из письма', 'code');
+    if (password.length < 8) return fail('Пароль — минимум 8 символов', 'password');
+    const btn = form.querySelector('.auth-submit');
+    busy(btn, true, 'Сохраняем…');
+    try {
+      const { user } = await api('/auth/reset', { method: 'POST', body: { email, code, password } });
+      afterSignIn(user, 'Пароль изменён');
     } catch (err) {
       busy(btn, false);
       fail(err.message);
@@ -155,20 +353,32 @@ async function viewCabinet() {
   const pilotList = pilots.length
     ? `<ul class="list">${pilots
         .map((p) => `<li><a href="#/pilot/${esc(p.id)}"><b>${esc(p.title)}</b></a>
-          <span class="small muted">${esc(p.executor?.name || '')} · ${rub(p.amount)} · <span class="badge">${esc(p.statusLabel)}</span></span></li>`)
+          <span class="small muted">${esc(p.executor?.name || '')} · ${rub(p.amount)} · <span class="badge st-${esc(p.status)}">${esc(p.statusLabel)}</span></span></li>`)
         .join('')}</ul>`
     : `<p class="muted">Пилотов пока нет — они появятся после диагностики и выбора исполнителя.</p>`;
 
+  const active = pilots.filter((p) => ['created', 'paid_escrow', 'in_progress', 'submitted', 'disputed'].includes(p.status));
+  const escrow = pilots.reduce((sum, p) => sum + (Number(p.escrowBalance) || 0), 0);
+  const accepted = pilots.filter((p) => p.status === 'accepted').length;
+  const h = new Date().getHours();
+  const hello = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
+  const plural = (n, a, b, c) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c}`;
+  const waiting = pilots.filter((p) => ['created', 'submitted', 'disputed'].includes(p.status)).length;
+  const chips = [
+    active.length ? `<a class="chip blue" href="#/pilots">${plural(active.length, 'пилот', 'пилота', 'пилотов')} в работе</a>` : '',
+    waiting ? `<a class="chip red" href="#/pilots">${plural(waiting, 'пилот ждёт', 'пилота ждут', 'пилотов ждут')} вашего действия</a>` : '',
+    diagnostics.length ? `<a class="chip amber" href="#/diagnostic">${plural(diagnostics.length, 'диагностика', 'диагностики', 'диагностик')}</a>` : '',
+  ].filter(Boolean);
   render(`
   <section class="cabinet">
-    <div class="row">
-      <div>
-        <p class="eyebrow">Кабинет · ${esc(user.roleLabel)}</p>
-        <h1>Здравствуйте, ${esc(user.name)}</h1>
-        <p class="muted">${esc(user.email)}${user.company ? ` · ${esc(user.company)}` : ''}</p>
-      </div>
-      <span class="spacer"></span>
-      <button class="btn secondary" id="logoutBtn" type="button">Выйти</button>
+    <p class="greet">${hello}${chips.length ? ', у вас ' + chips.join(' ') : user.role === 'executor'
+      ? ' — заполните профиль, и платформа будет предлагать вам пилоты. <a class="chip blue" href="#/executors">Каталог исполнителей</a>'
+      : ' — пройдите опрос или сверьте накладную на примере. <a class="chip blue" href="#/diagnostic">Пройти опрос</a> <a class="chip amber" href="#/compare">Сверка поставки</a>'}</p>
+    <div class="ov-stats">
+      <a class="ov-card" href="#/diagnostic"><span>Диагностики</span><b>${diagnostics.length}</b><small>${diagnostics.filter((d) => d.hypothesis).length} с результатом</small></a>
+      <a class="ov-card" href="#/pilots"><span>Пилоты в работе</span><b>${active.length}</b><small>всего ${pilots.length}</small></a>
+      <a class="ov-card" href="#/pilots"><span>В эскроу</span><b>${rub(escrow)}</b><small>до приёмки по KPI</small></a>
+      <a class="ov-card" href="#/pilots"><span>Принято пилотов</span><b>${accepted}</b><small>${user.company ? esc(user.company) : esc(user.roleLabel)}</small></a>
     </div>
 
     ${isBiz ? `
@@ -190,8 +400,8 @@ async function viewCabinet() {
     <div class="how section">
       <p class="eyebrow">Как начать получать пилоты</p>
       <ol>
-        <li><span class="n">1</span><b>Заполните профиль</b><span>Компетенции, отрасли, регион и бюджет пилотов. В прототипе каталог исполнителей собран из демо-профилей.</span></li>
-        <li><span class="n">2</span><b>Пройдите проверку</b><span>Подтверждаем компанию и прошлые кейсы — в MVP шаг имитируется.</span></li>
+        <li><span class="n">1</span><b>Заполните профиль</b><span>Компетенции, отрасли, регион и бюджет пилотов.</span></li>
+        <li><span class="n">2</span><b>Пройдите проверку</b><span>Подтверждаем компанию и прошлые кейсы.</span></li>
         <li><span class="n">3</span><b>Берите пилоты с оплатой через эскроу</b><span>Деньги ждут в эскроу и уходят вам после приёмки по KPI. Принятый пилот становится кейсом в профиле.</span></li>
       </ol>
       <div class="row" style="margin-top:2rem">
@@ -201,8 +411,11 @@ async function viewCabinet() {
     </div>`}
   </section>`);
 
-  document.getElementById('logoutBtn').onclick = async (e) => {
-    busy(e.currentTarget, true, 'Выходим…');
+}
+
+// Выход — из меню профиля в боковой панели (shell.js)
+async function logout() {
+  {
     try {
       await api('/auth/logout', { method: 'POST' });
     } catch {
@@ -212,8 +425,15 @@ async function viewCabinet() {
     drawAuthLink();
     toast('Вы вышли из кабинета');
     location.hash = '#/';
-  };
+  }
 }
 
-routes.unshift([/^\/login$/, () => viewAuth('login')], [/^\/register$/, () => viewAuth('register')], [/^\/cabinet$/, viewCabinet]);
-loadMe();
+routes.unshift(
+  [/^\/login$/, () => viewAuth('login')],
+  [/^\/register$/, () => viewAuth('register')],
+  [/^\/verify$/, viewVerify],
+  [/^\/forgot$/, viewForgot],
+  [/^\/reset$/, viewReset],
+  [/^\/cabinet$/, viewCabinet]
+);
+const authReady = loadMe();

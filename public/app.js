@@ -20,7 +20,12 @@ async function api(path, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Ошибка ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(data.error || `Ошибка ${res.status}`);
+    err.status = res.status;
+    err.data = data; // например { needVerify: true, email } или { retryIn: 42 }
+    throw err;
+  }
   return data;
 }
 
@@ -53,6 +58,7 @@ function busy(btn, on, text) {
 // ---------- маршрутизация ----------
 const routes = [
   [/^\/?$/, viewHome],
+  [/^\/home$/, viewHome],
   [/^\/diagnostic$/, viewDiagnosticStart],
   [/^\/diagnostic\/([\w-]+)$/, viewDiagnosticChat],
   [/^\/report\/([\w-]+)$/, viewReport],
@@ -64,11 +70,24 @@ const routes = [
   [/^\/pilot\/([\w-]+)$/, viewPilot],
 ];
 
+const AUTH_SECTIONS = new Set(['login', 'register', 'verify', 'forgot', 'reset']);
+const PUBLIC_SECTIONS = new Set(['', 'home', ...AUTH_SECTIONS]);
+
 async function router() {
   const path = location.hash.replace(/^#/, '') || '/';
   const section = path.split('/')[1] || '';
+  document.body.classList.toggle('is-landing', section === '' || section === 'home');
+  document.body.classList.toggle('is-authpage', AUTH_SECTIONS.has(section));
+  // без входа открыты только лендинг, вход и регистрация; остальное — после входа
+  if (!state.user && !PUBLIC_SECTIONS.has(section)) {
+    sessionStorage.setItem('kdNext', path);
+    location.replace('#/register');
+    return;
+  }
+  if (section === '' || section === 'home') sessionStorage.removeItem('kdNext'); // ушёл на главную — цель забыта
+  if (typeof shellBeforeRoute === 'function' && shellBeforeRoute(path)) return; // кабинет перенаправил
   document.querySelectorAll('[data-nav]').forEach((a) => {
-    const map = { report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots', register: 'login' };
+    const map = { setup: 'diagnostic', compare: 'agents', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots', register: 'login' };
     a.classList.toggle('active', a.dataset.nav === (map[section] || section));
   });
   for (const [re, view] of routes) {
@@ -80,82 +99,213 @@ async function router() {
         render(`<div class="card empty"><h2>Что-то пошло не так</h2><p>${esc(e.message)}</p><a class="btn" href="#/">На главную</a></div>`);
       }
       $app.focus({ preventScroll: true });
+      if (typeof shellAfterRoute === 'function') shellAfterRoute(path);
       return;
     }
   }
   render(`<div class="card empty"><h2>Страница не найдена</h2><a class="btn" href="#/">На главную</a></div>`);
 }
 
-// ---------- главная ----------
+// ---------- главная (лендинг по макету) ----------
+const HOW_STEPS = [
+  {
+    title: 'Пройдите опрос',
+    sub: '6–8 вопросов о рутинной операции.',
+    text: 'Выберите одну операцию, которую команда делает вручную. AI-диагност спросит, сколько времени она занимает и где случаются ошибки, и соберёт гипотезу «автоматизируем X, экономим Y» с черновыми KPI. Техническое задание не нужно.',
+    cta: ['Пройти опрос', '#/diagnostic'],
+    art: `<div class="slide-art chat-art" aria-hidden="true">
+      <p class="b ai">Какую работу хотите упростить?</p>
+      <p class="b me">Сверку накладных поставщиков</p>
+      <p class="b ai">Сколько часов в неделю на это уходит?</p>
+      <p class="b me">≈40 часов на 4 точки</p>
+    </div>`,
+  },
+  {
+    title: 'Сверьте накладную',
+    sub: 'Готовый инструмент — результат сразу.',
+    text: 'Для типовой задачи исполнитель не нужен. Загрузите заказ и накладную в CSV или вставьте строки из Excel: сверка найдёт расхождения по артикулам и подготовит письмо поставщику. Файлы обрабатываются в браузере.',
+    cta: ['Сверить накладную', '#/compare'],
+    art: `<div class="slide-art rec-art" aria-hidden="true">
+      <div class="r"><span>Плёнка пищевая 300 м</span><em class="bad">+480 ₽</em><small>цена 420 → 460 ₽</small></div>
+      <div class="r"><span>Пакет крафт, уп. 100 шт.</span><em class="bad">−2 уп.</em><small>заказано 30, привезли 28</small></div>
+      <div class="r"><span>Сахар 10 кг</span><em class="warn">нет</em><small>нет в накладной</small></div>
+      <div class="r"><span>Доставка</span><em class="warn">+1 500 ₽</em><small>строки нет в заказе</small></div>
+    </div>`,
+  },
+  {
+    title: 'Внедрите под ключ',
+    sub: 'Пилот с KPI и приёмкой по эталону.',
+    text: 'Если нужна регулярная работа в ваших системах, платформа подберёт исполнителя. Деньги лежат в эскроу, а работу принимают на ваших эталонных данных: размеченные примеры, часть скрыта от исполнителя до финала.',
+    cta: ['Смотреть пример пилота', '#/pilot/pl-hist-3'],
+    art: `<div class="slide-art kpi-art k3" aria-hidden="true">
+      <div class="k head"><span>KPI пилота</span><span>было</span><span>цель</span></div>
+      <div class="k"><span>Время на накладную</span><span>6 мин</span><span class="ok">1 мин</span></div>
+      <div class="k"><span>Ошибки ввода</span><span>4%</span><span class="ok">1%</span></div>
+      <div class="k"><span>Без ручной правки</span><span>—</span><span class="ok">70%</span></div>
+    </div>`,
+  },
+];
+
 async function viewHome() {
-  const s = await api('/stats');
   const examples = [
-    ['Сверять счета с заказами', 'Агент сверяет счета поставщиков с заказами и находит расхождения до оплаты.'],
-    ['Разбирать входящие заявки', 'Заявки из почты, сайта и мессенджеров сортируются и попадают к нужному менеджеру.'],
-    ['Готовить ответы клиентам', 'Черновики ответов на частые вопросы и отзывы — сотрудник только проверяет.'],
+    ['Сверить накладную', 'Загрузите две таблицы и получите список расхождений и письмо поставщику.', '#/compare'],
+    ['Разобрать выписку', 'Посмотрите, как помощник распределяет операции на тестовой выписке.', '#/agents/accountant'],
+    ['Заказать внедрение', 'Сформулируйте задачу с ИИ, выберите исполнителя и согласуйте измеримый результат пилота.', '#/diagnostic'],
   ];
   render(`
-  <section class="hero">
-    <div>
+  <section class="hero2">
+    <div class="hero2-text">
       <p class="eyebrow">Платформа для действующего бизнеса</p>
-      <h1>Проверьте, где ИИ поможет бизнесу</h1>
-      <p class="lead">Подберите решение под рабочую задачу и проверьте его на примере до внедрения.</p>
+      <h1>Автоматизируйте рутинные задачи</h1>
+      <p class="lead">Ответьте на 6–8 вопросов о работе компании. Подберём готовый инструмент или исполнителя для внедрения и покажем, какие данные понадобятся для проверки.</p>
       <div class="row">
-        <a class="btn lg" href="#/diagnostic">Подобрать решение</a>
-        <a class="btn ghost" href="#/pilot/pl-hist-1">Смотреть пример →</a>
+        <a class="btn lg" href="#/diagnostic">Пройти опрос</a>
+        <a class="btn ghost" href="#/compare">Сверить накладную →</a>
       </div>
     </div>
-    <div class="how" id="how">
+    <div class="how2" id="how">
       <p class="eyebrow">Как это работает</p>
       <ol>
-        <li><span class="n">1</span><b>Опишите задачу</b><span>Что команда сейчас делает вручную?</span></li>
-        <li><span class="n">2</span><b>Сравните решения</b><span>Узнайте, что подойдёт к вашим данным.</span></li>
-        <li><span class="n">3</span><b>Попробуйте на примере</b><span>Посмотрите результат до внедрения.</span></li>
+        ${HOW_STEPS.map((st, i) => `<li><button type="button" class="how-step${i === 0 ? ' on' : ''}" data-step="${i}" aria-controls="howSlides">
+          <span class="n">${i + 1}</span><b>${esc(st.title)}</b><span class="sub">${esc(st.sub)}</span></button></li>`).join('')}
       </ol>
     </div>
   </section>
 
   <section class="examples">
-    <p class="eyebrow">Примеры задач</p>
+    <p class="eyebrow">Инструменты и услуги</p>
     <div class="grid">
-      ${examples.map(([t, d]) => `<div><a href="#/diagnostic">${esc(t)}</a><p>${esc(d)}</p></div>`).join('')}
+      ${examples.map(([t, d, link]) => `<div><a href="${link}">${esc(t)}</a><p>${esc(d)}</p></div>`).join('')}
     </div>
   </section>
 
-  <section class="section grid grid-4">
-    <div class="stat"><b>${s.executors}</b><span>исполнителей в каталоге</span></div>
-    <div class="stat"><b>${s.cases}</b><span>кейсов, подтверждённых KPI</span></div>
-    <div class="stat"><b>${s.pilotsAccepted}</b><span>принятых пилотов</span></div>
-    <div class="stat"><b>${rub(s.inEscrow)}</b><span>сейчас в эскроу</span></div>
+  <section class="section slides" id="howSlides" aria-label="Как это работает">
+    <div class="slides-head">
+      <h2>Как это работает</h2>
+      <div class="slides-tabs" role="tablist">
+        ${HOW_STEPS.map((st, i) => `<button type="button" role="tab" class="slides-tab${i === 0 ? ' on' : ''}" data-step="${i}" aria-selected="${i === 0}" aria-label="Шаг ${i + 1}: ${esc(st.title)}"><span class="n">${i + 1}</span><span class="t">${esc(st.title)}</span></button>`).join('')}
+      </div>
+      <div class="slides-arrows">
+        <button type="button" class="slides-arrow" data-dir="-1" aria-label="Предыдущий шаг">←</button>
+        <button type="button" class="slides-arrow" data-dir="1" aria-label="Следующий шаг">→</button>
+      </div>
+    </div>
+    <div class="slides-track" id="slidesTrack" tabindex="0">
+      ${HOW_STEPS.map((st, i) => `<article class="slide" role="tabpanel" aria-label="Шаг ${i + 1} из ${HOW_STEPS.length}">
+        <div class="slide-text">
+          <p class="eyebrow">Шаг ${i + 1} из ${HOW_STEPS.length}</p>
+          <h3>${esc(st.title)}</h3>
+          <p class="muted">${esc(st.text)}</p>
+          <a class="btn${i === 0 ? '' : ' secondary'}" href="${st.cta[1]}">${esc(st.cta[0])}</a>
+        </div>
+        ${st.art}
+      </article>`).join('')}
+    </div>
   </section>
 
-  <section class="section">
-    <h2>От задачи до результата</h2>
-    <div class="steps">
-      <div class="card"><h3>Диагностика вместо ТЗ</h3><p class="muted small">6–10 простых вопросов. На выходе — боль, гипотеза «автоматизируем X, экономим Y», KPI и бриф.</p></div>
-      <div class="card"><h3>Подбор исполнителя</h3><p class="muted small">Матчинг брифа с профилями: компетенции, отрасль, рейтинг и кейсы, подтверждённые прошлыми пилотами.</p></div>
-      <div class="card"><h3>Пилот с KPI</h3><p class="muted small">Срок, KPI и сумма в одной карточке. Деньги ждут в эскроу банка-партнёра.</p></div>
-      <div class="card"><h3>Приёмка → кейс</h3><p class="muted small">KPI достигнуты — исполнитель получает оплату, а результат становится его подтверждённым кейсом.</p></div>
-    </div>
-    <div class="card soft section" style="margin-top:1rem">
-      <div class="row"><div><h3 style="margin:0">Агент на каждой стадии</h3>
-        <p class="muted small" style="margin:.3rem 0 0">Диагност → куратор пилота → агент масштабирования. Плюс агенты-функции (помощник бухгалтера) и маркетплейс агентов исполнителей по подписке.</p></div>
-        <span class="spacer"></span><a class="btn secondary" href="#/agents">Мои агенты</a></div>
-    </div>
-    <p class="small muted" style="margin-top:1rem">Для бизнеса бесплатно. Комиссия ${Math.round(state.config.commissionRate * 100)}% удерживается из эскроу только после приёмки пилота по KPI.</p>
-  </section>`);
+  <section class="flow reveal" aria-labelledby="flowTitle">
+    <h2 id="flowTitle">От задачи до результата</h2>
+    <ol class="flow-steps">
+      ${HOME_FLOW.map(([t, href], i) => `<li style="--i:${i}"><a class="flow-pill" href="${href}"><span class="n">${i + 1}</span>${esc(t)}</a></li>`).join('')}
+    </ol>
+  </section>
+
+  <section class="cta-band" aria-labelledby="ctaTitle">
+    <span class="shine-glow" aria-hidden="true"></span>
+    <h2 id="ctaTitle">Начните с одной задачи</h2>
+    <p>Разберём, где ИИ может помочь, и предложим первый шаг.</p>
+    <a class="cta-btn" href="#/diagnostic">Пройти диагностику
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+  </section>
+  <p class="small muted commission">Для бизнеса бесплатно. Комиссия ${Math.round(state.config.commissionRate * 100)}% удерживается из эскроу только после приёмки пилота по KPI.</p>`);
+  initHowSlides();
+  initReveal();
+}
+
+const HOME_FLOW = [
+  ['Диагностика', '#/diagnostic'],
+  ['Подбор исполнителя', '#/executors'],
+  ['Пилот с KPI', '#/pilot/pl-hist-3'],
+  ['Приёмка результата', '#/pilots'],
+];
+
+// Блоки с классом .reveal получают .in-view, когда появляются на экране (анимация плашек).
+function initReveal() {
+  const els = document.querySelectorAll('#app .reveal');
+  if (!('IntersectionObserver' in window)) return els.forEach((el) => el.classList.add('in-view'));
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) {
+        e.target.classList.add('in-view');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.25 });
+  els.forEach((el) => io.observe(el));
+}
+
+// Шаги в карточке первого экрана и вкладки над слайдами переключают одну карусель.
+function initHowSlides() {
+  const track = document.getElementById('slidesTrack');
+  if (!track) return;
+  const total = HOW_STEPS.length;
+  let current = 0;
+  const mark = (i) => {
+    current = i;
+    document.querySelectorAll('.how-step, .slides-tab').forEach((b) => {
+      const on = Number(b.dataset.step) === i;
+      b.classList.toggle('on', on);
+      if (b.classList.contains('slides-tab')) b.setAttribute('aria-selected', String(on));
+    });
+  };
+  const go = (i, smooth = true) => {
+    const n = (i + total) % total;
+    track.scrollTo({ left: n * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+    mark(n);
+  };
+  document.querySelectorAll('.how-step').forEach((b) => {
+    b.onclick = () => {
+      // слайд переключаем сразу, плавно прокручиваем только страницу:
+      // две плавные прокрутки одновременно Chrome не выполняет
+      go(Number(b.dataset.step), false);
+      scrollToHow();
+    };
+  });
+  document.querySelectorAll('.slides-tab').forEach((b) => (b.onclick = () => go(Number(b.dataset.step))));
+  document.querySelectorAll('.slides-arrow').forEach((b) => (b.onclick = () => go(current + Number(b.dataset.dir))));
+  // свайп пальцем — подсвечиваем шаг, на котором остановились
+  let t;
+  track.addEventListener(
+    'scroll',
+    () => {
+      clearTimeout(t);
+      t = setTimeout(() => mark(Math.round(track.scrollLeft / Math.max(1, track.clientWidth))), 80);
+    },
+    { passive: true },
+  );
+  track.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') go(current + 1);
+    if (e.key === 'ArrowLeft') go(current - 1);
+  });
+}
+
+function scrollToHow() {
+  const el = document.getElementById('howSlides');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ---------- диагностика ----------
 function viewDiagnosticStart() {
   render(`
   <div class="card" style="max-width:640px;margin:0 auto">
-    <h1>AI-диагностика бизнеса</h1>
-    <p class="muted">Никаких технических заданий. Диагност задаст 6–8 вопросов о том, где теряются деньги и время, и соберёт задачу для исполнителей и одностраничник для вас.</p>
+    <p class="eyebrow">Шаг 1 из 2 · Опрос</p>
+    <h1>Какую работу хотите упростить?</h1>
+    <p>Сначала 6 вопросов о процессе и ещё 2 по желанию. Достаточно примерных цифр. Можно ответить «не знаю». Затем вы получите список данных для проверки решения.</p>
+    <p class="muted small">Ответы сохраняются на сервере платформы. В режиме GigaChat их получает модель. Используйте условное название компании, не вводите пароли, данные клиентов и коммерческие тайны.</p>
     <form id="startForm">
-      <div class="field"><label for="company">Название бизнеса</label><input id="company" name="company" placeholder="Например, «Хлебный двор»" required maxlength="120"></div>
+      <div class="field"><label for="company">Как назвать проект (необязательно)</label><input id="company" name="company" placeholder="Например, «Хлебный двор»" maxlength="120"></div>
       <div class="grid grid-2">
-        <div class="field"><label for="city">Город</label><input id="city" name="city" value="Краснодар" maxlength="80"></div>
+        <div class="field"><label for="city">Город (необязательно)</label><input id="city" name="city" placeholder="Например, Краснодар" maxlength="80"></div>
         <div class="field"><label for="industry">Сфера (необязательно)</label>
           <select id="industry" name="industry">
             <option value="">— выберите —</option>
@@ -166,7 +316,7 @@ function viewDiagnosticStart() {
       </div>
       <div class="row">
         <button class="btn lg" type="submit">Начать диагностику</button>
-        <button class="btn ghost" type="button" id="demoFill">Заполнить примером (демо)</button>
+        <button class="btn ghost" type="button" id="demoFill">Заполнить примером</button>
       </div>
     </form>
   </div>`);
@@ -220,11 +370,11 @@ async function viewDiagnosticChat(id) {
       <div class="composer">
         ${s.current ? `
         <form id="answerForm">
-          <label for="answer" class="small muted" style="font-weight:400">Ваш ответ</label>
+          <label for="answer" class="small muted" style="font-weight:400">Ваш ответ без личных данных и паролей</label>
           <textarea id="answer" name="answer" required maxlength="2000" placeholder="${esc(s.current.hint || '')}" ${thinking ? 'disabled' : ''}></textarea>
           <div class="row" style="margin-top:.5rem">
             <button class="btn" type="submit" ${thinking ? 'disabled' : ''}>Ответить</button>
-            <button class="btn ghost" type="button" id="demoAnswer" ${thinking ? 'disabled' : ''}>Подставить пример (демо)</button>
+            <button class="btn ghost" type="button" id="demoAnswer" ${thinking ? 'disabled' : ''}>Подставить пример</button>
             <span class="spacer"></span>
             ${canFinish ? `<button class="btn sun" type="button" id="finishBtn" ${thinking ? 'disabled' : ''}>Сформировать результат</button>` : `<span class="small muted">Ещё ${minQuestions - answered} — и можно собрать результат</span>`}
           </div>
@@ -255,7 +405,7 @@ async function viewDiagnosticChat(id) {
             s = await api(`/diagnostics/${id}`);
           } catch {
             // диагностику сбросили или удалили — предлагаем начать заново
-            render(`<div class="card empty"><h2>Диагностика не найдена</h2><p>Возможно, демо-данные были сброшены.</p><a class="btn sun" href="#/diagnostic">Начать новую диагностику</a></div>`);
+            render(`<div class="card empty"><h2>Диагностика не найдена</h2><p>Возможно, данные были сброшены.</p><a class="btn sun" href="#/diagnostic">Начать новую диагностику</a></div>`);
             return;
           }
         }
@@ -315,14 +465,20 @@ async function viewReport(id) {
   const list = (arr) => `<ul class="clean">${(arr || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   render(`
   <div class="row"><h1 style="margin:0">Результат диагностики</h1><span class="spacer"></span>
-    <span class="badge">${r.generatedBy === 'gigachat' ? 'Сформировано GigaChat' : 'Демо-режим AI'}</span></div>
-  <p class="muted">${esc(s.business.company)} · ${esc(s.business.city)} · отрасль: ${esc(r.industry)}</p>
+    <span class="badge">${r.generatedBy === 'gigachat' ? 'Сформировано GigaChat' : 'Автоматический расчёт'}</span></div>
+  <p class="muted">${[s.business.company,s.business.city,r.industry].filter(Boolean).map(esc).join(" · ")}</p>
 
+  <div class="card soft row no-print">
+    <div><p class="eyebrow">Шаг 2 из 2</p><h3>Подготовьте примеры для проверки</h3>
+      <p class="small muted">Уточните источник, правила работы и результат, который примет сотрудник.</p></div>
+    <span class="spacer"></span><a class="btn" href="#/setup/report/${id}">Подготовить данные</a>
+    ${Setup.detect(r,s.business,s.answers) === 'documents' ? `<a class="btn secondary" href="#/compare/${id}">Сверить заказ и накладную</a>` : ''}
+  </div>
   <div class="hypothesis">${esc(r.hypothesis)}</div>
 
   <div class="grid grid-4 section" style="margin-top:1rem">
-    <div class="stat"><b>${rub(r.pain.lossPerMonth)}</b><span>потери в месяц (оценка владельца)</span></div>
-    <div class="stat"><b>${rub(r.economics.monthlySaving)}</b><span>ожидаемая экономия в месяц</span></div>
+    <div class="stat"><b>${rub(r.pain.lossPerMonth)}</b><span>потери в месяц по ответам владельца</span></div>
+    <div class="stat"><b>${rub(r.economics.monthlySaving)}</b><span>оценка эффекта в месяц с учётом времени</span></div>
     <div class="stat"><b>${rub(r.pilot.price)}</b><span>пилот на ${num(r.pilot.durationDays)} дней</span></div>
     <div class="stat"><b>${r.economics.paybackMonths != null ? esc(String(r.economics.paybackMonths).replace('.', ',')) : '—'} мес</b><span>окупаемость пилота</span></div>
   </div>
@@ -331,8 +487,8 @@ async function viewReport(id) {
     <div class="card"><h3>Боль: ${esc(r.pain.title)}</h3><p>${esc(r.pain.description)}</p>
       <h3>Что внедряем</h3><p>${esc(r.solution)}</p>
       <p class="small muted">${esc(r.economics.assumptions || '')}</p></div>
-    <div class="card"><h3>KPI пилота</h3>${kpiTable(r.kpis)}
-      <p class="small muted">Пилот принимается по этим цифрам. Пока KPI не подтверждены, деньги лежат в эскроу.</p></div>
+    <div class="card"><h3>Предварительные KPI пилота</h3>${kpiTable(r.kpis)}
+      <p class="small muted">Проверьте исходные значения на примерах. Цель можно уточнить с исполнителем до старта.</p></div>
   </div>
 
   <div class="card section">
@@ -456,7 +612,7 @@ async function viewMatches(id) {
       (m, i) =>
         execCard(
           m.executor,
-          `<div class="score"><span>${i === 0 ? '🏆 ' : ''}Совпадение ${m.score}%</span><span class="bar"><i style="width:${m.score}%"></i></span></div>
+          `<div class="score"><span>${i === 0 ? '🏆 ' : ''}Оценка ${m.score} из 100</span><span class="bar"><i style="width:${m.score}%"></i></span></div>
        <div>${m.executor.tags.map((t) => `<span class="tag ${tags.includes(t.toLowerCase()) ? 'hit' : ''}">${esc(t)}</span>`).join('')}</div>
        <ul class="clean small">${m.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
        <div class="row"><button class="btn" data-pick="${m.executor.id}">Создать пилот</button><a class="btn secondary" href="#/executor/${m.executor.id}">Профиль и кейсы</a></div>`
@@ -592,6 +748,8 @@ async function viewPilot(id) {
     <div class="stat"><b>${rub(closedNoPay ? 0 : p.payout ?? p.amount - commission)}</b><span>${payoutLabel}</span></div>
   </div>
 
+  ${['created','paid_escrow','in_progress'].includes(p.status) ? `<div class="card soft row section"><div><h3>Данные для пилота</h3>Согласуйте примеры, правила и способ проверки с исполнителем.</div>
+  <span class="spacer"></span><a class="btn" href="#/setup/pilot/${id}">Подготовить данные</a></div>` : ''}
   <div id="actions" class="section"></div>
   <div id="pilotAgents" class="section"></div>
 
@@ -640,7 +798,7 @@ function renderActions(p) {
   };
   const html = {
     created: `<div class="card"><div class="role">Шаг бизнеса</div><h3>Внесите сумму в эскроу</h3>
-      <p class="small muted">Деньги резервируются на эскроу-счёте банка-партнёра и не уходят исполнителю до приёмки по KPI. В прототипе оплата имитируется — реального списания нет.</p>
+      <p class="small muted">Деньги резервируются на эскроу-счёте банка-партнёра и не уходят исполнителю до приёмки по KPI. Реального списания на этом шаге нет.</p>
       <div class="row"><button class="btn sun lg" data-a="pay">Оплатить ${rub(p.amount)} в эскроу (имитация)</button><button class="btn danger" data-a="cancel">Отменить</button></div></div>`,
     paid_escrow: `<div class="card"><div class="role">Шаг исполнителя</div><h3>Деньги в эскроу — можно начинать</h3>
       <p class="small muted">Исполнитель видит, что оплата гарантирована, и стартует работу.</p>
@@ -651,7 +809,7 @@ function renderActions(p) {
           .map((k, i) => `<div class="field"><label for="a${i}">${esc(k.name)} (цель ${num(k.target)} ${esc(k.unit)})</label><input id="a${i}" name="a${i}" type="number" step="any" required></div>`)
           .join('')}</div>
         <div class="field"><label for="rep">Короткий отчёт</label><textarea id="rep" name="report" maxlength="2000" placeholder="Что сделано, как измеряли"></textarea></div>
-        <div class="row"><button class="btn lg" type="submit">Сдать на приёмку</button><button class="btn ghost" type="button" id="fillDemo">Заполнить примером (демо)</button></div>
+        <div class="row"><button class="btn lg" type="submit">Сдать на приёмку</button><button class="btn ghost" type="button" id="fillDemo">Заполнить примером</button></div>
       </form></div>`,
     submitted: `<div class="card"><div class="role">Шаг бизнеса</div><h3>Приёмка по KPI</h3>
       <p>${p.kpiSummary.allMet ? '<span class="badge ok">Все KPI достигнуты</span> Рекомендуем принять пилот.' : `<span class="badge warn">KPI выполнено ${p.kpiSummary.met} из ${p.kpiSummary.total}</span> Можно принять или открыть спор.`}</p>
@@ -661,7 +819,7 @@ function renderActions(p) {
       <div id="disputeBox" hidden class="section" style="margin-top:1rem"><div class="field"><label for="reason">Причина спора</label><textarea id="reason" maxlength="1000" placeholder="Какой KPI не достигнут и почему вы не согласны"></textarea></div>
       <button class="btn danger" id="disputeBtn">Отправить спор</button></div></div>`,
     disputed: `<div class="card"><div class="role">Арбитраж платформы</div><h3>Спор: деньги заморожены в эскроу</h3>
-      <p class="small muted">Модератор сверяет KPI с данными учётной системы и отчётом исполнителя. В демо решение принимается вручную.</p>
+      <p class="small muted">Модератор сверяет KPI с данными учётной системы и отчётом исполнителя. Решение о приёмке принимает владелец бизнеса.</p>
       <div class="row"><button class="btn" data-a="resolve_accept">Решить в пользу исполнителя</button><button class="btn danger" data-a="resolve_refund">Вернуть деньги бизнесу</button></div></div>`,
     accepted: `<div class="banner">✓ Пилот принят. Исполнитель получил ${rub(p.payout)}, платформа удержала комиссию ${rub(p.commission)}. Результат опубликован как <a href="#/executor/${p.executorId}">подтверждённый кейс</a>.</div>`,
     refunded: `<div class="banner" style="background:#f8e0db;color:var(--danger)">Деньги возвращены бизнесу из эскроу.</div>`,
@@ -716,16 +874,30 @@ async function init() {
     state.config = { aiMode: 'demo', commissionRate: 0.12, minQuestions: 6, maxQuestions: 8 };
   }
   const badge = document.getElementById('aiBadge');
-  badge.textContent = state.config.aiMode === 'gigachat' ? `GigaChat · ${state.config.model}` : 'AI: демо-режим';
+  badge.textContent = state.config.aiMode === 'gigachat' ? `GigaChat · ${state.config.model}` : '';
+  badge.hidden = state.config.aiMode !== 'gigachat';
   badge.classList.toggle('live', state.config.aiMode === 'gigachat');
   document.getElementById('resetBtn').onclick = async () => {
     if (!confirm('Сбросить все данные к исходным сидам?')) return;
     await api('/reset', { method: 'POST' });
-    toast('Демо-данные восстановлены');
+    Setup.clear();
+    toast('Данные восстановлены');
     location.hash = '#/';
     router();
   };
+  // «Как это работает» в шапке лендинга — прокрутка к слайдам, с других страниц — переход на главную
+  document.getElementById('howLink').onclick = (e) => {
+    e.preventDefault();
+    if (document.getElementById('howSlides')) return scrollToHow();
+    location.hash = '#/';
+    setTimeout(scrollToHow, 350);
+  };
   window.addEventListener('hashchange', router);
+  const onScroll = () => document.body.classList.toggle('scrolled', window.scrollY > 24);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  // ждём, пока станет ясно, вошёл ли пользователь (auth.js): от этого зависит шапка
+  if (typeof authReady !== 'undefined') await authReady.catch(() => {});
   router();
 }
-init();
+window.addEventListener('DOMContentLoaded', init, {once:true});
