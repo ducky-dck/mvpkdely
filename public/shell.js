@@ -37,7 +37,6 @@ const NAV = [
     items: [
       { id: 'cabinet', label: 'Обзор', href: '#/cabinet', icon: 'grid' },
       { id: 'diagnostic', label: 'Диагностика', href: '#/diagnostic', icon: 'chat', only: 'business' },
-      { id: 'projects', label: 'Проекты', href: '#/projects', icon: 'folder', only: 'business' },
       { id: 'compare', label: 'Сверка поставки', href: '#/compare', icon: 'compare', only: 'business' },
       { id: 'pilots', label: 'Пилоты', href: '#/pilots', icon: 'rocket', only: 'business' },
       { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users', only: 'business' },
@@ -75,7 +74,7 @@ const TITLES = {
   invitations: 'Приглашения',
   hire: 'Подбор специалистов',
   favorites: 'Избранное',
-  projects: 'Проекты',
+  projects: 'Мои проекты',
   project: 'Проект',
   settings: 'Настройки',
   cases: 'Учебник кейсов',

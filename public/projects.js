@@ -1,5 +1,5 @@
 'use strict';
-// Диагностика в виде чата и раздел «Проекты».
+// Диагностика в виде чата и «Мои проекты» (у бизнеса).
 // Чат: владелец описывает проект свободным текстом, может заполнить анкету или прикрепить документы;
 // помощник уточняет и составляет карточку проекта, которая сама появляется в «Проектах».
 // Использует общие утилиты app.js: esc, rub, api, render, toast, busy, routes.
@@ -46,7 +46,7 @@ function drawDiagChat() {
   const items = c.log
     .map((m) => {
       if (m.role === 'project')
-        return `<div class="pc-project"><span>${m.updated ? 'Проект дополнен' : 'Проект сохранён в разделе «Проекты»'}</span><b>${esc(m.title)}</b><a class="btn" href="#/project/${esc(m.projectId)}">Открыть проект</a></div>`;
+        return `<div class="pc-project"><span>${m.updated ? 'Проект дополнен' : 'Проект сохранён в «Мои проекты»'}</span><b>${esc(m.title)}</b><a class="btn" href="#/project/${esc(m.projectId)}">Открыть проект</a></div>`;
       if (m.role === 'user') return `<div class="pc-msg me">${pcFmt(m.text)}${m.files?.length ? `<div class="pc-files-in">${m.files.map(fileChip).join('')}</div>` : ''}</div>`;
       return `<div class="pc-msg ai">${pcFmt(m.text)}</div>`;
     })
@@ -114,7 +114,7 @@ function drawDiagChat() {
     drawDiagChat();
     try {
       PC.chat = await api('/project-chat/message', { method: 'POST', body: { text } });
-      if (PC.chat.projectId) toast('Проект сохранён в разделе «Проекты»');
+      if (PC.chat.projectId) toast('Проект сохранён в «Мои проекты»');
     } catch (err) {
       toast(err.message, true);
       PC.chat = await api('/project-chat').catch(() => PC.chat);
@@ -133,7 +133,7 @@ function drawDiagChat() {
         const r = await api('/projects/form', { method: 'POST', body: Object.fromEntries(new FormData(form)) });
         PC.chat = r.chat;
         PC.form = false;
-        toast('Проект сохранён в разделе «Проекты»');
+        toast('Проект сохранён в «Мои проекты»');
         drawDiagChat();
       } catch (err) {
         toast(err.message, true);

@@ -61,7 +61,7 @@ async function viewFavorites() {
 // ---------- мои проекты ----------
 async function viewProjects() {
   if (state.user?.role === 'executor') return viewInvitations(); // отклики и приглашения
-  return viewProjectsList(); // у бизнеса — раздел «Проекты»
+  return viewProjectsList(); // у бизнеса — карточки проектов
 }
 
 // ---------- настройки ----------
