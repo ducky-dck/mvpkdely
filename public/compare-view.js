@@ -63,7 +63,7 @@
       try {
         const candidates=(await api('/executors')).filter(ex=>['1С','распознавание документов'].every(tag=>ex.tags.includes(tag)));
         if (!options.isConnected) return;
-        options.innerHTML='<p class="small muted note">Демонстрационный каталог. Условия пилота можно изменить. Сохраните сверку до перехода к пилоту.</p>'+
+        options.innerHTML='<p class="small muted note">Условия пилота можно изменить. Сохраните сверку до перехода к пилоту.</p>'+
           (candidates.length ? candidates.map((ex,i)=>'<div class="card"><h3>'+esc(ex.name)+'</h3><p>'+esc(ex.about)+'</p><p>От '+rub(ex.priceFrom)+' · Подтверждённых кейсов — '+Number(ex.casesCount)+'</p><button class="btn" data-option="'+i+'">Подготовить пилот</button></div>').join(''):'Нет исполнителей с опытом обработки документов и интеграции с 1С.');
         options.querySelectorAll('[data-option]').forEach(button=>button.onclick=()=>{
           const ex=candidates[Number(button.dataset.option)];

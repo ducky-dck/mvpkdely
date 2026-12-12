@@ -322,18 +322,17 @@ body.is-landing .nav-login { margin-left: 5.5rem; font-weight: 700; font-size: .
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 504px); gap: 3rem; align-items: center;
   margin: 41px -26px 0; padding: 66px 26px; min-height: 549px; border-radius: 28px; background: #fff;
 }
-/* фон — отдельным слоем: его медленный дрейф идёт на видеокарте и не перерисовывает текст */
+/* фон — отдельным слоем: переливание (filter) идёт на видеокарте и не перерисовывает текст */
 .hero2::before {
-  content: ""; position: absolute; inset: -2% -5%; z-index: -2;
+  content: ""; position: absolute; inset: 0; z-index: -2;
   background: url(/img/hero-bg.jpg) center / cover no-repeat;
   background-image: image-set(url(/img/hero-bg.webp) type("image/webp"), url(/img/hero-bg.jpg) type("image/jpeg"));
-  animation: kd-drift 26s ease-in-out infinite alternate; will-change: transform;
+  animation: kd-iridesce 14s ease-in-out infinite alternate; will-change: filter;
 }
 .hero2::after {
   content: ""; position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(90deg, rgba(255,255,255,.96) 0%, rgba(255,255,255,.86) 45%, rgba(255,255,255,.43) 63%, rgba(255,255,255,.09) 88%, rgba(255,255,255,.03) 100%);
 }
-@keyframes kd-drift { from { transform: translate3d(2%, 0, 0) scale(1.02); } to { transform: translate3d(-3%, -1%, 0) scale(1.07); } }
 .hero2 h1 { font-size: clamp(2.1rem, 4.5vw, 4rem); font-weight: 800; line-height: 1.12; letter-spacing: -.01em; margin-bottom: 1.8rem; text-wrap: balance; }
 .hero2 .lead { font-size: 1.125rem; color: var(--muted); max-width: 26em; margin-bottom: 2.5rem; line-height: 1.65; }
 .hero2 .row { gap: 1.6rem; }
@@ -406,14 +405,6 @@ body.is-landing .nav-login { margin-left: 5.5rem; font-weight: 700; font-size: .
   transition: transform .2s ease, background .2s ease, box-shadow .2s ease;
 }
 .flow-pill .n { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: .85rem; font-weight: 700; }
-/* блик пробегает по плашкам по очереди — как будто процесс идёт слева направо */
-.flow-pill::after {
-  content: ""; position: absolute; top: -10%; bottom: -10%; left: 0; width: 40%; z-index: -1;
-  background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.6), rgba(255,255,255,0));
-  transform: translateX(-160%) skewX(-18deg);
-  animation: kd-shine 5.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * .45s);
-}
-@keyframes kd-shine { 0% { transform: translateX(-160%) skewX(-18deg); } 26%, 100% { transform: translateX(360%) skewX(-18deg); } }
 .flow-pill:focus-visible { outline: 3px solid rgba(31, 111, 178, .5); outline-offset: 2px; }
 @media (hover: hover) {
   .flow-pill:hover { transform: translateY(-3px); background: #72bbfb; box-shadow: 0 14px 26px -16px rgba(31, 111, 178, .7); }
@@ -428,13 +419,12 @@ body.is-landing .nav-login { margin-left: 5.5rem; font-weight: 700; font-size: .
   margin: 7rem calc(50% - 50vw) 0; padding: 1.4rem calc(50vw - 50%) 4.8rem; min-height: 320px;
 }
 .cta-band::before {
-  content: ""; position: absolute; inset: 0 -6%; z-index: -2;
+  content: ""; position: absolute; inset: 0; z-index: -2;
   background: url(/img/band-bg.jpg) center / cover no-repeat;
   background-image: image-set(url(/img/band-bg.webp) type("image/webp"), url(/img/band-bg.jpg) type("image/jpeg"));
-  animation: kd-flow 22s ease-in-out infinite alternate; will-change: transform;
+  animation: kd-iridesce 10s ease-in-out infinite alternate; will-change: filter;
 }
 .cta-band::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, #fff 0%, rgba(255,255,255,0) 100%); }
-@keyframes kd-flow { from { transform: translate3d(-4%, 0, 0); } to { transform: translate3d(4%, 0, 0); } }
 .cta-band h2 { font-size: clamp(1.6rem, 3.2vw, 2.5rem); font-weight: 700; color: #16202b; letter-spacing: -.01em; margin-bottom: .7rem; }
 .cta-band p { color: #2a3440; font-size: 1rem; margin: 0 0 0 .2rem; }
 .cta-btn {
@@ -516,9 +506,91 @@ body.is-landing #app.container { padding-bottom: 1.2rem; }
   body.is-landing .nav-login { margin-left: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero2::before, .cta-band::before, .flow-pill::after, .how-step.on .n, .cta-btn svg { animation: none !important; }
+  .hero2::before, .cta-band::before, .how-step.on .n, .cta-btn svg { animation: none !important; }
   .reveal .flow-steps li { opacity: 1; transform: none; transition: none; }
   body.is-landing .topbar, body.is-landing .logo img { transition: none; }
+}
+
+/* --- «переливание» синих фонов: цвет и блики меняются на месте, картинка не сдвигается --- */
+@keyframes kd-iridesce {
+  0% { filter: saturate(1) brightness(1) hue-rotate(0deg); }
+  50% { filter: saturate(1.28) brightness(1.08) hue-rotate(-12deg); }
+  100% { filter: saturate(1.12) brightness(.97) hue-rotate(9deg); }
+}
+@keyframes kd-glint { 0%, 100% { opacity: .1; } 50% { opacity: .9; } }
+.shine-glow { position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: screen; }
+.shine-glow::before, .shine-glow::after { content: ""; position: absolute; inset: 0; opacity: .1; will-change: opacity; }
+.shine-glow::before { background: radial-gradient(ellipse 34% 70% at 22% 78%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%), radial-gradient(ellipse 22% 55% at 68% 92%, rgba(200,238,255,.8), rgba(200,238,255,0) 70%); animation: kd-glint 7s ease-in-out infinite; }
+.shine-glow::after { background: radial-gradient(ellipse 30% 65% at 48% 85%, rgba(220,245,255,.8), rgba(220,245,255,0) 70%), radial-gradient(ellipse 26% 60% at 88% 70%, rgba(255,255,255,.7), rgba(255,255,255,0) 70%); animation: kd-glint 9s ease-in-out -4.5s infinite; }
+
+/* --- вход и регистрация по макету «регистр.svg» --- */
+body.is-authpage .topbar, body.is-authpage .footer { display: none; }
+body.is-authpage #app.container { max-width: none; padding: 0; }
+.authx { position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center; padding: 0 1rem; }
+.authx-bg { position: fixed; inset: 0; z-index: -2; overflow: hidden; }
+.authx-bg::before {
+  content: ""; position: absolute; inset: 0; z-index: -2;
+  background: url(/img/band-bg.jpg) center / cover no-repeat;
+  background-image: image-set(url(/img/band-bg.webp) type("image/webp"), url(/img/band-bg.jpg) type("image/jpeg"));
+  animation: kd-iridesce 12s ease-in-out infinite alternate; will-change: filter;
+}
+.authx-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.82) 0%, rgba(255,255,255,0) 100%); }
+.authx-top { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 18px max(0px, calc((100% - 1248px) / 2)) 0 max(0px, calc((100% - 1248px) / 2 - 78px)); }
+.authx-logo img { display: block; height: 66px; width: auto; }
+.authx-link, .authx-foot a { color: var(--muted); font-size: .95rem; text-decoration: none; padding: .6rem 0; }
+.authx-link:hover, .authx-foot a:hover { color: var(--ink); }
+.authx-card {
+  width: 100%; max-width: 504px; margin: 2.6rem auto; padding: 2.6rem 4.1rem 2rem;
+  background: #fff; border-radius: 24px; box-shadow: 0 30px 70px -40px rgba(14, 70, 120, .55);
+}
+.authx-card h1 { text-align: center; font-size: clamp(1.8rem, 3.2vw, 2.5rem); font-weight: 800; letter-spacing: -.01em; margin-bottom: 1.8rem; }
+.authx-card .field { margin-bottom: 1.1rem; }
+.authx-card label { font-weight: 700; font-size: .9rem; margin-bottom: .55rem; }
+.authx-card label .opt { font-weight: 500; color: var(--muted); font-size: .8rem; margin-left: .3rem; }
+.authx-card input[type="email"], .authx-card input[type="password"], .authx-card input[type="text"], .authx-card input:not([type]) {
+  min-height: 52px; padding: 0 1rem; border: 1px solid transparent; border-radius: 12px; background: #f0f1f3; transition: background .15s, border-color .15s, box-shadow .15s;
+}
+.authx-card input::placeholder { color: #8a9097; }
+.authx-card input:hover { background: #ebedf0; }
+.authx-card input:focus { outline: none; background: #fff; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(134, 200, 255, .35); }
+.authx-card .pass input { padding-right: 6.2rem; }
+.pass-toggle { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); min-height: 40px; padding: 0 .75rem; border: 0; border-radius: 9px; background: none; font: inherit; font-size: .85rem; font-weight: 700; color: #3a434c; cursor: pointer; }
+.pass-toggle:hover { color: var(--ink); }
+.pass-toggle:focus-visible { outline: 3px solid rgba(134, 200, 255, .75); }
+.authx-hint { margin: .4rem 0 0; font-size: .8rem; color: var(--muted); }
+.authx-roles { border: 0; margin: 0 0 1.2rem; padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #f0f1f3; border-radius: 12px; }
+.authx-roles legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.authx-roles label { position: relative; margin: 0; cursor: pointer; }
+.authx-roles input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.authx-roles span { display: grid; place-items: center; min-height: 44px; border-radius: 9px; font-weight: 600; font-size: .92rem; color: var(--muted); transition: background .15s, color .15s; }
+.authx-roles input:checked + span { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(25, 32, 39, .14); }
+.authx-roles input:focus-visible + span { outline: 3px solid rgba(134, 200, 255, .75); }
+.authx-card .check { margin: .2rem 0 1.1rem; font-size: .8rem; line-height: 1.45; font-weight: 400; }
+.authx-submit { width: 100%; min-height: 52px; margin-top: .4rem; border-radius: 12px; font-size: 1rem; }
+.authx-alt { margin: 1.6rem 0 .5rem; text-align: center; color: var(--muted); font-size: .95rem; }
+.authx-alt a { color: #1b5683; font-weight: 700; text-decoration: none; }
+.authx-alt a:hover { text-decoration: underline; }
+.authx-skip { margin: 0; text-align: center; font-size: .85rem; }
+.authx-skip a { color: var(--muted); }
+.authx-skip a:hover { color: var(--ink); }
+.authx-foot { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 max(0px, calc((100% - 1248px) / 2)) 14px; }
+.authx-foot span, .authx-foot a { color: #fff; font-size: .9rem; text-shadow: 0 1px 6px rgba(14, 70, 120, .35); }
+.authx-foot a:hover { color: #fff; text-decoration: underline; }
+.authx-logo, .authx-link, .authx-roles label, .pass-toggle, .authx-submit, .authx-alt a, .authx-skip a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+@media (max-width: 760px) {
+  .authx { padding: 0 .75rem; }
+  .authx-top { padding: max(10px, env(safe-area-inset-top)) .25rem 0; }
+  .authx-logo img { height: 38px; }
+  .authx-link { font-size: .85rem; }
+  .authx-card { margin: 1.4rem auto 1.6rem; padding: 1.8rem 1.2rem 1.5rem; border-radius: 20px; }
+  .authx-card h1 { font-size: 1.75rem; margin-bottom: 1.3rem; }
+  .authx-bg::before { background-image: url(/img/band-bg.jpg); background-image: image-set(url(/img/band-bg-sm.webp) type("image/webp"), url(/img/band-bg.jpg) type("image/jpeg")); }
+  .authx-foot { padding: 0 .25rem max(12px, env(safe-area-inset-bottom)); }
+  .authx-foot span, .authx-foot a { font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .authx-bg::before, .shine-glow::before, .shine-glow::after { animation: none !important; }
 }
 
 @media print {

@@ -29,64 +29,58 @@ async function loadMe() {
   drawAuthLink();
 }
 
-const AUTH_ASIDE = `
-  <aside class="how auth-aside">
-    <p class="eyebrow">Зачем кабинет</p>
-    <ol>
-      <li><span class="n">1</span><b>Все диагностики в одном месте</b><span>Вернитесь к отчёту и одностраничнику в любой момент.</span></li>
-      <li><span class="n">2</span><b>Пилоты под контролем</b><span>Статус, KPI и деньги в эскроу — без переписки в мессенджерах.</span></li>
-      <li><span class="n">3</span><b>Агенты на каждой стадии</b><span>Куратор напомнит о сроках, агент масштабирования подскажет следующий шаг.</span></li>
-    </ol>
-  </aside>`;
-
 function viewAuth(mode) {
   if (state.user) {
     location.hash = '#/cabinet';
     return;
   }
   const isLogin = mode === 'login';
+  // Экран по макету «регистр.svg»: синий фон на весь экран, белая карточка по центру.
   render(`
-  <section class="auth">
-    <div class="auth-main">
-      <p class="eyebrow">${isLogin ? 'С возвращением' : 'Регистрация — 1 минута'}</p>
-      <h1>${isLogin ? 'Войдите в кабинет' : 'Создайте кабинет'}</h1>
-      <div class="tabs" role="tablist" aria-label="Вход или регистрация">
-        <a role="tab" href="#/login" aria-selected="${isLogin}" class="${isLogin ? 'on' : ''}">Вход</a>
-        <a role="tab" href="#/register" aria-selected="${!isLogin}" class="${!isLogin ? 'on' : ''}">Регистрация</a>
-      </div>
+  <div class="authx">
+    <div class="authx-bg" aria-hidden="true"><span class="shine-glow"></span></div>
+    <header class="authx-top">
+      <a href="#/" class="authx-logo" aria-label="К делу, на главную"><img src="/logo.svg" alt="К делу" width="103" height="46"></a>
+      <a href="#/" class="authx-link">На главную</a>
+    </header>
+
+    <section class="authx-card" aria-labelledby="authTitle">
+      <h1 id="authTitle">${isLogin ? 'Вход в кабинет' : 'Регистрация'}</h1>
       <form id="authForm" class="auth-form" novalidate>
         ${isLogin ? '' : `
-        <fieldset class="roles">
+        <fieldset class="authx-roles">
           <legend>Кто вы</legend>
-          <label class="role-opt"><input type="radio" name="role" value="business" checked>
-            <span><b>Бизнес</b><small>Хочу найти, где ИИ сэкономит деньги и время</small></span></label>
-          <label class="role-opt"><input type="radio" name="role" value="executor">
-            <span><b>Исполнитель</b><small>Делаю ИИ-решения и хочу получать пилоты</small></span></label>
+          <label><input type="radio" name="role" value="business" checked><span>Бизнес</span></label>
+          <label><input type="radio" name="role" value="executor"><span>Исполнитель</span></label>
         </fieldset>
         <div class="field"><label for="name">Имя</label><input id="name" name="name" autocomplete="name" required maxlength="80" placeholder="Анна Иванова"></div>
-        <div class="field"><label for="company">Компания <span class="muted small">(необязательно)</span></label><input id="company" name="company" autocomplete="organization" maxlength="120" placeholder="«Хлебный двор»"></div>`}
-        <div class="field"><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="you@company.ru"></div>
+        <div class="field"><label for="company">Компания <span class="opt">необязательно</span></label><input id="company" name="company" autocomplete="organization" maxlength="120" placeholder="«Хлебный двор»"></div>`}
+        <div class="field"><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="name@example.com"></div>
         <div class="field">
           <label for="password">Пароль</label>
           <div class="pass">
-            <input id="password" name="password" type="password" autocomplete="${isLogin ? 'current-password' : 'new-password'}" required minlength="${isLogin ? 1 : 8}" maxlength="200" ${isLogin ? '' : 'aria-describedby="passHint"'}>
-            <button type="button" class="btn ghost" id="togglePass" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+            <input id="password" name="password" type="password" autocomplete="${isLogin ? 'current-password' : 'new-password'}" required minlength="${isLogin ? 1 : 8}" maxlength="200" placeholder="${isLogin ? 'Введите пароль' : 'Придумайте пароль'}" ${isLogin ? '' : 'aria-describedby="passHint"'}>
+            <button type="button" class="pass-toggle" id="togglePass" aria-label="Показать пароль" aria-pressed="false">Показать</button>
           </div>
-          ${isLogin ? '' : '<p class="small muted" id="passHint" style="margin:.35rem 0 0">Минимум 8 символов, буквы и цифра.</p>'}
+          ${isLogin ? '' : '<p class="authx-hint" id="passHint">Минимум 8 символов, буквы и цифра.</p>'}
         </div>
         ${isLogin ? '' : `
         <label class="check"><input type="checkbox" id="consent" name="consent">
           <span>Согласен на обработку персональных данных (152-ФЗ): имя, почта и компания нужны для кабинета, хранятся на сервере платформы и не передаются третьим лицам.</span></label>`}
         <p class="form-error" id="authError" role="alert" hidden></p>
-        <button class="btn lg auth-submit" type="submit">${isLogin ? 'Войти' : 'Зарегистрироваться'}</button>
-        <p class="small muted auth-alt">${isLogin
-          ? 'Нет кабинета? <a href="#/register">Зарегистрируйтесь</a> — это бесплатно для бизнеса.'
-          : 'Уже есть кабинет? <a href="#/login">Войдите</a>.'}</p>
-        <p class="small muted">Можно и без входа: <a href="#/diagnostic">пройти диагностику</a> сразу.</p>
+        <button class="btn authx-submit auth-submit" type="submit">${isLogin ? 'Войти' : 'Зарегистрироваться'}</button>
       </form>
-    </div>
-    ${AUTH_ASIDE}
-  </section>`);
+      <p class="authx-alt">${isLogin
+        ? 'Нет аккаунта? <a href="#/register">Зарегистрироваться</a>'
+        : 'Уже есть аккаунт? <a href="#/login">Войти</a>'}</p>
+      <p class="authx-skip"><a href="#/diagnostic">Пройти диагностику без входа</a></p>
+    </section>
+
+    <footer class="authx-foot">
+      <span>© К делу, 2026</span>
+      <a href="/about.html">О проекте</a>
+    </footer>
+  </div>`);
 
   const pass = document.getElementById('password');
   document.getElementById('togglePass').onclick = (e) => {
@@ -96,7 +90,7 @@ function viewAuth(mode) {
     e.currentTarget.setAttribute('aria-pressed', String(show));
     e.currentTarget.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
   };
-  document.getElementById(isLogin ? 'email' : 'name').focus();
+  if (matchMedia('(hover: hover)').matches) document.getElementById(isLogin ? 'email' : 'name').focus();
 
   const form = document.getElementById('authForm');
   const errBox = document.getElementById('authError');
@@ -202,8 +196,8 @@ async function viewCabinet() {
     <div class="how section">
       <p class="eyebrow">Как начать получать пилоты</p>
       <ol>
-        <li><span class="n">1</span><b>Заполните профиль</b><span>Компетенции, отрасли, регион и бюджет пилотов. В прототипе каталог исполнителей собран из демо-профилей.</span></li>
-        <li><span class="n">2</span><b>Пройдите проверку</b><span>Подтверждаем компанию и прошлые кейсы — в MVP шаг имитируется.</span></li>
+        <li><span class="n">1</span><b>Заполните профиль</b><span>Компетенции, отрасли, регион и бюджет пилотов.</span></li>
+        <li><span class="n">2</span><b>Пройдите проверку</b><span>Подтверждаем компанию и прошлые кейсы.</span></li>
         <li><span class="n">3</span><b>Берите пилоты с оплатой через эскроу</b><span>Деньги ждут в эскроу и уходят вам после приёмки по KPI. Принятый пилот становится кейсом в профиле.</span></li>
       </ol>
       <div class="row" style="margin-top:2rem">

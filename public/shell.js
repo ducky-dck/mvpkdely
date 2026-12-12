@@ -48,7 +48,7 @@ const NAV = [
   },
   {
     id: 'demo',
-    title: 'Демо и проект',
+    title: 'Проект',
     items: [
       { id: 'example', label: 'Пример пилота', href: '#/pilot/pl-hist-3', icon: 'filecheck' },
       { id: 'home', label: 'Главная страница', href: '#/home', icon: 'home' },
@@ -134,7 +134,7 @@ function buildSidebar() {
       <div class="sb-menu" id="sbMenu" role="menu" hidden>
         <a role="menuitem" class="sb-menu-item" href="#/home">${icon('home', 16)}Главная страница</a>
         <a role="menuitem" class="sb-menu-item" href="/about.html">${icon('info', 16)}О проекте</a>
-        <button role="menuitem" type="button" class="sb-menu-item" id="sbReset">${icon('refresh', 16)}Сбросить демо-данные</button>
+        <button role="menuitem" type="button" class="sb-menu-item" id="sbReset">${icon('refresh', 16)}Сбросить данные</button>
         <p class="sb-menu-note" id="sbAiMode"></p>
         <div class="sb-menu-sep"></div>
         <button role="menuitem" type="button" class="sb-menu-item danger" id="sbLogout">${icon('logout', 16)}Выйти</button>
@@ -209,8 +209,9 @@ function buildSidebar() {
     closeMenus();
     logout();
   };
-  document.getElementById('sbAiMode').textContent =
-    state.config?.aiMode === 'gigachat' ? `ИИ: GigaChat · ${state.config.model}` : 'ИИ: демо-режим без сети';
+  const aiNote = document.getElementById('sbAiMode');
+  aiNote.textContent = state.config?.aiMode === 'gigachat' ? `ИИ: GigaChat · ${state.config.model}` : '';
+  aiNote.hidden = state.config?.aiMode !== 'gigachat';
 
   // на телефоне меню закрывается после перехода
   $sidebar.querySelectorAll('.sb-link').forEach((a) => a.addEventListener('click', closeMobileMenu));
@@ -249,7 +250,8 @@ function buildHead() {
   document.getElementById('ahMenu').onclick = openMobileMenu;
   const ai = document.getElementById('ahAi');
   const live = state.config?.aiMode === 'gigachat';
-  ai.textContent = live ? 'GigaChat' : 'ИИ: демо';
+  ai.textContent = live ? 'GigaChat' : '';
+  ai.hidden = !live;
   ai.classList.toggle('live', live);
   ai.title = live ? `Ответы генерирует ${state.config.model}` : 'Офлайн-режим: ответы без обращения к сети';
   const bell = document.getElementById('ahBell');
