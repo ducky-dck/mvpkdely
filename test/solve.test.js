@@ -171,3 +171,27 @@ test('цены без ссылки сайт ищет сам и пересчит�
     prices.find = orig;
   }
 });
+
+test('если модель обещает варианты текстом, сайт один раз просит вызвать функции', async () => {
+  const seen = [];
+  const replies = ['Какие задачи?', 'Какая зарплата?', 'Давайте рассмотрим варианты автоматизации.', { name: 'propose_solutions', arguments: { summary: 'x', staff_before: 4, avg_salary_rub: 50000, variants: [{ title: 'A', approach: 'a', stages: [{ title: 's', days: 2 }] }] } }, 'Вот варианты. Какой выбираете?'];
+  assistant._setChatImpl(async (messages) => {
+    seen.push(messages[messages.length - 1]);
+    const r = replies.shift();
+    return { message: typeof r === 'string' ? { role: 'assistant', content: r } : { role: 'assistant', content: '', function_call: r } };
+  });
+  try {
+    const db = { users: [], projects: [] };
+    const user = { id: 'u1', role: 'business' };
+    const s = assistant.stateOf(db, user);
+    const ctx = () => ({ db, user, s, state: s, newId: (p) => `${p}-1`, out: {} });
+    await assistant.handleMessage(ctx(), 'Хочу сократить штат');
+    await assistant.handleMessage(ctx(), 'Продавцы и курьеры');
+    await assistant.handleMessage(ctx(), 'Не знаю, решайте сами');
+    assert.ok(seen.some((m) => m.role === 'system' && /propose_solutions/.test(m.content)), 'модель получила напоминание');
+    assert.ok(s.log.some((m) => m.role === 'variants'), 'варианты показаны');
+    assert.ok(!s.log.some((m) => /рассмотрим варианты/.test(m.text || '')), 'пустое обещание не показано пользователю');
+  } finally {
+    assistant._setChatImpl(null);
+  }
+});
