@@ -35,3 +35,9 @@ test('старые «вызовы текстом» не попадают в ис
   const out = yandex.toOpenAi([{ role: 'user', content: 'x' }, { role: 'assistant', content: sample }, { role: 'assistant', content: 'нормальный ответ' }]);
   assert.deepStrictEqual(out.map((m) => m.content), ['x', 'нормальный ответ']);
 });
+
+test('хвост JSON без маркера не показывается пользователю, обычный текст не трогается', async () => {
+  assert.strictEqual(yandex.stripJsonTail(',{"approach":"Вместо автоматизации можно ввести график дежурств"}'), '');
+  assert.strictEqual(yandex.stripJsonTail('Вот варианты: {"title": "x"}'), 'Вот варианты');
+  assert.strictEqual(yandex.stripJsonTail('Тариф «Базовый» — 599 ₽ в месяц (за пользователя).'), 'Тариф «Базовый» — 599 ₽ в месяц (за пользователя).');
+});
