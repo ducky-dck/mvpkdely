@@ -230,6 +230,26 @@ function wireRegion(input, list) {
   return { value: () => (chosen ? { country: chosen.country, region: chosen.name } : null) };
 }
 
+const form0 = () => document.getElementById('authForm');
+
+// Дата рождения — только для исполнителя: по ней определяем молодых специалистов (до 25 лет).
+// Поле показывается при выборе роли «Исполнитель»; у бизнеса дату не спрашиваем.
+function wireBirthDate(form) {
+  const field = document.getElementById('birthField');
+  const input = document.getElementById('birthDate');
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const now = new Date();
+  input.max = iso(new Date(now.getFullYear() - 16, now.getMonth(), now.getDate()));
+  input.min = iso(new Date(now.getFullYear() - 100, now.getMonth(), now.getDate()));
+  const sync = () => {
+    const isExec = form.querySelector('input[name="role"]:checked')?.value === 'executor';
+    field.hidden = !isExec;
+    input.disabled = !isExec;
+  };
+  form.querySelectorAll('input[name="role"]').forEach((r) => r.addEventListener('change', sync));
+  sync();
+}
+
 function viewAuth(mode) {
   if (state.user) {
     location.hash = '#/cabinet';
@@ -247,6 +267,11 @@ function viewAuth(mode) {
           <label><input type="radio" name="role" value="executor"><span>Исполнитель</span></label>
         </fieldset>
         <div class="field"><label for="name">Имя</label><input id="name" name="name" autocomplete="name" required maxlength="80" placeholder="Анна Иванова"></div>
+        <div class="field" id="birthField" hidden>
+          <label for="birthDate">Дата рождения</label>
+          <input id="birthDate" name="birthDate" type="date" autocomplete="bday" required disabled aria-describedby="birthHint">
+          <p class="authx-hint" id="birthHint">Исполнителям до 25 лет подбираем оплачиваемые стажировки и задачи для начинающих.</p>
+        </div>
         <div class="field"><label for="company">Компания <span class="opt">необязательно</span></label><input id="company" name="company" autocomplete="organization" maxlength="120" placeholder="«Хлебный двор»"></div>
         <div class="field region-field">
           <label for="region">Регион</label>
@@ -267,6 +292,7 @@ function viewAuth(mode) {
         : 'Уже есть аккаунт? <a href="#/login">Войти</a>'}</p>`));
   wirePassToggles();
   const region = isLogin ? null : wireRegion(document.getElementById('region'), document.getElementById('regionList'));
+  if (!isLogin) wireBirthDate(form0());
   if (matchMedia('(hover: hover)').matches) document.getElementById(isLogin ? 'email' : 'name').focus();
   const forgot = document.getElementById('forgotLink');
   if (forgot) forgot.onclick = () => sessionStorage.setItem('kdResetEmail', document.getElementById('email').value.trim());
@@ -279,6 +305,7 @@ function viewAuth(mode) {
     const f = Object.fromEntries(new FormData(form));
     // быстрые проверки на клиенте; окончательные — на сервере
     if (!isLogin && String(f.name || '').trim().length < 2) return fail('Укажите имя', 'name');
+    if (!isLogin && f.role === 'executor' && !f.birthDate) return fail('Укажите дату рождения', 'birthDate');
     if (!isLogin && !region.value()) return fail('Выберите регион из подсказок', 'region');
     if (!/^\S+@\S+\.\S{2,}$/.test(String(f.email || '').trim())) return fail('Проверьте адрес почты', 'email');
     if (!f.password) return fail('Введите пароль', 'password');
@@ -288,7 +315,7 @@ function viewAuth(mode) {
     try {
       const body = isLogin
         ? { email: f.email, password: f.password }
-        : { name: f.name, company: f.company, ...region.value(), email: f.email, password: f.password, role: f.role, consent: true };
+        : { name: f.name, company: f.company, ...region.value(), email: f.email, password: f.password, role: f.role, ...(f.role === 'executor' ? { birthDate: f.birthDate } : {}), consent: true };
       const r = await api(isLogin ? '/auth/login' : '/auth/register', { method: 'POST', body });
       if (r.needVerify) return goVerify(r.email);
       afterSignIn(r.user, isLogin ? `Здравствуйте, ${r.user.name}!` : 'Кабинет создан');
