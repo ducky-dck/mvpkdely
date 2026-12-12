@@ -42,7 +42,17 @@ const NAV = [
     id: 'career',
     title: 'Карьера',
     only: 'executor',
-    items: [{ id: 'resume', label: 'Моё резюме', href: '#/resume', icon: 'filecheck' }],
+    items: [
+      { id: 'resume', label: 'Моё резюме', href: '#/resume', icon: 'filecheck' },
+      { id: 'openings', label: 'Вакансии и стажировки', href: '#/openings', icon: 'search' },
+      { id: 'invitations', label: 'Приглашения', href: '#/invitations', icon: 'chat' },
+    ],
+  },
+  {
+    id: 'hiring',
+    title: 'Подбор',
+    only: 'business',
+    items: [{ id: 'hire', label: 'Подбор специалистов', href: '#/hire', icon: 'users' }],
   },
   {
     id: 'agents',
@@ -74,6 +84,9 @@ const TITLES = {
   pilot: 'Пилот',
   agents: 'Агенты',
   resume: 'Моё резюме',
+  openings: 'Вакансии и стажировки',
+  invitations: 'Приглашения',
+  hire: 'Подбор специалистов',
   home: 'Главная страница',
   compare: 'Сверка поставки',
   setup: 'Подготовка данных',

@@ -12,6 +12,9 @@ const agents = require('./lib/agents');
 const auth = require('./lib/auth');
 const resume = require('./lib/resume');
 const resumeAi = require('./lib/resume-ai');
+const hiring = require('./lib/hiring');
+const talent = require('./lib/talent');
+const youth = require('./lib/youth');
 const mailer = require('./lib/mailer');
 const { codeMail } = require('./lib/mail-templates');
 let accountant = null;
@@ -580,6 +583,161 @@ route('POST', /^\/api\/resume\/ai\/skills$/, async (req) => {
   const user = executorFrom(db, req);
   const r = resume.getOrCreate(db, user, store.newId);
   return resumeAi.suggestSkills(r);
+});
+
+// ---------- подбор специалистов: бизнес ----------
+function businessFrom(db, req) {
+  const user = auth.userFromRequest(db, req);
+  if (!user) throw new HttpError(401, 'Войдите в кабинет');
+  if (user.role !== 'business') throw new HttpError(403, 'Подбор специалистов — для бизнеса. Исполнителям — раздел «Вакансии и стажировки».');
+  hiring.ensure(db);
+  return user;
+}
+
+function hireOverview(db, user) {
+  const profile = db.businessProfiles.find((p) => p.userId === user.id) || null;
+  const openings = db.openings.filter((o) => o.ownerId === user.id).reverse();
+  const inbox = db.invitations
+    .filter((i) => i.businessId === user.id)
+    .reverse()
+    .map((i) => {
+      const r = db.resumes.find((x) => x.id === i.resumeId);
+      const u = r && talent.candidateUser(db, r);
+      return { ...i, candidate: r && u ? talent.candidateCard(db, r, u, user.id) : null };
+    });
+  return { profile, openings, inbox, levels: hiring.LEVELS, defaults: { company: user.company || '', region: user.region || '' } };
+}
+
+route('GET', /^\/api\/hire$/, async (req) => {
+  const db = store.get();
+  return hireOverview(db, businessFrom(db, req));
+});
+
+// Анкета бизнеса: короткие ответы → GigaChat составляет анкету
+route('POST', /^\/api\/hire\/profile$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = businessFrom(db, req);
+  await hiring.buildProfile(db, user, {
+    company: body.company,
+    industry: body.industry,
+    size: body.size,
+    systems: str(body.systems, 300),
+    about: str(body.about, 800),
+    canHostInterns: body.canHostInterns === true,
+    mentor: body.mentor === true,
+    payBand: body.payBand,
+    workplace: body.workplace,
+  });
+  store.save();
+  return hireOverview(db, user);
+});
+
+// «Кто вам нужен» своими словами: черновик вакансии + сразу подходящие резюме
+route('POST', /^\/api\/hire\/request$/, async (req) => {
+  const body = await readBody(req);
+  const text = str(body.text, 800);
+  if (text.length < 10) throw new HttpError(400, 'Опишите задачу хотя бы парой предложений');
+  const db = store.get();
+  const user = businessFrom(db, req);
+  const profile = db.businessProfiles.find((p) => p.userId === user.id) || null;
+  const { opening, source } = await hiring.draftOpening(profile, text);
+  const draft = { ...opening, company: profile?.company || user.company || user.name, region: profile?.region || user.region || '' };
+  const m = await talent.matchResumes(db, draft, user.id);
+  return { draft, draftSource: source, candidates: m.candidates, matchSource: m.source };
+});
+
+route('POST', /^\/api\/hire\/openings$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = businessFrom(db, req);
+  const profile = db.businessProfiles.find((p) => p.userId === user.id) || null;
+  const o = hiring.createOpening(db, user, profile, body.opening || {}, store.newId, { publish: body.publish === true });
+  store.save();
+  return { opening: o, ...hireOverview(db, user) };
+});
+
+route('POST', /^\/api\/hire\/openings\/([\w-]+)\/(publish|close)$/, async (req, [id, action]) => {
+  const db = store.get();
+  const user = businessFrom(db, req);
+  const o = db.openings.find((x) => x.id === id && x.ownerId === user.id);
+  if (!o) throw new HttpError(404, 'Вакансия не найдена');
+  o.status = action === 'publish' ? 'published' : 'closed';
+  store.save();
+  return hireOverview(db, user);
+});
+
+route('GET', /^\/api\/hire\/openings\/([\w-]+)\/candidates$/, async (req, [id]) => {
+  const db = store.get();
+  const user = businessFrom(db, req);
+  const o = db.openings.find((x) => x.id === id && x.ownerId === user.id);
+  if (!o) throw new HttpError(404, 'Вакансия не найдена');
+  const m = await talent.matchResumes(db, o, user.id);
+  return { opening: o, candidates: m.candidates, source: m.source };
+});
+
+route('POST', /^\/api\/hire\/invite$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = businessFrom(db, req);
+  const profile = db.businessProfiles.find((p) => p.userId === user.id);
+  const inv = hiring.invite(db, { ...user, company: profile?.company || user.company }, { resumeId: str(body.resumeId, 60), openingId: str(body.openingId, 60) || null, message: body.message }, store.newId);
+  store.save();
+  return { invitation: inv };
+});
+
+// ---------- подбор: специалист ----------
+function talentContext(db, req) {
+  const user = executorFrom(db, req);
+  hiring.ensure(db);
+  const r = resume.getOrCreate(db, user, store.newId);
+  return { user, r };
+}
+
+route('GET', /^\/api\/talent\/openings$/, async (req) => {
+  const db = store.get();
+  const { user, r } = talentContext(db, req);
+  const comp = resume.completeness(r);
+  return { openings: talent.matchOpenings(db, r, user), young: youth.isYoung(user), resumeReady: Boolean(r.personal?.position) && comp.count >= 3, completeness: comp };
+});
+
+route('POST', /^\/api\/talent\/apply$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const { user, r } = talentContext(db, req);
+  if (!r.personal?.position || resume.completeness(r).count < 3) throw new HttpError(400, 'Сначала заполните резюме: должность и хотя бы три блока');
+  const inv = hiring.apply(db, user, r, { openingId: str(body.openingId, 60), message: body.message }, store.newId);
+  store.save();
+  return { invitation: inv };
+});
+
+route('GET', /^\/api\/talent\/invitations$/, async (req) => {
+  const db = store.get();
+  const { r } = talentContext(db, req);
+  const list = db.invitations
+    .filter((i) => i.resumeId === r.id)
+    .reverse()
+    .map((i) => {
+      const o = i.openingId ? db.openings.find((x) => x.id === i.openingId) : null;
+      const profile = db.businessProfiles.find((p) => p.userId === i.businessId);
+      const biz = (db.users || []).find((u) => u.id === i.businessId);
+      // контакты бизнеса специалист видит после принятия приглашения или своего отклика
+      const open = i.status === 'accepted' || i.from === 'specialist';
+      return {
+        ...i,
+        opening: o ? talent.publicOpening(o) : null,
+        business: { company: i.company, industry: profile?.industry || '', region: profile?.region || biz?.region || '', summary: profile?.summary || '', email: open && biz ? biz.email : null },
+      };
+    });
+  return { invitations: list };
+});
+
+route('POST', /^\/api\/talent\/invitations\/([\w-]+)\/(accept|decline)$/, async (req, [id, action]) => {
+  const db = store.get();
+  const { user, r } = talentContext(db, req);
+  hiring.respond(db, user, r, id, action);
+  store.save();
+  return { ok: true };
 });
 
 route('POST', /^\/api\/reset$/, async () => {
