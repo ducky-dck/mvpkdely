@@ -1,6 +1,6 @@
 'use strict';
 // Конструктор резюме исполнителя: 11 блоков-аккордеонов, полнота (рейтинг резюме — только для системы, на экран не выводится),
-// «О себе» в диалоге с ИИ-помощником, подсказки навыков, видимость резюме для бизнеса.
+// «О себе» в диалоге с помощником, подсказки навыков, видимость резюме для бизнеса.
 // Использует общие утилиты app.js: esc, api, render, toast, busy, routes.
 
 const RS = { data: null, open: null, chat: [] };
@@ -414,7 +414,7 @@ function importPanel(r) {
   const titles = Object.fromEntries(RS.data.blocks.map((b) => [b.id, b.title]));
   return `<section class="rs-import card" id="rsImport">
     <div class="rs-import-head"><h3>Документы и готовое резюме</h3><button type="button" class="tl-link" id="impClose">Свернуть</button></div>
-    <p class="muted small">Загрузите старое резюме, дипломы, сертификаты, справки о стажировках — или вставьте текст. Помощник разложит факты по блокам и дополнит только то, чего не хватает. Контакты он не отправляет в GigaChat: их находит сам сайт.</p>
+    <p class="muted small">Загрузите старое резюме, дипломы, сертификаты, справки о стажировках — или вставьте текст. Помощник разложит факты по блокам и дополнит только то, чего не хватает. Контакты помощник не читает — их находит сам сайт.</p>
     <label class="rs-drop" id="impDrop">
       <input type="file" id="impFiles" multiple accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,application/pdf,image/*">
       <b>Перетащите файлы сюда или нажмите, чтобы выбрать</b>
@@ -430,7 +430,7 @@ function importPanel(r) {
     <div class="tl-row"><button type="button" class="btn" id="impRun"${files.some((f) => f.status === 'text') || (RS.importText || '').length >= 30 ? '' : ' disabled'}>Разобрать и заполнить резюме</button></div>
     ${res ? `<div class="rs-imp-result"><b>${Object.keys(res.added).length ? 'Добавлено:' : 'Ничего нового не нашлось — всё уже есть в резюме.'}</b>
       ${Object.entries(res.added).map(([b, n]) => `<span>${esc(titles[b] || b)}${n > 1 ? ` · ${n}` : ''}</span>`).join('')}
-      <small>${res.source === 'gigachat' ? 'Разобрал GigaChat' : 'GigaChat недоступен — нашли контакты, навыки и языки по правилам'} · документов: ${res.docs}</small>
+      <small>Документов разобрано: ${res.docs}</small>
       ${r.importUndo ? '<button type="button" class="tl-link" id="impUndo">Отменить импорт</button>' : ''}</div>` : ''}
   </section>`;
 }

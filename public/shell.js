@@ -4,6 +4,10 @@
 // Гостям оболочка не показывается — у них шапка лендинга (index.html .topbar).
 
 const ICONS = {
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.1 7.6L3 21l1.9-5.7A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
   rocket: '<path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0"/><path d="M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/>',
@@ -32,7 +36,7 @@ const NAV = [
   {
     items: [
       { id: 'cabinet', label: 'Обзор', href: '#/cabinet', icon: 'grid' },
-      { id: 'diagnostic', label: 'ИИ-диагностика', href: '#/diagnostic', icon: 'chat', only: 'business' },
+      { id: 'diagnostic', label: 'Диагностика', href: '#/diagnostic', icon: 'chat', only: 'business' },
       { id: 'compare', label: 'Сверка поставки', href: '#/compare', icon: 'compare', only: 'business' },
       { id: 'pilots', label: 'Пилоты', href: '#/pilots', icon: 'rocket', only: 'business' },
       { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users', only: 'business' },
@@ -55,15 +59,6 @@ const NAV = [
     items: [{ id: 'hire', label: 'Подбор специалистов', href: '#/hire', icon: 'users' }],
   },
   {
-    id: 'agents',
-    title: 'Агенты',
-    only: 'business',
-    items: [
-      { id: 'agents', label: 'Все агенты', href: '#/agents', icon: 'sparkles' },
-      { id: 'accountant', label: 'Помощник бухгалтера', href: '#/agents/accountant', icon: 'calc' },
-    ],
-  },
-  {
     id: 'demo',
     title: 'Проект',
     items: [
@@ -74,7 +69,7 @@ const NAV = [
 ];
 
 const TITLES = {
-  diagnostic: 'ИИ-диагностика',
+  diagnostic: 'Диагностика',
   report: 'Результат диагностики',
   onepager: 'Одностраничник',
   match: 'Подбор исполнителей',
@@ -82,11 +77,14 @@ const TITLES = {
   executor: 'Исполнитель',
   pilots: 'Пилоты',
   pilot: 'Пилот',
-  agents: 'Агенты',
   resume: 'Моё резюме',
   openings: 'Вакансии и стажировки',
   invitations: 'Приглашения',
   hire: 'Подбор специалистов',
+  favorites: 'Избранное',
+  projects: 'Мои проекты',
+  settings: 'Настройки',
+  cases: 'Учебник кейсов',
   home: 'Главная страница',
   compare: 'Сверка поставки',
   setup: 'Подготовка данных',
@@ -101,7 +99,6 @@ function activeNavId(path) {
   const parts = path.split('/').filter(Boolean);
   const [a, b] = parts;
   if (!a) return 'cabinet';
-  if (a === 'agents') return b === 'accountant' ? 'accountant' : 'agents';
   return { setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' }[a] || a;
 }
 
@@ -115,6 +112,11 @@ function folded(id) {
   } catch {
     return false;
   }
+}
+
+// после смены имени в настройках — перерисовать боковое меню
+function shellRefreshUser() {
+  buildSidebar();
 }
 
 function buildSidebar() {
@@ -155,9 +157,15 @@ function buildSidebar() {
     <nav class="sb-nav" id="sbNav">${groups}<p class="sb-empty" hidden>Ничего не нашлось</p></nav>
     <div class="sb-foot">
       <div class="sb-menu" id="sbMenu" role="menu" hidden>
-        <a role="menuitem" class="sb-menu-item" href="#/home">${icon('home', 16)}Главная страница</a>
-        <a role="menuitem" class="sb-menu-item" href="/about.html">${icon('info', 16)}О проекте</a>
-        <p class="sb-menu-note" id="sbAiMode"></p>
+        <a role="menuitem" class="sb-menu-item" href="#/cabinet">${icon('home', 16)}Главная</a>
+        <a role="menuitem" class="sb-menu-item" href="#/projects">${icon('folder', 16)}Мои проекты</a>
+        <button role="menuitem" type="button" class="sb-menu-item" id="sbAssist">${icon('chat', 16)}Помощник</button>
+        <a role="menuitem" class="sb-menu-item" href="#/favorites">${icon('star', 16)}Избранное</a>
+        ${u.role === 'executor'
+          ? `<a role="menuitem" class="sb-menu-item" href="#/resume">${icon('filecheck', 16)}Резюме</a>`
+          : `<a role="menuitem" class="sb-menu-item" href="#/hire">${icon('filecheck', 16)}Анкета компании</a>`}
+        <a role="menuitem" class="sb-menu-item" href="#/settings">${icon('settings', 16)}Настройки</a>
+        <a role="menuitem" class="sb-menu-item" href="#/cases">${icon('book', 16)}Учебник кейсов</a>
         <div class="sb-menu-sep"></div>
         <button role="menuitem" type="button" class="sb-menu-item danger" id="sbLogout">${icon('logout', 16)}Выйти</button>
       </div>
@@ -223,13 +231,17 @@ function buildSidebar() {
   };
   menu.onclick = (e) => e.stopPropagation();
   menu.querySelectorAll('a').forEach((a) => (a.onclick = () => closeMenus()));
+  document.getElementById('sbAssist').onclick = () => {
+    closeMenus();
+    if (typeof asMount === 'function') {
+      asMount();
+      asToggle(true);
+    }
+  };
   document.getElementById('sbLogout').onclick = () => {
     closeMenus();
     logout();
   };
-  const aiNote = document.getElementById('sbAiMode');
-  aiNote.textContent = state.config?.aiMode === 'gigachat' ? `ИИ: GigaChat · ${state.config.model}` : '';
-  aiNote.hidden = state.config?.aiMode !== 'gigachat';
 
   // на телефоне меню закрывается после перехода
   $sidebar.querySelectorAll('.sb-link').forEach((a) => a.addEventListener('click', closeMobileMenu));
@@ -259,7 +271,6 @@ function buildHead() {
     <div class="ah-title"><h1 id="ahTitle"></h1><p id="ahSub"></p></div>
     <div class="ah-right">
       <span class="ah-chip" id="ahAi"></span>
-      <a class="ah-btn" href="/about.html" title="О проекте и как пользоваться" aria-label="О проекте">${icon('help', 19)}</a>
       <div class="ah-notif">
         <button type="button" class="ah-btn" id="ahBell" aria-haspopup="true" aria-expanded="false" title="Уведомления" aria-label="Уведомления">${icon('bell', 19)}<span class="ah-badge" id="ahBadge" hidden></span></button>
         <div class="ah-panel" id="ahPanel" hidden></div>
@@ -267,11 +278,7 @@ function buildHead() {
     </div>`;
   document.getElementById('ahMenu').onclick = openMobileMenu;
   const ai = document.getElementById('ahAi');
-  const live = state.config?.aiMode === 'gigachat';
-  ai.textContent = live ? 'GigaChat' : '';
-  ai.hidden = !live;
-  ai.classList.toggle('live', live);
-  ai.title = live ? `Ответы генерирует ${state.config.model}` : 'Офлайн-режим: ответы без обращения к сети';
+  if (ai) ai.hidden = true; // меток ИИ в интерфейсе нет
   const bell = document.getElementById('ahBell');
   const panel = document.getElementById('ahPanel');
   bell.onclick = async (e) => {
@@ -368,8 +375,7 @@ function setTitle(path) {
     const d = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     sub.textContent = d.charAt(0).toUpperCase() + d.slice(1);
   } else {
-    const isAcc = path.startsWith('/agents/accountant');
-    t.textContent = isAcc ? 'Помощник бухгалтера' : TITLES[sec] || 'К делу';
+    t.textContent = TITLES[sec] || 'К делу';
     sub.textContent = 'Кабинет · ' + (state.user?.roleLabel || '');
   }
   document.title = `${t.textContent} — К делу`;
@@ -440,6 +446,7 @@ function shellBeforeRoute(path) {
 function shellAfterRoute(path) {
   shell.path = path;
   syncShellVisibility();
+  if (typeof assistantSync === 'function') assistantSync();
   if (!state.user) return;
   if (onLanding()) {
     document.title = 'К делу — готовые инструменты и внедрение под ключ';

@@ -84,7 +84,7 @@
       tools.innerHTML=`<section class="card soft"><h3>${index?'Накладная':'Заказ'} — сопоставьте столбцы</h3>
        <div class="map-grid">${fields.map(([key,title])=>'<label>'+title+'<select id="col-'+key+'"><option value="">'+(['name','total'].includes(key)?'Пропустить':'Выберите')+'</option>'+columns.map((c,i)=>'<option value="'+i+'">'+esc(c)+'</option>').join('')+'</select></label>').join('')}</div>
        <div class="row"><button class="btn secondary" id="apply-map">Применить и сверить</button>
-       ${state.config.aiMode==='gigachat'?'<button class="btn ghost" id="ai-map">Передать заголовки в GigaChat и подобрать столбцы</button>':''}</div>
+       ${state.config.aiMode==='gigachat'?'<button class="btn ghost" id="ai-map">Подобрать столбцы автоматически</button>':''}</div>
        <p id="map-note" role="status" class="small muted"></p></section>`;
       const picks=fields.map(([key])=>el('col-'+key)), note=el('map-note');
       if(el('ai-map'))el('ai-map').onclick=async e=>{

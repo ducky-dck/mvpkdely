@@ -488,46 +488,7 @@ async function viewCabinet() {
     diagnostics.length ? `<a class="chip amber" href="#/diagnostic">${plural(diagnostics.length, 'диагностика', 'диагностики', 'диагностик')}</a>` : '',
   ].filter(Boolean);
   render(`
-  <section class="cabinet">
-    <p class="greet">${hello}${chips.length ? ', у вас ' + chips.join(' ') : user.role === 'executor'
-      ? ' — заполните профиль, и платформа будет предлагать вам пилоты. <a class="chip blue" href="#/executors">Каталог исполнителей</a>'
-      : ' — пройдите опрос или сверьте накладную на примере. <a class="chip blue" href="#/diagnostic">Пройти опрос</a> <a class="chip amber" href="#/compare">Сверка поставки</a>'}</p>
-    <div class="ov-stats">
-      <a class="ov-card" href="#/diagnostic"><span>Диагностики</span><b>${diagnostics.length}</b><small>${diagnostics.filter((d) => d.hypothesis).length} с результатом</small></a>
-      <a class="ov-card" href="#/pilots"><span>Пилоты в работе</span><b>${active.length}</b><small>всего ${pilots.length}</small></a>
-      <a class="ov-card" href="#/pilots"><span>В эскроу</span><b>${rub(escrow)}</b><small>до приёмки по KPI</small></a>
-      <a class="ov-card" href="#/pilots"><span>Принято пилотов</span><b>${accepted}</b><small>${user.company ? esc(user.company) : esc(user.roleLabel)}</small></a>
-    </div>
-
-    ${isBiz ? `
-    <div class="grid grid-2 section">
-      <div class="card">
-        <div class="row"><h2 style="margin:0">Мои диагностики</h2><span class="spacer"></span><a class="btn" href="#/diagnostic">Новая диагностика</a></div>
-        ${diagList}
-      </div>
-      <div class="card">
-        <h2>Мои пилоты</h2>
-        ${pilotList}
-      </div>
-    </div>
-    <div class="card soft section">
-      <div class="row"><div><h3 style="margin:0">Агенты</h3>
-        <p class="muted small" style="margin:.3rem 0 0">Куратор пилота, агент масштабирования и помощник бухгалтера работают с данными вашего кабинета.</p></div>
-        <span class="spacer"></span><a class="btn secondary" href="#/agents">Агенты</a></div>
-    </div>` : `
-    <div class="how section">
-      <p class="eyebrow">Как начать получать пилоты</p>
-      <ol>
-        <li><span class="n">1</span><b>Заполните профиль</b><span>Компетенции, отрасли, регион и бюджет пилотов.</span></li>
-        <li><span class="n">2</span><b>Пройдите проверку</b><span>Подтверждаем компанию и прошлые кейсы.</span></li>
-        <li><span class="n">3</span><b>Берите пилоты с оплатой через эскроу</b><span>Деньги ждут в эскроу и уходят вам после приёмки по KPI. Принятый пилот становится кейсом в профиле.</span></li>
-      </ol>
-      <div class="row" style="margin-top:2rem">
-        <a class="btn" href="#/executors">Каталог исполнителей</a>
-        <a class="btn secondary" href="#/agents">Маркетплейс агентов</a>
-      </div>
-    </div>`}
-  </section>`);
+  `);
 
 }
 

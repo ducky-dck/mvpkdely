@@ -35,10 +35,10 @@ function setup() {
   return { db, session, ex, p };
 }
 
-test('реестр: 3 агента по стадиям + помощник бухгалтера, у каждого роль, данные, умения, KPI, человек', () => {
+test('реестр: 3 помощника по стадиям, у каждого роль, данные, умения, KPI, человек', () => {
   const stages = agents.BUILTIN_AGENTS.map((a) => a.stage);
-  assert.deepStrictEqual(stages, ['diagnostic', 'pilot', 'scaling', 'function']);
-  for (const a of [...agents.BUILTIN_AGENTS, ...agents.MARKET_SEED]) {
+  assert.deepStrictEqual(stages, ['diagnostic', 'pilot', 'scaling']);
+  for (const a of agents.BUILTIN_AGENTS) {
     assert.ok(a.role && a.sees.length && a.can.length && a.kpi.length && a.human, a.id);
   }
 });
@@ -80,11 +80,11 @@ test('масштабирование: эффект в ₽/год, следующ
   assert.strictEqual(s.source, 'offline');
   assert.strictEqual(s.achievementPct, 100);
   assert.strictEqual(s.annual, session.report.economics.monthlySaving * 12);
-  assert.ok(s.proposals.length >= 3);
+  assert.ok(s.proposals.length >= 1);
   assert.notStrictEqual(s.next.scenarioKey, session.report.scenarioKey);
   assert.strictEqual(s.next.scenarioKey, 'inventory');
   assert.strictEqual(s.next.executorId, 'ex-kuban-data');
-  assert.ok(s.proposals.some((x) => x.agentId === 'mkt-invoice'), 'предлагает подписку на агента того же исполнителя');
+  assert.ok(!s.proposals.some((x) => x.agentId), 'раздела агентов нет — подписку не предлагаем');
   assert.ok(ex);
 });
 

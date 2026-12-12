@@ -914,3 +914,53 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
 .tl-mini:hover { border-color: var(--accent); }
 .tl-cta h3 { margin: 0 0 .3rem; }
 @media (max-width: 700px) { .tl-home { grid-template-columns: 1fr; } }
+
+/* --- помощник (чат с GigaChat) --- */
+.as-fab { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 1.1rem; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 12px 30px -12px rgba(14, 40, 70, .6); cursor: pointer; }
+.as-fab:hover { background: #2a343e; }
+body.as-open .as-fab { display: none; }
+.as-panel { position: fixed; right: 20px; bottom: 20px; z-index: 61; width: min(420px, calc(100vw - 40px)); height: min(640px, calc(100vh - 40px)); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 30px 70px -30px rgba(14, 40, 70, .55); overflow: hidden; }
+.as-head { display: flex; align-items: center; gap: .4rem; padding: .85rem 1rem; border-bottom: 1px solid var(--line); }
+.as-head > div { flex: 1; min-width: 0; display: grid; }
+.as-head small { color: var(--muted); font-size: .75rem; }
+.as-icon { width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; font-size: 1.2rem; color: var(--muted); cursor: pointer; }
+.as-icon:hover { background: #f1f4f6; color: var(--ink); }
+.as-log { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: .55rem; }
+.as-msg { max-width: 88%; padding: .65rem .85rem; border-radius: 14px; font-size: .92rem; line-height: 1.45; overflow-wrap: anywhere; }
+.as-msg.ai { align-self: flex-start; background: #f1f4f6; }
+.as-msg.me { align-self: flex-end; background: var(--accent-soft); }
+.as-msg.act { align-self: center; max-width: 100%; padding: .35rem .7rem; background: none; border: 1px dashed var(--line-2); color: var(--muted); font-size: .8rem; }
+.as-confirm { align-self: stretch; padding: .85rem; border: 1px solid var(--accent); border-radius: 14px; background: #f7fbff; font-size: .9rem; }
+.as-confirm p { margin: .35rem 0 .7rem; color: #3a434c; }
+.as-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.as-note { margin: 0; text-align: center; color: var(--muted); font-size: .8rem; }
+.as-sugg { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 1rem; }
+.as-sugg:empty { display: none; }
+.as-sugg button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: .4rem .75rem; font: inherit; font-size: .82rem; cursor: pointer; }
+.as-sugg button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.as-form { display: flex; gap: .5rem; align-items: flex-end; padding: .8rem 1rem 1rem; }
+.as-form textarea { flex: 1; min-height: 44px; max-height: 140px; padding: .65rem .85rem; border: 1px solid transparent; border-radius: 12px; background: #f0f1f3; font: inherit; resize: none; line-height: 1.4; }
+.as-form textarea:focus { outline: none; background: #fff; border-color: var(--accent); }
+.as-form .btn { min-width: 48px; min-height: 44px; padding: 0 .9rem; }
+#assistant[hidden] { display: none; }
+@media (max-width: 640px) {
+  .as-fab { right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .as-panel { inset: 0; right: 0; bottom: 0; width: 100vw; height: 100dvh; border-radius: 0; border: 0; }
+}
+@media print { #assistant { display: none !important; } }
+
+/* --- личный кабинет: избранное, настройки, учебник --- */
+.fav-btn { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--muted); cursor: pointer; }
+.fav-btn:hover { border-color: #f2b134; color: #c98a0e; }
+.fav-btn.on { color: #e0a116; border-color: #f2d48a; background: #fff8e6; }
+.st-danger { border-color: #f1c7c2; }
+.danger-btn { background: var(--danger); color: #fff; }
+.danger-btn:hover { background: #9a3627; }
+.st-page .region-field { position: relative; }
+.st-page .region-list { top: calc(100% + 4px); }
+.cg-toc { display: flex; flex-wrap: wrap; gap: .4rem; }
+.cg-toc a { padding: .35rem .75rem; border-radius: 999px; background: #f1f4f6; color: var(--ink); text-decoration: none; font-size: .85rem; }
+.cg-toc a:hover { background: var(--accent-soft); }
+.cg-sec h2 { margin-bottom: .6rem; }
+.cg-sec p { margin: 0 0 .7rem; line-height: 1.6; }
+.sb-menu-item { width: 100%; text-align: left; }

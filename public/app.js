@@ -19,6 +19,12 @@ async function api(path, { method = 'GET', body } = {}) {
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
+  // сайт обновился, пока вкладка была открыта, — при следующем переходе перезагрузим страницу
+  const ver = res.headers.get('x-app-version');
+  if (ver) {
+    if (!state.appVersion) state.appVersion = ver;
+    else if (ver !== state.appVersion) state.staleVersion = true;
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || `Ошибка ${res.status}`);
@@ -74,6 +80,10 @@ const AUTH_SECTIONS = new Set(['login', 'register', 'verify', 'forgot', 'reset']
 const PUBLIC_SECTIONS = new Set(['', 'home', ...AUTH_SECTIONS]);
 
 async function router() {
+  if (state.staleVersion) {
+    location.reload();
+    return;
+  }
   const path = location.hash.replace(/^#/, '') || '/';
   const section = path.split('/')[1] || '';
   document.body.classList.toggle('is-landing', section === '' || section === 'home');
@@ -87,7 +97,7 @@ async function router() {
   if (section === '' || section === 'home') sessionStorage.removeItem('kdNext'); // ушёл на главную — цель забыта
   if (typeof shellBeforeRoute === 'function' && shellBeforeRoute(path)) return; // кабинет перенаправил
   document.querySelectorAll('[data-nav]').forEach((a) => {
-    const map = { setup: 'diagnostic', compare: 'agents', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots', register: 'login' };
+    const map = { setup: 'diagnostic', compare: 'compare', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots', register: 'login' };
     a.classList.toggle('active', a.dataset.nav === (map[section] || section));
   });
   for (const [re, view] of routes) {
@@ -111,7 +121,7 @@ const HOW_STEPS = [
   {
     title: 'Пройдите опрос',
     sub: '6–8 вопросов о рутинной операции.',
-    text: 'Выберите одну операцию, которую команда делает вручную. AI-диагност спросит, сколько времени она занимает и где случаются ошибки, и соберёт гипотезу «автоматизируем X, экономим Y» с черновыми KPI. Техническое задание не нужно.',
+    text: 'Выберите одну операцию, которую команда делает вручную. Диагност спросит, сколько времени она занимает и где случаются ошибки, и соберёт гипотезу «автоматизируем X, экономим Y» с черновыми KPI. Техническое задание не нужно.',
     cta: ['Пройти опрос', '#/diagnostic'],
     art: `<div class="slide-art chat-art" aria-hidden="true">
       <p class="b ai">Какую работу хотите упростить?</p>
@@ -149,8 +159,7 @@ const HOW_STEPS = [
 async function viewHome() {
   const examples = [
     ['Сверить накладную', 'Загрузите две таблицы и получите список расхождений и письмо поставщику.', '#/compare'],
-    ['Разобрать выписку', 'Посмотрите, как помощник распределяет операции на тестовой выписке.', '#/agents/accountant'],
-    ['Заказать внедрение', 'Сформулируйте задачу с ИИ, выберите исполнителя и согласуйте измеримый результат пилота.', '#/diagnostic'],
+    ['Заказать внедрение', 'Сформулируйте задачу, выберите исполнителя и согласуйте измеримый результат пилота.', '#/diagnostic'],
   ];
   render(`
   <section class="hero2">
@@ -301,7 +310,7 @@ function viewDiagnosticStart() {
     <p class="eyebrow">Шаг 1 из 2 · Опрос</p>
     <h1>Какую работу хотите упростить?</h1>
     <p>Сначала 6 вопросов о процессе и ещё 2 по желанию. Достаточно примерных цифр. Можно ответить «не знаю». Затем вы получите список данных для проверки решения.</p>
-    <p class="muted small">Ответы сохраняются на сервере платформы. В режиме GigaChat их получает модель. Используйте условное название компании, не вводите пароли, данные клиентов и коммерческие тайны.</p>
+    <p class="muted small">Ответы сохраняются на сервере платформы. Используйте условное название компании, не вводите пароли, данные клиентов и коммерческие тайны.</p>
     <form id="startForm">
       <div class="field"><label for="company">Как назвать проект (необязательно)</label><input id="company" name="company" placeholder="Например, «Хлебный двор»" maxlength="120"></div>
       <div class="grid grid-2">
@@ -363,7 +372,7 @@ async function viewDiagnosticChat(id) {
         <span class="small muted">Вопрос ${Math.min(answered + 1, maxQuestions)} из ${maxQuestions}</span></div>
       <div class="progress" style="margin-top:.6rem" aria-hidden="true"><i style="width:${(answered / maxQuestions) * 100}%"></i></div>
       <div class="chat" aria-live="polite">
-        <div class="bubble ai">Здравствуйте! Я AI-диагност платформы «К делу». Задам несколько вопросов, чтобы найти, где ваш бизнес теряет деньги и время. Отвечайте как удобно — цифры можно примерно.</div>
+        <div class="bubble ai">Здравствуйте! Я диагност платформы «К делу». Задам несколько вопросов, чтобы найти, где ваш бизнес теряет деньги и время. Отвечайте как удобно — цифры можно примерно.</div>
         ${bubbles}${current}
         ${thinking ? `<div class="bubble ai typing"><span class="loader"></span> ${esc(thinking)}</div>` : ''}
       </div>
@@ -396,7 +405,7 @@ async function viewDiagnosticChat(id) {
         if (!answer) return;
         s.answers.push({ question: s.current.question, answer });
         s.current = null;
-        draw(state.config.aiMode === 'gigachat' ? 'GigaChat формулирует следующий вопрос…' : 'Думаю…');
+        draw(state.config.aiMode === 'gigachat' ? 'Формулирую следующий вопрос…' : 'Думаю…');
         try {
           s = await api(`/diagnostics/${id}/answer`, { method: 'POST', body: { answer } });
         } catch (err) {
@@ -426,7 +435,7 @@ async function viewDiagnosticChat(id) {
     const fin = document.getElementById('finishBtn');
     if (fin)
       fin.onclick = async () => {
-        draw(state.config.aiMode === 'gigachat' ? 'GigaChat собирает боль, гипотезу, KPI и бриф…' : 'Собираю боль, гипотезу, KPI и бриф…');
+        draw(state.config.aiMode === 'gigachat' ? 'Собираю боль, гипотезу, KPI и бриф…' : 'Собираю боль, гипотезу, KPI и бриф…');
         try {
           await api(`/diagnostics/${id}/finish`, { method: 'POST' });
           location.hash = `#/report/${id}`;
@@ -464,8 +473,7 @@ async function viewReport(id) {
   const r = s.report;
   const list = (arr) => `<ul class="clean">${(arr || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   render(`
-  <div class="row"><h1 style="margin:0">Результат диагностики</h1><span class="spacer"></span>
-    <span class="badge">${r.generatedBy === 'gigachat' ? 'Сформировано GigaChat' : 'Автоматический расчёт'}</span></div>
+  <div class="row"><h1 style="margin:0">Результат диагностики</h1></div>
   <p class="muted">${[s.business.company,s.business.city,r.industry].filter(Boolean).map(esc).join(" · ")}</p>
 
   <div class="card soft row no-print">
@@ -873,10 +881,6 @@ async function init() {
   } catch {
     state.config = { aiMode: 'demo', commissionRate: 0.12, minQuestions: 6, maxQuestions: 8 };
   }
-  const badge = document.getElementById('aiBadge');
-  badge.textContent = state.config.aiMode === 'gigachat' ? `GigaChat · ${state.config.model}` : '';
-  badge.hidden = state.config.aiMode !== 'gigachat';
-  badge.classList.toggle('live', state.config.aiMode === 'gigachat');
   const resetBtn = document.getElementById('resetBtn'); // в рабочей версии кнопки сброса нет
   if (resetBtn) resetBtn.onclick = async () => {
     if (!confirm('Сбросить все данные к исходным сидам?')) return;

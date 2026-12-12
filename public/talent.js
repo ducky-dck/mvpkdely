@@ -47,7 +47,7 @@ function candidateHtml(c, openingId) {
     : `<button type="button" class="btn" data-invite="${esc(c.resumeId)}" data-opening="${esc(openingId || '')}">Пригласить</button>`;
   return `<article class="tl-cand">
     <header>${c.score !== undefined ? matchBadge(c.score) : ''}<div><h4>${esc(c.name)}${c.demo ? ' <small class="tl-demo">демо</small>' : ''}</h4>
-      <p>${esc([c.position, c.age, c.region, c.relocate ? 'готов(а) к переезду' : ''].filter(Boolean).join(' · '))}</p></div></header>
+      <p>${esc([c.position, c.age, c.region, c.relocate ? 'готов(а) к переезду' : ''].filter(Boolean).join(' · '))}</p></div>${typeof favBtn === 'function' ? favBtn(c.resumeId, c.fav) : ''}</header>
     ${c.why ? `<p class="tl-ai">${esc(c.why)}</p>` : ''}
     ${reasonList(c.reasons, c.gaps)}
     ${c.about ? `<p class="tl-about">${esc(c.about)}</p>` : ''}
@@ -71,7 +71,7 @@ function profileHtml(d) {
 
 function profileForm(d, p = d.profile || {}) {
   return `<form id="profForm" class="tl-form">
-    <p class="muted small">Пять коротких вопросов — ИИ-помощник составит анкету бизнеса. По ней мы подбираем специалистов и предлагаем вакансии.</p>
+    <p class="muted small">Пять коротких вопросов — помощник составит анкету бизнеса. По ней мы подбираем специалистов и предлагаем вакансии.</p>
     <div class="tl-grid">
       <label>Компания<input name="company" maxlength="120" value="${esc(p.company || d.defaults.company)}"></label>
       <label>Отрасль<input name="industry" maxlength="80" placeholder="Пекарня, автосервис, онлайн-школа" value="${esc(p.industry || '')}"></label>
@@ -145,7 +145,7 @@ function drawHire() {
 
     <section class="card">
       <h2>Кто вам нужен?</h2>
-      <p class="muted small">Опишите своими словами — ИИ-помощник составит вакансию или стажировку и сразу подберёт подходящие резюме.</p>
+      <p class="muted small">Опишите своими словами — помощник составит вакансию или стажировку и сразу подберёт подходящие резюме.</p>
       <form id="askForm" class="tl-ask"><textarea id="askText" rows="3" maxlength="800" placeholder="Нужен студент, который будет вести соцсети и отвечать на отзывы, пару дней в неделю"></textarea>
         <button class="btn" type="submit">Подобрать</button></form>
       <div id="askResult">${HIRE.draft ? `<h3>Черновик</h3>${draftHtml(HIRE.draft)}` : ''}</div>
@@ -305,7 +305,6 @@ function drawOpenings() {
   const count = (t) => d.openings.filter((o) => o.type === t).length;
   render(`
   <div class="tl-page">
-    ${d.young ? '<p class="tl-note">Вам меньше 25 — сначала показываем оплачиваемые стажировки с наставником: так проще получить первый опыт и оффер.</p>' : ''}
     ${d.resumeReady ? '' : `<div class="card tl-warn"><b>Резюме заполнено на ${d.completeness.percent}%.</b> Чтобы откликаться и попадать в подборки бизнеса, укажите желаемую должность и заполните хотя бы три блока. <a href="#/resume">Заполнить резюме →</a></div>`}
     <div class="tl-tabs" role="tablist">
       <button role="tab" aria-selected="${TAL.tab === 'internship'}" data-tab="internship">Стажировки <small>${count('internship')}</small></button>
@@ -314,7 +313,7 @@ function drawOpenings() {
     ${TAL.tab === 'internship' ? `<div class="tl-filter">${[['all', 'Все'], ['paid', 'Оплачиваемые'], ['unpaid', 'Неоплачиваемые']].map(([k, t]) => `<button data-pay="${k}" aria-pressed="${TAL.pay === k}">${t}</button>`).join('')}</div>` : ''}
     <div class="tl-ops">
       ${list.length ? list.map((o) => `<article class="tl-card">
-        <header>${matchBadge(o.score)}<div><h3>${esc(o.title)}</h3><p>${esc(o.company)}${o.region ? ` · ${esc(o.region)}` : ''}${o.demo ? ' <small class="tl-demo">демо</small>' : ''}</p></div></header>
+        <header>${matchBadge(o.score)}<div><h3>${esc(o.title)}</h3><p>${esc(o.company)}${o.region ? ` · ${esc(o.region)}` : ''}${o.demo ? ' <small class="tl-demo">демо</small>' : ''}</p></div>${typeof favBtn === 'function' ? favBtn(o.id, o.fav) : ''}</header>
         <div class="tl-chips">${openingMeta(o).map((x, i) => `<span${i === 1 && o.paid ? ' class="pay"' : ''}>${esc(x)}</span>`).join('')}</div>
         ${o.tasks?.length ? `<ul class="tl-tasks">${o.tasks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
         ${reasonList(o.reasons, o.gaps)}

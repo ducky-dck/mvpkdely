@@ -217,7 +217,7 @@ const Setup = (() => {
         result: task.output,
       };
       const action = key === 'documents' ? '<a class="btn" href="#/compare'+(diagnosticId && same ? '/'+diagnosticId : '')+'">Сверить таблицы</a>' :
-        key === 'accounting' ? '<a class="btn" href="#/agents/accountant">Открыть тестовую выписку</a>' : '';
+        '';
       document.getElementById('requirements').innerHTML = `
         <div class="card soft"><h2>Что подготовить для пробы</h2>
           <p>${esc(task.data)}</p><p>${esc(task.fields)}</p>

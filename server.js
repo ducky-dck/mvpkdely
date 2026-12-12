@@ -17,14 +17,9 @@ const talent = require('./lib/talent');
 const youth = require('./lib/youth');
 const docs = require('./lib/docs');
 const resumeImport = require('./lib/resume-import');
+const assistant = require('./lib/assistant');
 const mailer = require('./lib/mailer');
 const { codeMail } = require('./lib/mail-templates');
-let accountant = null;
-try {
-  accountant = require('./lib/accountant');
-} catch (e) {
-  console.warn('[server] модуль помощника бухгалтера не загружен:', e.message);
-}
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -53,9 +48,18 @@ class HttpError extends Error {
   }
 }
 
+// Версия выкладки (файл REVISION): клиент сравнивает её и перезагружается, если сайт обновился.
+const APP_VERSION = (() => {
+  try {
+    return fs.readFileSync(path.join(__dirname, 'REVISION'), 'utf8').trim() || 'dev';
+  } catch {
+    return 'dev';
+  }
+})();
+
 function send(res, status, data) {
   const body = JSON.stringify(data);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-App-Version': APP_VERSION });
   res.end(body);
 }
 
@@ -265,67 +269,7 @@ route('POST', /^\/api\/pilots\/([\w-]+)\/(pay|start|submit|accept|dispute|resolv
   return pilotView(db, p);
 });
 
-// --- Агенты ---
-function agentView(db, a) {
-  const executor = a.executorId ? db.executors.find((e) => e.id === a.executorId) : null;
-  const connected = a.kind !== 'market' || db.agentConnections.some((c) => c.agentId === a.id);
-  return { ...a, executorName: executor?.name || null, connected };
-}
-
-route('GET', /^\/api\/agents$/, async () => {
-  const db = store.get();
-  return {
-    stages: agents.STAGES,
-    builtin: agents.BUILTIN_AGENTS.map((a) => agentView(db, a)),
-    market: db.agents.map((a) => agentView(db, a)),
-    stats: {
-      activePilots: db.pilots.filter((p) => ['created', 'paid_escrow', 'in_progress', 'submitted', 'disputed'].includes(p.status)).length,
-      acceptedPilots: db.pilots.filter((p) => p.status === 'accepted').length,
-      diagnostics: db.diagnostics.filter((d) => d.report).length,
-    },
-  };
-});
-
-route('POST', /^\/api\/agents$/, async (req) => {
-  // Исполнитель публикует своего агента как продукт по подписке
-  const body = await readBody(req);
-  const db = store.get();
-  const executor = findOr404(db.executors, body.executorId, 'Исполнитель');
-  const name = str(body.name, 80);
-  const role = str(body.role, 400);
-  const priceMonth = Math.round(Number(body.priceMonth));
-  if (!name || !role) throw new HttpError(400, 'Укажите название и что делает агент');
-  if (!Number.isFinite(priceMonth) || priceMonth < 0 || priceMonth > 500000) throw new HttpError(400, 'Цена подписки — от 0 до 500 000 ₽ в месяц');
-  const list = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map((x) => str(x, 120)).filter(Boolean).slice(0, 8);
-  const agent = {
-    id: store.newId('mkt'),
-    name,
-    kind: 'market',
-    stage: 'scaling',
-    executorId: executor.id,
-    role,
-    sees: list(body.sees),
-    can: list(body.can),
-    kpi: list(body.kpi),
-    human: str(body.human, 200) || 'Бизнес подтверждает действия агента',
-    priceMonth,
-    tags: executor.tags.slice(0, 4),
-    publishedAt: new Date().toISOString(),
-  };
-  db.agents.push(agent);
-  store.save();
-  return agentView(db, agent);
-});
-
-route('POST', /^\/api\/agents\/([\w-]+)\/(connect|disconnect)$/, async (req, [id, action]) => {
-  const db = store.get();
-  const a = findOr404(db.agents, id, 'Агент');
-  db.agentConnections = db.agentConnections.filter((c) => c.agentId !== a.id);
-  if (action === 'connect') db.agentConnections.push({ agentId: a.id, at: new Date().toISOString(), note: 'Подписка имитируется' });
-  store.save();
-  return agentView(db, a);
-});
-
+// --- Куратор пилота и итоги пилота ---
 route('POST', /^\/api\/pilots\/([\w-]+)\/curator$/, async (req, [id]) => {
   const body = await readBody(req);
   const db = store.get();
@@ -371,14 +315,6 @@ route('POST', /^\/api\/pilots\/([\w-]+)\/scaling\/next$/, async (req, [id]) => {
   next.history[0].note = 'Карточка создана агентом масштабирования';
   store.save();
   return pilotView(db, next);
-});
-
-route('POST', /^\/api\/accountant\/run$/, async (req) => {
-  const body = await readBody(req);
-  if (!accountant) throw new HttpError(503, 'Модуль «Помощник бухгалтера» недоступен');
-  const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today || '') ? body.today : new Date().toISOString().slice(0, 10);
-  const result = await accountant.run({ today, classify: config.gigachat.enabled ? agents.accountantClassify : undefined });
-  return { ...result, aiMode: config.gigachat.enabled ? 'gigachat' : 'offline' };
 });
 
 // ---------- аккаунты ----------
@@ -712,6 +648,172 @@ route('POST', /^\/api\/resume\/import\/undo$/, async (req) => {
   return resume.view(r, user);
 });
 
+// ---------- помощник: чат с GigaChat, который выполняет действия на сайте ----------
+const assistantHits = new Map(); // userId -> [время сообщений] — не больше 12 в минуту
+function assistantCtx(db, req) {
+  const user = auth.userFromRequest(db, req);
+  if (!user) throw new HttpError(401, 'Войдите в кабинет');
+  if (!['executor', 'business'].includes(user.role)) throw new HttpError(403, 'Помощник доступен бизнесу и исполнителям');
+  hiring.ensure(db);
+  const s = assistant.stateOf(db, user);
+  return {
+    db,
+    user,
+    s,
+    state: s,
+    newId: store.newId,
+    out: {},
+    readFileText: (f) => {
+      const p = filePath(user.id, f);
+      return fs.existsSync(p) ? docs.extract(fs.readFileSync(p), f.name).text : '';
+    },
+  };
+}
+const assistantReply = (ctx) => ({ ...assistant.publicState(ctx.s, ctx.user.role), navigate: ctx.out.navigate || null, refresh: Boolean(ctx.out.refresh) });
+
+route('GET', /^\/api\/assistant$/, async (req) => {
+  const db = store.get();
+  const ctx = assistantCtx(db, req);
+  return assistant.publicState(ctx.s, ctx.user.role);
+});
+
+route('POST', /^\/api\/assistant\/message$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const ctx = assistantCtx(db, req);
+  const now = Date.now();
+  const hits = (assistantHits.get(ctx.user.id) || []).filter((t) => now - t < 60_000);
+  if (hits.length >= 12) throw new HttpError(429, 'Слишком много сообщений подряд — подождите минуту');
+  hits.push(now);
+  assistantHits.set(ctx.user.id, hits);
+  await assistant.handleMessage(ctx, body.text);
+  ctx.s.updatedAt = new Date().toISOString();
+  store.save();
+  return assistantReply(ctx);
+});
+
+route('POST', /^\/api\/assistant\/confirm$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const ctx = assistantCtx(db, req);
+  await assistant.handleConfirm(ctx, str(body.id, 60), body.ok === true);
+  store.save();
+  return assistantReply(ctx);
+});
+
+route('POST', /^\/api\/assistant\/reset$/, async (req) => {
+  const db = store.get();
+  const ctx = assistantCtx(db, req);
+  Object.assign(ctx.s, { messages: [], log: [], pending: null, draft: null });
+  store.save();
+  return assistant.publicState(ctx.s, ctx.user.role);
+});
+
+// ---------- личный кабинет: избранное, настройки, удаление аккаунта ----------
+function meFrom(db, req) {
+  const user = auth.userFromRequest(db, req);
+  if (!user) throw new HttpError(401, 'Войдите в кабинет');
+  hiring.ensure(db);
+  if (!Array.isArray(db.favorites)) db.favorites = [];
+  return user;
+}
+const FAV_KIND = { executor: 'opening', business: 'resume' };
+
+// Избранное: исполнитель сохраняет вакансии и стажировки, бизнес — кандидатов
+route('GET', /^\/api\/favorites$/, async (req) => {
+  const db = store.get();
+  const user = meFrom(db, req);
+  const mine = db.favorites.filter((f) => f.userId === user.id);
+  if (user.role === 'executor') {
+    const r = resume.getOrCreate(db, user, store.newId);
+    const ids = new Set(mine.map((f) => f.id));
+    const live = talent.matchOpenings(db, r, user).filter((o) => ids.has(o.id));
+    const closed = db.openings.filter((o) => ids.has(o.id) && o.status !== 'published').map((o) => ({ ...talent.publicOpening(o), closed: true }));
+    return { kind: 'opening', openings: [...live, ...closed] };
+  }
+  const cards = mine
+    .map((f) => {
+      const r = db.resumes.find((x) => x.id === f.id);
+      const u = r && talent.candidateUser(db, r);
+      return r && u ? talent.candidateCard(db, r, u, user.id) : null;
+    })
+    .filter(Boolean);
+  return { kind: 'resume', candidates: cards };
+});
+
+route('POST', /^\/api\/favorites$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = meFrom(db, req);
+  const kind = FAV_KIND[user.role];
+  const id = str(body.id, 60);
+  if (!kind) throw new HttpError(403, 'Избранное доступно бизнесу и исполнителям');
+  const exists = kind === 'opening' ? db.openings.some((o) => o.id === id && o.ownerId !== user.id) : db.resumes.some((r) => r.id === id && r.userId !== user.id);
+  if (!exists) throw new HttpError(404, kind === 'opening' ? 'Вакансия не найдена' : 'Кандидат не найден');
+  db.favorites = db.favorites.filter((f) => !(f.userId === user.id && f.id === id));
+  if (body.on !== false) db.favorites.push({ userId: user.id, kind, id, at: new Date().toISOString() });
+  store.save();
+  return { id, on: body.on !== false };
+});
+
+// Настройки: имя, компания, регион, дата рождения (исполнителю)
+route('PUT', /^\/api\/me\/profile$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = meFrom(db, req);
+  const name = str(body.name, 80).replace(/\s+/g, ' ');
+  if (name.length < 2) throw new HttpError(400, 'Укажите имя — хотя бы 2 символа');
+  const place = require('./public/regions.js').find(String(body.country ?? ''), String(body.region ?? ''));
+  if (!place) throw new HttpError(400, 'Выберите регион из списка');
+  if (user.role === 'executor') {
+    const b = youth.checkBirthDate(body.birthDate);
+    if (b.error) throw new HttpError(400, b.error);
+    user.birthDate = b.value;
+  }
+  user.name = name;
+  user.company = user.role === 'business' ? str(body.company, 120) : user.company;
+  user.country = place.country;
+  user.region = place.name;
+  store.save();
+  return { user: auth.publicUser(user) };
+});
+
+route('POST', /^\/api\/me\/password$/, async (req, _m, res) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = meFrom(db, req);
+  if (!auth.verifyPassword(String(body.current ?? ''), user.passwordHash)) throw new HttpError(400, 'Текущий пароль указан неверно');
+  try {
+    auth.resetPassword(db, user, body.next); // заодно закрывает все сессии
+  } catch (e) {
+    throw new HttpError(400, e.message);
+  }
+  return signIn(req, res, db, user); // новая сессия на этом устройстве, остальные закрыты
+});
+
+// Удаление аккаунта со всеми данными (152-ФЗ): резюме, файлы, анкета, вакансии, переписка
+route('POST', /^\/api\/me\/delete$/, async (req, _m, res) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = meFrom(db, req);
+  if (!auth.verifyPassword(String(body.password ?? ''), user.passwordHash)) throw new HttpError(400, 'Пароль указан неверно');
+  const myResumes = new Set((db.resumes || []).filter((r) => r.userId === user.id).map((r) => r.id));
+  const myOpenings = new Set((db.openings || []).filter((o) => o.ownerId === user.id).map((o) => o.id));
+  db.users = db.users.filter((u) => u.id !== user.id);
+  db.sessions = db.sessions.filter((s) => s.userId !== user.id);
+  db.authCodes = (db.authCodes || []).filter((c) => c.userId !== user.id);
+  db.resumes = (db.resumes || []).filter((r) => r.userId !== user.id);
+  db.businessProfiles = (db.businessProfiles || []).filter((p) => p.userId !== user.id);
+  db.openings = (db.openings || []).filter((o) => o.ownerId !== user.id);
+  db.invitations = (db.invitations || []).filter((i) => i.businessId !== user.id && !myResumes.has(i.resumeId) && !myOpenings.has(i.openingId));
+  db.favorites = (db.favorites || []).filter((f) => f.userId !== user.id && !myResumes.has(f.id) && !myOpenings.has(f.id));
+  db.assistantChats = (db.assistantChats || []).filter((c) => c.userId !== user.id);
+  if (/^usr-[\w-]+$/.test(user.id)) fs.rmSync(userFilesDir(user.id), { recursive: true, force: true });
+  store.save();
+  res.setHeader('Set-Cookie', auth.clearCookie(req));
+  return { deleted: true };
+});
+
 // ---------- подбор специалистов: бизнес ----------
 function businessFrom(db, req) {
   const user = auth.userFromRequest(db, req);
@@ -887,7 +989,23 @@ function serveStatic(req, res, pathname) {
     return res.end();
   }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC_DIR, 'index.html');
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  // Страницы, скрипты и стили браузер перепроверяет при каждом открытии (no-cache + Last-Modified):
+  // после выкладки он сразу берёт новые файлы, иначе старый скрипт ломается о новый сервер.
+  // Картинки и шрифты меняются редко — кэшируем на сутки.
+  const ext = path.extname(file);
+  const mtime = fs.statSync(file).mtime;
+  mtime.setMilliseconds(0);
+  const headers = {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Last-Modified': mtime.toUTCString(),
+    'Cache-Control': ['.html', '.js', '.css', '.json', '.webmanifest'].includes(ext) ? 'no-cache' : 'public, max-age=86400',
+  };
+  const since = Date.parse(req.headers['if-modified-since'] || '');
+  if (Number.isFinite(since) && since >= mtime.getTime()) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  res.writeHead(200, headers);
   fs.createReadStream(file).pipe(res);
 }
 
