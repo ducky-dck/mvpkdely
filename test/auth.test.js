@@ -38,7 +38,7 @@ function client(base, ip) {
   };
 }
 
-const REG = { name: 'Анна Иванова', company: 'Хлебный двор', email: 'Anna@Example.ru', password: 'pekarnya2026', role: 'business', consent: true };
+const REG = { name: 'Анна Иванова', company: 'Хлебный двор', email: 'Anna@Example.ru', password: 'pekarnya2026', role: 'business', consent: true, country: 'RU', region: 'Краснодарский край' };
 
 test('пароль: scrypt с солью, проверка, разные хеши для одного пароля', () => {
   const a = auth.hashPassword('secret123');
@@ -58,6 +58,9 @@ test('регистрация: валидация полей', () => {
   assert.throws(() => auth.register(db, id, { ...REG, password: 'onlyletters' }), /цифр/);
   assert.throws(() => auth.register(db, id, { ...REG, role: 'admin' }), /бизнес или исполнитель/);
   assert.throws(() => auth.register(db, id, { ...REG, consent: false }), /согласие/);
+  assert.throws(() => auth.register(db, id, { ...REG, region: '' }), /регион из списка/);
+  assert.throws(() => auth.register(db, id, { ...REG, region: 'Атлантида' }), /регион из списка/);
+  assert.throws(() => auth.register(db, id, { ...REG, country: 'KZ' }), /регион из списка/, 'регион должен быть из выбранной страны');
   assert.strictEqual(db.users.length, 0);
 });
 
@@ -72,6 +75,8 @@ test('API: регистрация → кабинет → выход → вход
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.data.user.email, 'anna@example.ru', 'почта нормализуется');
     assert.strictEqual(r.data.user.passwordHash, undefined, 'хеш не уходит клиенту');
+    assert.strictEqual(r.data.user.region, 'Краснодарский край');
+    assert.strictEqual(r.data.user.country, 'RU');
     assert.match(r.setCookie, /kd_session=[\w-]{40,};/);
     assert.match(r.setCookie, /HttpOnly/);
     assert.match(r.setCookie, /SameSite=Lax/);

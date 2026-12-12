@@ -149,6 +149,87 @@ function wireCodeInput(form) {
   });
 }
 
+// Поле «Регион»: ввод с подсказками (не длинный список). Стрелки — выбор, Enter — подтвердить,
+// Esc — закрыть. Значение засчитывается, только если выбрано из подсказок.
+function wireRegion(input, list) {
+  const R = window.KD_REGIONS;
+  let items = [];
+  let active = -1;
+  let chosen = null;
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+    active = -1;
+  };
+  const highlight = (i) => {
+    active = i;
+    [...list.children].forEach((li, k) => li.setAttribute('aria-selected', String(k === i)));
+    if (i >= 0) {
+      input.setAttribute('aria-activedescendant', `region-opt-${i}`);
+      list.children[i]?.scrollIntoView({ block: 'nearest' });
+    }
+  };
+  const pick = (r) => {
+    chosen = r;
+    input.value = R.label(r);
+    close();
+  };
+  const show = () => {
+    items = R.search(input.value, 8);
+    if (!items.length) {
+      list.innerHTML = input.value.trim() ? '<li class="region-empty" role="presentation">Ничего не нашлось — пока доступны регионы России и Казахстана</li>' : '';
+      list.hidden = !input.value.trim();
+      input.setAttribute('aria-expanded', String(!list.hidden));
+      return;
+    }
+    list.innerHTML = items
+      .map((r, i) => `<li id="region-opt-${i}" role="option" aria-selected="false" data-i="${i}"><span>${esc(r.name)}</span><small>${esc(R.COUNTRIES[r.country])}</small></li>`)
+      .join('');
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    highlight(0);
+  };
+  input.addEventListener('input', () => {
+    chosen = null;
+    show();
+  });
+  input.addEventListener('focus', () => {
+    if (!chosen && input.value.trim()) show();
+  });
+  input.addEventListener('keydown', (e) => {
+    if (list.hidden || !items.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      highlight((active + 1) % items.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      highlight((active - 1 + items.length) % items.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (active >= 0) pick(items[active]);
+    } else if (e.key === 'Escape') {
+      close();
+    }
+  });
+  // mousedown, а не click: срабатывает раньше, чем поле теряет фокус
+  list.addEventListener('mousedown', (e) => {
+    const li = e.target.closest('li[data-i]');
+    if (!li) return;
+    e.preventDefault();
+    pick(items[Number(li.dataset.i)]);
+  });
+  input.addEventListener('blur', () => {
+    // точное совпадение, набранное вручную, тоже засчитываем
+    if (!chosen) {
+      const exact = R.search(input.value, 50).find((r) => [r.name, R.label(r)].some((t) => t.toLowerCase() === input.value.trim().toLowerCase()));
+      if (exact) pick(exact);
+    }
+    setTimeout(close, 0);
+  });
+  return { value: () => (chosen ? { country: chosen.country, region: chosen.name } : null) };
+}
+
 function viewAuth(mode) {
   if (state.user) {
     location.hash = '#/cabinet';
@@ -166,7 +247,13 @@ function viewAuth(mode) {
           <label><input type="radio" name="role" value="executor"><span>Исполнитель</span></label>
         </fieldset>
         <div class="field"><label for="name">Имя</label><input id="name" name="name" autocomplete="name" required maxlength="80" placeholder="Анна Иванова"></div>
-        <div class="field"><label for="company">Компания <span class="opt">необязательно</span></label><input id="company" name="company" autocomplete="organization" maxlength="120" placeholder="«Хлебный двор»"></div>`}
+        <div class="field"><label for="company">Компания <span class="opt">необязательно</span></label><input id="company" name="company" autocomplete="organization" maxlength="120" placeholder="«Хлебный двор»"></div>
+        <div class="field region-field">
+          <label for="region">Регион</label>
+          <input id="region" type="text" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="regionList" aria-describedby="regionHint" maxlength="80" placeholder="Начните вводить: Краснодарский край">
+          <ul class="region-list" id="regionList" role="listbox" hidden></ul>
+          <p class="authx-hint" id="regionHint">Россия или Казахстан — выберите из подсказок.</p>
+        </div>`}
         <div class="field"><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="name@example.com"></div>
         ${isLogin ? passField('password', 'current-password', 'Введите пароль', canReset ? 'forgot' : '') : passField('password', 'new-password', 'Придумайте пароль', 'rules').replace('>Новый пароль<', '>Пароль<')}
         ${isLogin ? '' : `
@@ -179,6 +266,7 @@ function viewAuth(mode) {
         ? 'Нет аккаунта? <a href="#/register">Зарегистрироваться</a>'
         : 'Уже есть аккаунт? <a href="#/login">Войти</a>'}</p>`));
   wirePassToggles();
+  const region = isLogin ? null : wireRegion(document.getElementById('region'), document.getElementById('regionList'));
   if (matchMedia('(hover: hover)').matches) document.getElementById(isLogin ? 'email' : 'name').focus();
   const forgot = document.getElementById('forgotLink');
   if (forgot) forgot.onclick = () => sessionStorage.setItem('kdResetEmail', document.getElementById('email').value.trim());
@@ -191,6 +279,7 @@ function viewAuth(mode) {
     const f = Object.fromEntries(new FormData(form));
     // быстрые проверки на клиенте; окончательные — на сервере
     if (!isLogin && String(f.name || '').trim().length < 2) return fail('Укажите имя', 'name');
+    if (!isLogin && !region.value()) return fail('Выберите регион из подсказок', 'region');
     if (!/^\S+@\S+\.\S{2,}$/.test(String(f.email || '').trim())) return fail('Проверьте адрес почты', 'email');
     if (!f.password) return fail('Введите пароль', 'password');
     if (!isLogin && !document.getElementById('consent').checked) return fail('Нужно согласие на обработку персональных данных', 'consent');
@@ -199,7 +288,7 @@ function viewAuth(mode) {
     try {
       const body = isLogin
         ? { email: f.email, password: f.password }
-        : { name: f.name, company: f.company, email: f.email, password: f.password, role: f.role, consent: true };
+        : { name: f.name, company: f.company, ...region.value(), email: f.email, password: f.password, role: f.role, consent: true };
       const r = await api(isLogin ? '/auth/login' : '/auth/register', { method: 'POST', body });
       if (r.needVerify) return goVerify(r.email);
       afterSignIn(r.user, isLogin ? `Здравствуйте, ${r.user.name}!` : 'Кабинет создан');

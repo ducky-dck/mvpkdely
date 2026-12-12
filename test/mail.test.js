@@ -48,7 +48,7 @@ function client(base, ip) {
   };
 }
 
-const REG = { name: 'Анна <b>Иванова</b>', company: 'Хлебный двор', email: 'anna@example.ru', password: 'pekarnya2026', role: 'business', consent: true };
+const REG = { name: 'Анна <b>Иванова</b>', company: 'Хлебный двор', email: 'anna@example.ru', password: 'pekarnya2026', role: 'business', consent: true, country: 'RU', region: 'Краснодарский край' };
 
 test('регистрация с подтверждением почты: код из письма, попытки, вход только после кода', async () => {
   store.reset();
