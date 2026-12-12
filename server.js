@@ -15,6 +15,8 @@ const resumeAi = require('./lib/resume-ai');
 const hiring = require('./lib/hiring');
 const talent = require('./lib/talent');
 const youth = require('./lib/youth');
+const docs = require('./lib/docs');
+const resumeImport = require('./lib/resume-import');
 const mailer = require('./lib/mailer');
 const { codeMail } = require('./lib/mail-templates');
 let accountant = null;
@@ -40,6 +42,9 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
 };
+
+// обработчик сам отправил ответ (например, файл потоком)
+const SENT = Symbol('sent');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -585,6 +590,127 @@ route('POST', /^\/api\/resume\/ai\/skills$/, async (req) => {
   return resumeAi.suggestSkills(r);
 });
 
+// ---------- документы для резюме: загрузка, разбор, отмена ----------
+const FILES_DIR = path.join(path.dirname(config.dataFile), 'files');
+const MAX_FILE = 10 * 1024 * 1024;
+const MAX_FILES = 10;
+const FILE_MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', txt: 'text/plain; charset=utf-8', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new HttpError(413, 'Файл больше 10 МБ'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+const userFilesDir = (userId) => path.join(FILES_DIR, userId.replace(/[^\w-]/g, ''));
+const filePath = (userId, f) => path.join(userFilesDir(userId), `${f.id}.${f.kind}`);
+
+route('POST', /^\/api\/resume\/files$/, async (req) => {
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  r.files = r.files || [];
+  if (r.files.length >= MAX_FILES) throw new HttpError(400, `Можно загрузить не больше ${MAX_FILES} файлов — удалите лишние`);
+  const buf = await readRaw(req, MAX_FILE);
+  if (!buf.length) throw new HttpError(400, 'Пустой файл');
+  let name = 'документ';
+  try {
+    name = decodeURIComponent(String(req.headers['x-file-name'] || 'документ')).replace(/[\\/\r\n]/g, ' ').slice(0, 120);
+  } catch {
+    /* имя в неверной кодировке — оставляем «документ» */
+  }
+  const ex = docs.extract(buf, name);
+  if (!FILE_MIME[ex.kind]) throw new HttpError(400, ex.error || 'Поддерживаются PDF, Word (.docx), TXT и фото (JPG, PNG, WebP)');
+  const f = {
+    id: store.newId('file'),
+    name,
+    kind: ex.kind,
+    size: buf.length,
+    status: ex.image ? 'image' : ex.error ? 'error' : 'text',
+    chars: ex.text ? ex.text.length : 0,
+    note: ex.image ? 'Фото сохранено. Его можно приложить к достижению как подтверждение.' : ex.error || '',
+    uploadedAt: new Date().toISOString(),
+  };
+  fs.mkdirSync(userFilesDir(user.id), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(filePath(user.id, f), buf, { mode: 0o600 });
+  r.files.push(f);
+  store.save();
+  return { file: f, ...resume.view(r, user) };
+});
+
+route('GET', /^\/api\/resume\/files\/([\w-]+)$/, async (req, [id], res) => {
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  const f = (r.files || []).find((x) => x.id === id);
+  if (!f || !fs.existsSync(filePath(user.id, f))) throw new HttpError(404, 'Файл не найден');
+  res.writeHead(200, {
+    'Content-Type': FILE_MIME[f.kind] || 'application/octet-stream',
+    'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  });
+  fs.createReadStream(filePath(user.id, f)).pipe(res);
+  return SENT;
+});
+
+route('DELETE', /^\/api\/resume\/files\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  const f = (r.files || []).find((x) => x.id === id);
+  if (!f) throw new HttpError(404, 'Файл не найден');
+  fs.rmSync(filePath(user.id, f), { force: true });
+  r.files = r.files.filter((x) => x.id !== id);
+  r.achievements = (r.achievements || []).map((a) => (a.fileId === id ? { ...a, fileId: null } : a));
+  r.updatedAt = new Date().toISOString();
+  store.save();
+  return resume.view(r, user);
+});
+
+// Разбор загруженных документов и/или вставленного текста по блокам резюме
+route('POST', /^\/api\/resume\/import$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  const ids = new Set(Array.isArray(body.fileIds) ? body.fileIds.map(String) : (r.files || []).filter((f) => f.status === 'text').map((f) => f.id));
+  const texts = [];
+  for (const f of (r.files || []).filter((x) => ids.has(x.id) && x.status === 'text')) {
+    const p = filePath(user.id, f);
+    if (!fs.existsSync(p)) continue;
+    const ex = docs.extract(fs.readFileSync(p), f.name);
+    if (ex.text) texts.push({ title: f.name, text: ex.text, fileId: f.id });
+  }
+  const pasted = docs.cleanText(str(body.text, 30_000));
+  if (pasted.length >= 30) texts.push({ title: 'Вставленный текст', text: pasted, fileId: null });
+  if (!texts.length) throw new HttpError(400, 'Нет текста для разбора: загрузите PDF или Word либо вставьте текст резюме');
+  const result = await resumeImport.importTexts(r, texts, store.newId);
+  store.save();
+  return { ...result, docs: texts.length, ...resume.view(r, user) };
+});
+
+route('POST', /^\/api\/resume\/import\/undo$/, async (req) => {
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  resumeImport.undo(r);
+  store.save();
+  return resume.view(r, user);
+});
+
 // ---------- подбор специалистов: бизнес ----------
 function businessFrom(db, req) {
   const user = auth.userFromRequest(db, req);
@@ -780,7 +906,9 @@ function createServer() {
       const m = pathname.match(r.pattern);
       if (!m) continue;
       try {
-        return send(res, 200, await r.handler(req, m.slice(1), res));
+        const out = await r.handler(req, m.slice(1), res);
+        if (out === SENT) return;
+        return send(res, 200, out);
       } catch (e) {
         const status = e.status || 500;
         if (status >= 500) console.error(e);

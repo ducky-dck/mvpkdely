@@ -880,3 +880,25 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
 }
 .tl-check input, .tl-page input[type="checkbox"] { width: 18px !important; height: 18px; min-height: 0 !important; flex: none; margin: 0; accent-color: #1f6fb2; }
 .tl-checks .tl-check { white-space: nowrap; }
+
+/* --- документы для резюме --- */
+.rs-import { display: grid; gap: .9rem; }
+.rs-import-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.rs-import-head h3 { margin: 0; }
+.rs-import > p { margin: 0; }
+.rs-drop { position: relative; display: grid; gap: .25rem; justify-items: center; text-align: center; padding: 1.6rem 1rem; border: 2px dashed var(--line-2); border-radius: 16px; background: #f7f8f9; cursor: pointer; transition: border-color .15s, background .15s; }
+.rs-drop:hover, .rs-drop.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.rs-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.rs-drop small { color: var(--muted); }
+.rs-upl { margin: 0; font-size: .9rem; color: var(--muted); }
+.rs-files { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.rs-files li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "k n x" "k s x"; gap: .1rem .7rem; align-items: center; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 12px; }
+.rs-files li.error { border-color: #f1c7c2; background: #fdf4f3; }
+.rs-fkind { grid-area: k; font-size: .72rem; font-weight: 700; padding: .25rem .45rem; border-radius: 6px; background: #f1f4f6; }
+.rs-files a { grid-area: n; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.rs-files small { grid-area: s; color: var(--muted); }
+.rs-files button { grid-area: x; border: 0; background: none; font-size: 1.2rem; color: var(--muted); cursor: pointer; padding: .2rem .5rem; }
+.rs-imp-result { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .8rem 1rem; border-radius: 14px; background: #e3f6ea; }
+.rs-imp-result span { padding: .2rem .55rem; border-radius: 999px; background: #fff; font-size: .82rem; }
+.rs-imp-result small { flex-basis: 100%; color: #1d5c37; }
+.cv-ok { font-style: normal; font-size: .78rem; color: #1d5c37; margin-left: .3rem; }

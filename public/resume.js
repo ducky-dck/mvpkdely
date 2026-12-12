@@ -26,7 +26,7 @@ const LIST_FIELDS = {
   education: [['institution', 'Учебное заведение', 'text', 'КубГУ'], ['faculty', 'Факультет, специальность', 'text', 'Прикладная информатика'], ['degree', 'Уровень', 'select', 'degree'], ['yearEnd', 'Год окончания', 'year']],
   courses: [['title', 'Курс', 'text', 'Аналитик данных'], ['org', 'Организатор', 'text', 'Яндекс Практикум'], ['year', 'Год', 'year']],
   languages: [['name', 'Язык', 'text', 'Английский'], ['level', 'Уровень', 'select', 'level']],
-  achievements: [['title', 'Достижение', 'text', 'Диплом победителя олимпиады по экономике'], ['type', 'Тип', 'select', 'achType'], ['issuer', 'Кем выдано', 'text', 'Финансовый университет'], ['year', 'Год', 'year']],
+  achievements: [['title', 'Достижение', 'text', 'Диплом победителя олимпиады по экономике'], ['type', 'Тип', 'select', 'achType'], ['issuer', 'Кем выдано', 'text', 'Финансовый университет'], ['year', 'Год', 'year'], ['fileId', 'Подтверждающий документ', 'file']],
 };
 const LIST_ADD = { experience: 'Добавить место работы', cases: 'Добавить чемпионат', education: 'Добавить учёбу', courses: 'Добавить курс', languages: 'Добавить язык', achievements: 'Добавить достижение' };
 const BLOCK_HINT = {
@@ -35,7 +35,7 @@ const BLOCK_HINT = {
   format: 'Укажите, как хотите работать. До 25 лет мы в первую очередь предлагаем оплачиваемые стажировки.',
   experience: 'Подработка, практика, стажировка, волонтёрство — всё считается опытом.',
   cases: 'Кейс-чемпионаты и хакатоны хорошо показывают, как вы решаете задачи.',
-  achievements: 'Дипломы, сертификаты, награды. Скоро можно будет приложить документ — подтверждённые достижения весят в рейтинге больше.',
+  achievements: 'Дипломы, сертификаты, награды. Приложите документ или фото — подтверждённые достижения весят в рейтинге больше. Файлы загружаются в разделе «Документы» вверху.',
   languages: 'Укажите хотя бы родной язык.',
 };
 
@@ -64,7 +64,12 @@ function listEntry(blockId, e = {}, i) {
       else if (type === 'select') input = `<select id="${id}" data-k="${k}"><option value="">—</option>${opt(ph, v)}</select>`;
       else if (type === 'month') input = `<input id="${id}" data-k="${k}" type="month" value="${esc(v)}" ${ph ? `title="${esc(ph)}"` : ''}>`;
       else if (type === 'year') input = `<input id="${id}" data-k="${k}" type="number" inputmode="numeric" min="1950" max="2100" placeholder="2025" value="${esc(v)}">`;
-      else input = `<input id="${id}" data-k="${k}" type="text" maxlength="150" placeholder="${esc(ph || '')}" value="${esc(v)}">`;
+      else if (type === 'file') {
+        const files = RS.data?.resume?.files || [];
+        input = files.length
+          ? `<select id="${id}" data-k="${k}"><option value="">Без документа</option>${files.map((f) => `<option value="${f.id}"${f.id === v ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`
+          : `<div class="rs-static">Сначала загрузите файл в «Документы»</div>`;
+      } else input = `<input id="${id}" data-k="${k}" type="text" maxlength="150" placeholder="${esc(ph || '')}" value="${esc(v)}">`;
       return `<div class="rs-f${type === 'area' ? ' rs-wide' : ''}"><label for="${id}">${esc(label)}</label>${input}</div>`;
     })
     .join('');
@@ -170,16 +175,19 @@ function drawResume() {
       <div class="rs-head-text"><h2>Резюме собрано на ${c.percent}%</h2><p>${c.count} из ${c.total} блоков${profile.young ? ' · молодой специалист' : ''}</p></div>
       <div class="rs-head-actions">
         <button type="button" class="btn" id="rsContinue">${c.count ? 'Продолжить сборку' : 'Начать'}</button>
+        <button type="button" class="btn secondary" id="rsDocs">Документы${(r.files || []).length ? ` · ${r.files.length}` : ''}</button>
         <a class="btn secondary" href="#/resume/preview">Предпросмотр</a>
       </div>
     </section>
 
+    ${RS.importOpen ? importPanel(r) : ''}
+
     ${c.count < 2 ? `<section class="rs-start card">
       <h3>Начнём с простого: есть готовое резюме или документы?</h3>
-      <p class="muted">Скоро помощник сам разберёт ваши дипломы, сертификаты и старое резюме по блокам. Пока можно заполнить вручную — это минут десять.</p>
+      <p class="muted">Помощник разберёт ваши дипломы, сертификаты и старое резюме по блокам и дополнит только то, чего не хватает. Или заполните вручную — это минут десять.</p>
       <div class="rs-start-opts">
-        <button type="button" class="rs-opt" disabled><b>Загрузить документы</b><small>PDF, Word, фото · скоро</small></button>
-        <button type="button" class="rs-opt" disabled><b>Вставить текстом</b><small>например, с hh.ru · скоро</small></button>
+        <button type="button" class="rs-opt" data-import="files"><b>Загрузить документы</b><small>PDF, Word, фото</small></button>
+        <button type="button" class="rs-opt" data-import="text"><b>Вставить текстом</b><small>например, с hh.ru</small></button>
         <button type="button" class="rs-opt" data-open="personal"><b>Заполнить самому</b><small>по блокам, с подсказками</small></button>
       </div>
     </section>` : ''}
@@ -223,6 +231,16 @@ function drawResume() {
   document.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openBlock(b.dataset.open)));
   document.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => openBlock(RS.open === b.dataset.toggle ? null : b.dataset.toggle)));
   wireVisibility();
+  const openImport = (focus) => {
+    RS.importOpen = true;
+    drawResume();
+    document.getElementById('rsImport')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (focus === 'text') document.getElementById('impText')?.focus();
+    if (focus === 'files') document.getElementById('impFiles')?.click();
+  };
+  document.getElementById('rsDocs').onclick = () => (RS.importOpen ? ((RS.importOpen = false), drawResume()) : openImport());
+  document.querySelectorAll('[data-import]').forEach((b) => (b.onclick = () => openImport(b.dataset.import)));
+  wireImport();
   const body = document.querySelector('.rs-block-body');
   if (body) wireBlock(body.dataset.block, body);
 }
@@ -393,6 +411,121 @@ function wireSkills(el) {
   };
 }
 
+
+// ---------- документы: загрузка и разбор ----------
+const FILE_KIND = { pdf: 'PDF', docx: 'Word', txt: 'Текст', jpeg: 'Фото', png: 'Фото', webp: 'Фото' };
+const kb = (n) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`);
+
+function importPanel(r) {
+  const files = r.files || [];
+  const res = RS.importResult;
+  const titles = Object.fromEntries(RS.data.blocks.map((b) => [b.id, b.title]));
+  return `<section class="rs-import card" id="rsImport">
+    <div class="rs-import-head"><h3>Документы и готовое резюме</h3><button type="button" class="tl-link" id="impClose">Свернуть</button></div>
+    <p class="muted small">Загрузите старое резюме, дипломы, сертификаты, справки о стажировках — или вставьте текст. Помощник разложит факты по блокам и дополнит только то, чего не хватает. Контакты он не отправляет в GigaChat: их находит сам сайт.</p>
+    <label class="rs-drop" id="impDrop">
+      <input type="file" id="impFiles" multiple accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,application/pdf,image/*">
+      <b>Перетащите файлы сюда или нажмите, чтобы выбрать</b>
+      <small>PDF, Word (.docx), TXT, фото — до 10 МБ, не больше 10 файлов</small>
+    </label>
+    <p class="rs-upl" id="impProgress" hidden></p>
+    ${files.length ? `<ul class="rs-files">${files.map((f) => `<li class="${f.status}">
+      <span class="rs-fkind">${esc(FILE_KIND[f.kind] || f.kind)}</span>
+      <a href="/api/resume/files/${f.id}" target="_blank" rel="noopener">${esc(f.name)}</a>
+      <small>${kb(f.size)}${f.status === 'text' ? ' · текст прочитан' : ''}${f.note ? ` · ${esc(f.note)}` : ''}</small>
+      <button type="button" data-fdel="${f.id}" aria-label="Удалить ${esc(f.name)}">×</button></li>`).join('')}</ul>` : ''}
+    <div class="rs-f"><label for="impText">Или вставьте текст резюме</label><textarea id="impText" rows="4" maxlength="30000" placeholder="Например, скопируйте резюме с hh.ru или из старого документа">${esc(RS.importText || '')}</textarea></div>
+    <div class="tl-row"><button type="button" class="btn" id="impRun"${files.some((f) => f.status === 'text') || (RS.importText || '').length >= 30 ? '' : ' disabled'}>Разобрать и заполнить резюме</button></div>
+    ${res ? `<div class="rs-imp-result"><b>${Object.keys(res.added).length ? 'Добавлено:' : 'Ничего нового не нашлось — всё уже есть в резюме.'}</b>
+      ${Object.entries(res.added).map(([b, n]) => `<span>${esc(titles[b] || b)}${n > 1 ? ` · ${n}` : ''}</span>`).join('')}
+      <small>${res.source === 'gigachat' ? 'Разобрал GigaChat' : 'GigaChat недоступен — нашли контакты, навыки и языки по правилам'} · документов: ${res.docs}</small>
+      ${r.importUndo ? '<button type="button" class="tl-link" id="impUndo">Отменить импорт</button>' : ''}</div>` : ''}
+  </section>`;
+}
+
+async function uploadFiles(list) {
+  const prog = document.getElementById('impProgress');
+  const files = [...list];
+  let ok = 0;
+  for (const [i, f] of files.entries()) {
+    if (f.size > 10 * 1024 * 1024) {
+      toast(`«${f.name}» больше 10 МБ`, true);
+      continue;
+    }
+    prog.hidden = false;
+    prog.innerHTML = `<span class="loader"></span> Загружаю ${i + 1} из ${files.length}: ${esc(f.name)}`;
+    try {
+      const res = await fetch('/api/resume/files', { method: 'POST', headers: { 'X-File-Name': encodeURIComponent(f.name), 'Content-Type': 'application/octet-stream' }, body: f });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Ошибка ${res.status}`);
+      RS.data = data;
+      ok++;
+    } catch (e) {
+      toast(`«${f.name}»: ${e.message}`, true);
+    }
+  }
+  if (ok) toast(ok === 1 ? 'Файл загружен' : `Загружено файлов: ${ok}`);
+  drawResume();
+}
+
+function wireImport() {
+  const panel = document.getElementById('rsImport');
+  if (!panel) return;
+  document.getElementById('impClose').onclick = () => ((RS.importOpen = false), drawResume());
+  const input = document.getElementById('impFiles');
+  input.onchange = () => input.files.length && uploadFiles(input.files);
+  const drop = document.getElementById('impDrop');
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => (e.preventDefault(), drop.classList.add('is-over'))));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('is-over')));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (e.dataTransfer?.files?.length) uploadFiles(e.dataTransfer.files);
+  });
+  const ta = document.getElementById('impText');
+  const run = document.getElementById('impRun');
+  ta.addEventListener('input', () => {
+    RS.importText = ta.value;
+    run.disabled = !((RS.data.resume.files || []).some((f) => f.status === 'text') || ta.value.trim().length >= 30);
+  });
+  run.onclick = async () => {
+    busy(run, true, 'Разбираю документы… до минуты');
+    try {
+      const r = await api('/resume/import', { method: 'POST', body: { text: ta.value } });
+      RS.data = r;
+      RS.importResult = { added: r.added, source: r.source, docs: r.docs };
+      RS.importText = '';
+      toast('Резюме дополнено — проверьте блоки');
+      drawResume();
+    } catch (e) {
+      toast(e.message, true);
+      busy(run, false);
+    }
+  };
+  panel.querySelectorAll('[data-fdel]').forEach(
+    (b) =>
+      (b.onclick = async () => {
+        try {
+          RS.data = await api(`/resume/files/${b.dataset.fdel}`, { method: 'DELETE' });
+          drawResume();
+        } catch (e) {
+          toast(e.message, true);
+        }
+      }),
+  );
+  const undo = document.getElementById('impUndo');
+  if (undo)
+    undo.onclick = async () => {
+      try {
+        RS.data = await api('/resume/import/undo', { method: 'POST' });
+        RS.importResult = null;
+        toast('Импорт отменён');
+        drawResume();
+      } catch (e) {
+        toast(e.message, true);
+      }
+    };
+}
+
 // ---------- предпросмотр и печать ----------
 async function viewResumePreview() {
   RS.data = await api('/resume');
@@ -415,7 +548,7 @@ async function viewResumePreview() {
     </header>
     ${sec('О себе', r.about ? `<p>${esc(r.about).replace(/\n/g, '<br>')}</p>` : '')}
     ${sec('Опыт', items(r.experience, (e) => `<div class="cv-item"><b>${esc(e.role)}</b>${e.company ? `, ${esc(e.company)}` : ''}<span>${esc(per(e))}</span>${e.text ? `<p>${esc(e.text)}</p>` : ''}</div>`))}
-    ${sec('Достижения', items(r.achievements, (a) => `<div class="cv-item"><b>${esc(a.title)}</b>${a.issuer ? `, ${esc(a.issuer)}` : ''}<span>${esc(a.year || '')}</span></div>`))}
+    ${sec('Достижения', items(r.achievements, (a) => `<div class="cv-item"><b>${esc(a.title)}</b>${a.issuer ? `, ${esc(a.issuer)}` : ''}${a.fileId ? ' <em class="cv-ok">подтверждено документом</em>' : ''}<span>${esc(a.year || '')}</span></div>`))}
     ${sec('Кейс-чемпионаты и хакатоны', items(r.cases, (c) => `<div class="cv-item"><b>${esc(c.title)}</b>${c.place ? ` — ${esc(c.place)}` : ''}<span>${esc(c.year || '')}</span>${c.result ? `<p>${esc(c.result)}</p>` : ''}</div>`))}
     ${sec('Образование', items(r.education, (e) => `<div class="cv-item"><b>${esc(e.institution)}</b>${e.faculty ? `, ${esc(e.faculty)}` : ''}<span>${esc([label('degree', e.degree), e.yearEnd].filter(Boolean).join(', '))}</span></div>`))}
     ${sec('Курсы', items(r.courses, (e) => `<div class="cv-item"><b>${esc(e.title)}</b>${e.org ? `, ${esc(e.org)}` : ''}<span>${esc(e.year || '')}</span></div>`))}
