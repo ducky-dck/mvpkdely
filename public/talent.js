@@ -61,7 +61,7 @@ function profileHtml(d) {
   const p = d.profile;
   if (!p) return profileForm(d);
   return `<div class="tl-prof">
-    <div class="tl-prof-main"><p>${esc(p.summary)}</p>
+    <div class="tl-prof-main"><p>${esc(p.summary)}</p>${typeof okvedLine === 'function' ? okvedLine(p.okved) : ''}
       <div class="tl-chips">${[p.industry, p.size ? TL.size[p.size] : '', p.region, ...(p.flags || [])].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
       ${p.needs?.length ? `<ul class="tl-needs">${p.needs.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}</div>
     <div class="tl-level"><b>${p.level}</b><small>из 5</small><span>${esc(d.levels[p.level] || '')}</span></div>
@@ -75,6 +75,7 @@ function profileForm(d, p = d.profile || {}) {
     <div class="tl-grid">
       <label>Компания<input name="company" maxlength="120" value="${esc(p.company || d.defaults.company)}"></label>
       <label>Отрасль<input name="industry" maxlength="80" placeholder="Пекарня, автосервис, онлайн-школа" value="${esc(p.industry || '')}"></label>
+      <label class="tl-wide">Коды ОКВЭД<input name="okved" id="hrOkved" maxlength="200" placeholder="56.10, 47.24 — расшифруем автоматически" value="${esc((p.okved || []).map((d) => d.code).join(', '))}"><div class="okv-list" id="hrOkvedHint"></div></label>
       <label>Сколько сотрудников<select name="size"><option value="">—</option>${tOpt(TL.size, p.size)}</select></label>
       <label>Какие системы используете<input name="systems" maxlength="300" placeholder="1С, iiko, amoCRM, Excel" value="${esc((p.systems || []).join(', '))}"></label>
       <label class="tl-wide">Чем занимаетесь и где не хватает рук<textarea name="about" rows="3" maxlength="800" placeholder="Две пекарни в Краснодаре. Не успеваем вести соцсети и считать списания.">${esc(p.about || '')}</textarea></label>
@@ -266,6 +267,7 @@ function wireHire() {
 function wireProfileForm() {
   const form = document.getElementById('profForm');
   if (!form) return;
+  if (typeof wireOkvedHint === 'function') wireOkvedHint(document.getElementById('hrOkved'), document.getElementById('hrOkvedHint'));
   form.onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(form);

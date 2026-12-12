@@ -19,6 +19,7 @@ const docs = require('./lib/docs');
 const resumeImport = require('./lib/resume-import');
 const assistant = require('./lib/assistant');
 const projects = require('./lib/projects');
+const okved = require('./lib/okved');
 const mailer = require('./lib/mailer');
 const { codeMail } = require('./lib/mail-templates');
 
@@ -649,6 +650,14 @@ route('POST', /^\/api\/resume\/import\/undo$/, async (req) => {
   return resume.view(r, user);
 });
 
+// Расшифровка кодов ОКВЭД для подсказки под полем формы
+route('GET', /^\/api\/okved$/, async (req) => {
+  const db = store.get();
+  if (!auth.userFromRequest(db, req)) throw new HttpError(401, 'Войдите в кабинет');
+  const q = new URL(req.url, 'http://x').searchParams.get('codes') || '';
+  return { codes: okved.fromText(q.slice(0, 200), { field: true }) };
+});
+
 // ---------- проекты бизнеса и диагностика в виде чата ----------
 function ownerFrom(db, req) {
   const user = auth.userFromRequest(db, req);
@@ -1036,6 +1045,7 @@ route('POST', /^\/api\/hire\/profile$/, async (req) => {
     mentor: body.mentor === true,
     payBand: body.payBand,
     workplace: body.workplace,
+    okved: str(body.okved, 200),
   });
   store.save();
   return hireOverview(db, user);

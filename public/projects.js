@@ -16,6 +16,7 @@ function projectCardHtml(m) {
     <span>${m.updated ? 'Описание проекта дополнено' : 'Описание проекта'}</span>
     <h3>${esc(p.title)}</h3>
     <p class="muted small">${esc([p.company, p.industry, p.budget ? `бюджет ${rub(p.budget)}` : '', p.durationDays ? `${p.durationDays} дн.` : ''].filter(Boolean).join(' · '))}</p>
+    ${okvedLine(p.okved)}
     ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}
     <div class="pj-cols">
       ${p.problem ? `<div><h4>Проблема</h4><p>${esc(p.problem)}</p></div>` : ''}
@@ -65,6 +66,31 @@ function wireProjectCard() {
   };
 }
 
+// Поле «Коды ОКВЭД»: расшифровка по справочнику прямо под полем
+function wireOkvedHint(input, hint) {
+  if (!input || !hint) return;
+  let timer;
+  const show = async () => {
+    const q = input.value.trim();
+    if (!q) return (hint.innerHTML = '');
+    try {
+      const r = await api(`/okved?codes=${encodeURIComponent(q)}`);
+      hint.innerHTML = r.codes.length
+        ? r.codes.map((d) => `<span class="okv${d.exact ? '' : ' approx'}" title="${esc(d.note || '')}"><b>${esc(d.code)}</b> ${esc(d.name)}</span>`).join('')
+        : '<span class="okv bad">Такого кода нет в ОКВЭД2 — проверьте</span>';
+    } catch {
+      hint.innerHTML = '';
+    }
+  };
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(show, 350);
+  });
+  show();
+}
+
+const okvedLine = (list) => (list?.length ? `<div class="okv-list">${list.map((d) => `<span class="okv"><b>${esc(d.code)}</b> ${esc(d.name)}</span>`).join('')}</div>` : '');
+
 const pcFmt = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 
 // ---------- чат-диагностика ----------
@@ -87,6 +113,7 @@ function anketaHtml() {
     <div class="tl-grid">
       <label>Компания<input name="company" maxlength="120" value="${esc(state.user?.company || '')}"></label>
       <label>Отрасль<select name="industry"><option value="">—</option>${ind}</select></label>
+      <label class="tl-wide">Коды ОКВЭД, если знаете<input name="okved" id="pcOkved" maxlength="200" placeholder="56.10, 47.24"><div class="okv-list" id="pcOkvedHint"></div></label>
       <label class="tl-wide">Какую задачу нужно решить<textarea name="problem" rows="3" maxlength="1500" placeholder="Например: теряем заявки из мессенджеров, клиенты уходят к конкурентам"></textarea></label>
       <label class="tl-wide">Как это устроено сейчас<textarea name="current" rows="2" maxlength="800" placeholder="Кто и как это делает, сколько времени уходит"></textarea></label>
       <label class="tl-wide">Какой нужен результат<textarea name="goal" rows="2" maxlength="800" placeholder="Например: ни одной потерянной заявки, ответ клиенту за 5 минут"></textarea></label>
@@ -105,7 +132,7 @@ function drawDiagChat() {
     .map((m) => {
       if (m.role === 'project') return projectCardHtml(m);
       if (m.role === 'user') return `<div class="pc-msg me">${pcFmt(m.text)}${m.files?.length ? `<div class="pc-files-in">${m.files.map(fileChip).join('')}</div>` : ''}</div>`;
-      return `<div class="pc-msg ai">${pcFmt(m.text)}</div>`;
+      return `<div class="pc-msg ai">${pcFmt(m.text)}${m.okved?.length ? `<div class="pc-okv">${m.okved.map((d) => `<button type="button" data-okv="${esc(d.code)}"><b>${esc(d.code)}</b> ${esc(d.name)}</button>`).join('')}</div>` : ''}</div>`;
     })
     .join('');
   render(`
@@ -132,6 +159,14 @@ function drawDiagChat() {
   const log = document.getElementById('pcLog');
   log.scrollTop = log.scrollHeight;
   wireProjectCard();
+  document.querySelectorAll('[data-okv]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const inp = document.getElementById('pcInput');
+        inp.value = `Наш ОКВЭД: ${b.dataset.okv}`;
+        document.getElementById('pcForm').requestSubmit();
+      }),
+  );
   const files = document.getElementById('pcFiles');
   const attach = () => files.click();
   document.getElementById('pcClip').onclick = attach;
@@ -182,6 +217,7 @@ function drawDiagChat() {
   };
   const form = document.getElementById('pcAnketa');
   if (form) {
+    wireOkvedHint(document.getElementById('pcOkved'), document.getElementById('pcOkvedHint'));
     document.getElementById('pcAnketaClose').onclick = () => ((PC.form = false), drawDiagChat());
     form.onsubmit = async (e) => {
       e.preventDefault();
