@@ -195,3 +195,13 @@ test('если модель обещает варианты текстом, са
     assistant._setChatImpl(null);
   }
 });
+
+test('экономия без сокращения — по высвобожденным часам; цель по штату от пользователя главнее', () => {
+  const v = plans.normalizeVariant({ title: 'ЭДО', approach: 'a', services: [{ name: 'Диадок', monthly_rub: 1250 }], stages: [{ title: 's', days: 2 }] });
+  const e = plans.economics(v, { staffBefore: 1, staffAfter: 1, salary: 50000, freedHours: 70 });
+  assert.strictEqual(e.cut, 0);
+  assert.strictEqual(e.freedMonthly, Math.round((70 * 50000 * 1.302) / 164));
+  assert.strictEqual(e.savingsMonthly, e.freedMonthly - 1250);
+  const v2 = plans.normalizeVariant({ title: 'Бот', approach: 'a', staff_after: 0, stages: [{ title: 's', days: 2 }] });
+  assert.strictEqual(plans.economics(v2, { staffBefore: 10, staffAfter: 5, salary: 40000 }).staffAfter, 5);
+});
