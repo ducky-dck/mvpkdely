@@ -3,7 +3,8 @@
 // Действия, которые меняют данные, приходят карточкой «Подтвердить / Отмена».
 // Использует общие утилиты app.js: esc, api, toast, state, router.
 
-const AS = { data: null, busy: false, say: '' };
+const AS = { data: null, busy: false, say: '', seen: 0, seenPending: null };
+const KD_SEEN_FILES = new Set(); // вложения, которые уже показаны (новые — с анимацией)
 
 const asFmt = (t) =>
   esc(t)
@@ -80,7 +81,7 @@ const apSize = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',
 function composerHtml({ id, placeholder = 'Чем помочь сегодня?', files = [], busy = false }) {
   const voice = state.config?.voice !== false && navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext);
   return `<form class="ap-composer" id="${id}" novalidate>
-    ${files.length ? `<div class="ap-att">${files.map((f) => `<span class="ap-chip${f.status === 'text' ? '' : ' warn'}" title="${esc(f.note || 'текст прочитан')}">${AP_ICON.file}${esc(f.name)} <small>${apSize(f.size)}</small><button type="button" data-unfile="${esc(f.id)}" aria-label="Убрать ${esc(f.name)}">${AP_ICON.x}</button></span>`).join('')}</div>` : ''}
+    ${files.length ? `<div class="ap-att">${files.map((f) => `<span class="ap-chip${f.status === 'text' ? '' : ' warn'}${KD_SEEN_FILES.has(f.id) ? '' : (KD_SEEN_FILES.add(f.id), ' is-new')}" title="${esc(f.note || 'текст прочитан')}">${AP_ICON.file}${esc(f.name)} <small>${apSize(f.size)}</small><button type="button" data-unfile="${esc(f.id)}" aria-label="Убрать ${esc(f.name)}">${AP_ICON.x}</button></span>`).join('')}</div>` : ''}
     <textarea rows="1" maxlength="2000" placeholder="${esc(placeholder)}" ${busy ? 'disabled' : ''}></textarea>
     <div class="ap-row">
       <div class="ap-tools">
@@ -251,11 +252,12 @@ async function apRecStop(form) {
 // ---------- страница помощника ----------
 const AP_LOGO = '<img src="/favicon.svg" alt="" width="15" height="15">';
 
-function apMsgHtml(m) {
-  if (m.role === 'variants' || m.role === 'project' || m.role === 'action') return `<div class="ap-wide">${asEntryHtml(m)}</div>`;
+function apMsgHtml(m, i) {
+  const fresh = i >= AS.seen ? ' is-new' : '';
+  if (m.role === 'variants' || m.role === 'project' || m.role === 'action') return `<div class="ap-wide${fresh}">${asEntryHtml(m)}</div>`;
   const me = m.role === 'user';
   const files = m.files?.length ? `<div class="ap-att">${m.files.map((n) => `<span class="ap-chip">${AP_ICON.file}${esc(n)}</span>`).join('')}</div>` : '';
-  return `<div class="ap-msg${me ? ' me' : ''}"><div class="ap-ava">${me ? AP_ICON.user : AP_LOGO}</div><div class="ap-bubble">${asFmt(m.text)}${files}</div></div>`;
+  return `<div class="ap-msg${me ? ' me' : ''}${fresh}"><div class="ap-ava">${me ? AP_ICON.user : AP_LOGO}</div><div class="ap-bubble">${asFmt(m.text)}${files}</div></div>`;
 }
 
 async function viewAssistant() {
@@ -265,6 +267,8 @@ async function viewAssistant() {
   } catch (e) {
     return render(`<div class="card empty"><h2>Помощник недоступен</h2><p>${esc(e.message)}</p></div>`);
   }
+  AS.seen = AS.data.log.length; // история при открытии страницы — без анимации
+  AS.seenPending = AS.data.pending?.id || null;
   apDraw();
   if (AS.say) {
     const t = AS.say;
@@ -293,11 +297,13 @@ function apDraw() {
       <div class="ap-top"><button type="button" class="btn small secondary" id="apReset">${AP_ICON.reset} Новый разговор</button></div>
       <div class="ap-thread" id="apThread">
         ${d.log.map(apMsgHtml).join('')}
-        ${d.pending ? `<div class="ap-wide"><div class="as-confirm"><b>${esc(d.pending.title)}</b>${d.pending.details ? `<p>${asFmt(d.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" id="apYes">Подтвердить</button><button type="button" class="btn secondary" id="apNo">Отмена</button></div></div></div>` : ''}
+        ${d.pending ? `<div class="ap-wide"><div class="as-confirm${d.pending.id !== AS.seenPending ? ' is-new' : ''}"><b>${esc(d.pending.title)}</b>${d.pending.details ? `<p>${asFmt(d.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" id="apYes">Подтвердить</button><button type="button" class="btn secondary" id="apNo">Отмена</button></div></div></div>` : ''}
         ${AS.busy ? `<div class="ap-msg"><div class="ap-ava">${AP_LOGO}</div>${asTypingHtml()}</div>` : ''}
       </div>
       <div class="ap-dock">${composer}</div>
     </div>`);
+    AS.seen = d.log.length;
+    AS.seenPending = d.pending?.id || null;
     const th = document.getElementById('apThread');
     th.lastElementChild?.scrollIntoView({ block: 'end' });
     document.getElementById('apReset').onclick = async () => {

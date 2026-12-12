@@ -1214,3 +1214,14 @@ body.no-ah-title .ap-page { min-height: calc(100vh - 90px); }
 .pjc-panel .ap-composer { margin: 8px 12px 12px; width: auto; }
 .pjc-panel .as-vars { grid-template-columns: 1fr; }
 @media (max-width: 640px) { .pjc-fab { right: 16px; bottom: 16px; } .pjc-panel { right: 8px; bottom: 8px; width: calc(100vw - 16px); height: calc(100vh - 16px); } }
+
+/* --- настройки: оформление и безопасность --- */
+.st-sub { margin: 1rem 0 .5rem; font-size: 1rem; }
+#st2fa .st-sub:first-of-type { margin-top: .2rem; }
+.st-theme { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
+.st-theme-opt { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.st-theme-opt:has(input:checked) { border-color: currentColor; }
+.st-photo { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.st-photo img { border-radius: 12px; object-fit: cover; }
+
+.tl-page .st-theme-opt input { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: currentColor; }

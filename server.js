@@ -991,6 +991,44 @@ route('DELETE', /^\/api\/solutions\/([\w-]+)$/, async (req, [id]) => {
   return { deleted: true };
 });
 
+// ---------- фото профиля: браузер присылает уже обрезанное и сжатое изображение ----------
+const AVATAR_MAX = 1024 * 1024;
+const avatarKind = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'jpeg' : b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'webp' : null);
+const avatarPath = (user) => path.join(userFilesDir(user.id), `avatar.${user.avatar.kind}`);
+
+route('POST', /^\/api\/me\/avatar$/, async (req) => {
+  const buf = await readRaw(req, AVATAR_MAX + 1024);
+  const db = store.get();
+  const user = meFrom(db, req);
+  if (buf.length > AVATAR_MAX) throw new HttpError(413, 'Фото больше 1 МБ');
+  const kind = avatarKind(buf);
+  if (!kind) throw new HttpError(400, 'Нужна картинка JPG, PNG или WebP');
+  if (user.avatar) fs.rmSync(avatarPath(user), { force: true });
+  user.avatar = { kind, v: Date.now() };
+  fs.mkdirSync(userFilesDir(user.id), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(avatarPath(user), buf, { mode: 0o600 });
+  store.save();
+  return { user: auth.publicUser(user) };
+});
+
+route('GET', /^\/api\/me\/avatar$/, async (req, _m, res) => {
+  const db = store.get();
+  const user = meFrom(db, req);
+  if (!user.avatar || !fs.existsSync(avatarPath(user))) throw new HttpError(404, 'Фото нет');
+  res.writeHead(200, { 'Content-Type': FILE_MIME[user.avatar.kind], 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+  res.end(fs.readFileSync(avatarPath(user)));
+  return SENT;
+});
+
+route('DELETE', /^\/api\/me\/avatar$/, async (req) => {
+  const db = store.get();
+  const user = meFrom(db, req);
+  if (user.avatar) fs.rmSync(avatarPath(user), { force: true });
+  delete user.avatar;
+  store.save();
+  return { user: auth.publicUser(user) };
+});
+
 // ---------- документы и голос в чате помощника (общий и в проекте) ----------
 async function chatFileAdd(req, ctx, buf) {
   const s = ctx.s;

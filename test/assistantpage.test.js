@@ -49,3 +49,29 @@ test('документ в чате помощника: текст уходит �
     assistant._setChatImpl(null);
   }
 });
+
+test('фото профиля: только картинка, видит только владелец, удаляется', async () => {
+  const server = createServer().listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  try {
+    const reg = async (email, ip) => (await fetch(`${base}/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ name: 'Фёдор', email, password: 'abcdefgh1', consent: true, offer: true, country: 'RU', region: 'Краснодарский край', role: 'business' }) })).headers.get('set-cookie').split(';')[0];
+    const a = await reg('ava1@ex.com', '10.12.0.1');
+    const b = await reg('ava2@ex.com', '10.12.0.2');
+    let res = await fetch(`${base}/me/avatar`, { method: 'POST', headers: { cookie: a, 'content-type': 'image/jpeg' }, body: 'not an image' });
+    assert.strictEqual(res.status, 400);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200)]);
+    res = await fetch(`${base}/me/avatar`, { method: 'POST', headers: { cookie: a, 'content-type': 'image/jpeg' }, body: jpeg });
+    const { user } = await res.json();
+    assert.match(user.avatar, /^\/api\/me\/avatar\?v=\d+$/);
+    res = await fetch(`http://127.0.0.1:${server.address().port}${user.avatar}`, { headers: { cookie: a } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get('content-type'), 'image/jpeg');
+    res = await fetch(`${base}/me/avatar`, { headers: { cookie: b } });
+    assert.strictEqual(res.status, 404, 'чужое фото не выдаётся — у второго своего нет');
+    res = await fetch(`${base}/me/avatar`, { method: 'DELETE', headers: { cookie: a } });
+    assert.strictEqual((await res.json()).user.avatar, null);
+  } finally {
+    server.close();
+  }
+});

@@ -4,6 +4,7 @@
 // Гостям оболочка не показывается — у них шапка лендинга (index.html .topbar).
 
 const ICONS = {
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
@@ -109,6 +110,43 @@ function folded(id) {
 }
 
 // после смены имени в настройках — перерисовать боковое меню
+// Фото профиля: обрезаем по центру до квадрата 256×256 и сжимаем в JPEG прямо в браузере
+function wireAvatar() {
+  const btn = document.getElementById('sbAvatar');
+  const input = document.getElementById('sbAvatarFile');
+  if (!btn || !input) return;
+  btn.onclick = () => input.click();
+  input.onchange = async () => {
+    const f = input.files[0];
+    input.value = '';
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return toast('Нужна картинка JPG, PNG или WebP', true);
+    if (f.size > 15 * 1024 * 1024) return toast('Фото больше 15 МБ', true);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => reject(new Error('Не удалось открыть фото'));
+        i.src = URL.createObjectURL(f);
+      });
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      canvas.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+      URL.revokeObjectURL(img.src);
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.88));
+      const res = await fetch('/api/me/avatar', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob, credentials: 'same-origin' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Не удалось загрузить фото');
+      state.user = data.user;
+      shellRefreshUser();
+      toast('Фото профиля обновлено');
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+}
+
 function shellRefreshUser() {
   buildSidebar();
 }
@@ -157,12 +195,16 @@ function buildSidebar() {
         <div class="sb-menu-sep"></div>
         <button role="menuitem" type="button" class="sb-menu-item danger" id="sbLogout">${icon('logout', 16)}Выйти</button>
       </div>
+      <div class="sb-userbar">
+      <button type="button" class="sb-avatar sb-avatar-btn" id="sbAvatar" title="Загрузить фото" aria-label="Загрузить фото профиля">${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : esc((u.name || '?').trim()[0] || '?').toUpperCase()}<span class="sb-avatar-cam" aria-hidden="true">${icon('camera', 16)}</span></button>
+      <input type="file" id="sbAvatarFile" accept="image/jpeg,image/png,image/webp" hidden>
       <button type="button" class="sb-user" id="sbUser" aria-haspopup="menu" aria-expanded="false" title="${esc(u.email)}">
-        <span class="sb-avatar">${esc((u.name || '?').trim()[0] || '?').toUpperCase()}</span>
         <span class="sb-user-info"><b>${esc(u.name)}</b><small>${esc(u.roleLabel || '')}${u.company ? ` · ${esc(u.company)}` : ''}</small></span>
         <span class="sb-user-chev">${icon('chev', 15)}</span>
       </button>
+      </div>
     </div>`;
+  wireAvatar();
 
   // сворачивание групп
   $sidebar.querySelectorAll('.sb-section').forEach((btn) => {
@@ -204,7 +246,8 @@ function buildSidebar() {
   userBtn.onclick = (e) => {
     e.stopPropagation();
     const open = menu.hidden;
-    menu.hidden = !open;
+    if (open) menu.hidden = false;
+    else kdHide(menu);
     userBtn.setAttribute('aria-expanded', String(open));
     userBtn.classList.toggle('open', open);
   };
@@ -314,16 +357,31 @@ async function refreshOverview() {
   }
 }
 
+// Скрыть элемент с анимацией сворачивания (motion.css: .is-closing), затем выставить hidden
+const kdReduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function kdHide(el, ms = 150) {
+  if (!el || el.hidden || el.classList.contains('is-closing')) return;
+  if (kdReduced()) {
+    el.hidden = true;
+    return;
+  }
+  el.classList.add('is-closing');
+  setTimeout(() => {
+    el.hidden = true;
+    el.classList.remove('is-closing');
+  }, ms);
+}
+
 function closeMenus() {
   const menu = document.getElementById('sbMenu');
   if (menu && !menu.hidden) {
-    menu.hidden = true;
+    kdHide(menu);
     document.getElementById('sbUser').setAttribute('aria-expanded', 'false');
     document.getElementById('sbUser').classList.remove('open');
   }
   const panel = document.getElementById('ahPanel');
   if (panel && !panel.hidden) {
-    panel.hidden = true;
+    kdHide(panel);
     document.getElementById('ahBell').setAttribute('aria-expanded', 'false');
   }
 }

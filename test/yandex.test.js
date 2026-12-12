@@ -9,6 +9,9 @@ delete process.env.AI_MODE;
 const yandex = require('../lib/yandex');
 const ai = require('../lib/ai');
 
+// ошибка 401 ставит ключ на паузу (ротация ключей) — каждый тест начинает с чистого состояния
+test.beforeEach(() => yandex.resetKeys());
+
 function mockFetch(handler) {
   const calls = [];
   global.fetch = async (url, init) => {

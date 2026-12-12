@@ -15,6 +15,22 @@
       localStorage.removeItem('kd-sidebar'); // меню больше не сворачивается
     } catch (e) {}
   </script>
+  <link rel="stylesheet" href="/motion.css">
+  <link rel="stylesheet" href="/theme-dark.css">
+  <script>
+    // тема: светлая / тёмная / как в системе — применяем до отрисовки, чтобы не мигало
+    function kdTheme() { try { return localStorage.getItem('kd-theme') || 'light'; } catch (e) { return 'light'; } }
+    function kdApplyTheme() {
+      var t = kdTheme();
+      var dark = t === 'dark' || (t === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', dark ? '#121418' : '#ffffff');
+    }
+    function kdSetTheme(t) { try { localStorage.setItem('kd-theme', t); } catch (e) {} kdApplyTheme(); }
+    kdApplyTheme();
+    if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', kdApplyTheme);
+  </script>
 </head>
 <body>
   <!-- Шапка для гостей: на главной — по макету лендинга, на остальных страницах — с разделами -->

@@ -83,7 +83,14 @@ async function viewSettings() {
         <div class="tl-row"><button class="btn" type="submit">Сохранить</button></div>
       </form>
     </section>
-    <section class="card"><h2>Пароль</h2>
+    <section class="card"><h2>Оформление</h2>
+      <div class="st-theme" role="radiogroup" aria-label="Тема">
+        ${[['light', 'Светлая'], ['dark', 'Тёмная'], ['system', 'Как в системе']].map(([v, l]) => `<label class="st-theme-opt"><input type="radio" name="theme" value="${v}" ${kdTheme() === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+      </div>
+      ${user.avatar ? `<div class="st-photo"><img src="${esc(user.avatar)}" alt="Фото профиля" width="48" height="48"><button type="button" class="btn small secondary" id="stPhotoDel">Удалить фото</button><span class="muted small">Новое фото — наведите на фото внизу бокового меню.</span></div>` : '<p class="muted small">Фото профиля: наведите на кружок с буквой внизу бокового меню и нажмите на камеру.</p>'}
+    </section>
+    <section class="card" id="st2fa"><h2>Безопасность</h2>
+      <h3 class="st-sub">Пароль</h3>
       <form id="stPass" class="tl-form" novalidate>
         <div class="tl-grid">
           <label>Текущий пароль<input name="current" type="password" autocomplete="current-password"></label>
@@ -92,15 +99,8 @@ async function viewSettings() {
         <div class="tl-row"><button class="btn secondary" type="submit">Сменить пароль</button></div>
         <p class="muted small">После смены пароля вход на других устройствах сбросится.</p>
       </form>
-    </section>
-    <section class="card" id="st2fa"><h2>Безопасность</h2><div id="st2faBody"><p class="muted small">Загружаю…</p></div></section>
-    <section class="card"><h2>Документы и согласия</h2>
-      <ul class="st-docs">
-        <li><a href="/offer.html" target="_blank" rel="noopener">Оферта</a>${user.offerAt ? ` <span class="muted small">принята ${esc(fmtDateTime(user.offerAt))}</span>` : ''}</li>
-        <li><a href="/privacy.html" target="_blank" rel="noopener">Политика обработки персональных данных</a></li>
-        <li><a href="/consent.html" target="_blank" rel="noopener">Согласие на обработку персональных данных</a>${user.consentAt ? ` <span class="muted small">дано ${esc(fmtDateTime(user.consentAt))}</span>` : ''}</li>
-      </ul>
-      <p class="muted small">Отозвать согласие можно удалением аккаунта ниже — данные удаляются сразу.</p>
+      <h3 class="st-sub">Вход с кодом из приложения</h3>
+      <div id="st2faBody"><p class="muted small">Загружаю…</p></div>
     </section>
     <section class="card st-danger"><h2>Удалить аккаунт</h2>
       <p class="muted small">Удалим аккаунт и все ваши данные: ${isExec ? 'резюме, загруженные документы, отклики и приглашения' : 'анкету компании, вакансии, приглашения'}, избранное и переписку с помощником. Отменить нельзя.</p>
@@ -155,6 +155,19 @@ async function viewSettings() {
     }
   };
   drawTwoFactor();
+  document.querySelectorAll('input[name=theme]').forEach((r) => (r.onchange = () => kdSetTheme(r.value)));
+  const del = document.getElementById('stPhotoDel');
+  if (del)
+    del.onclick = async () => {
+      try {
+        const r = await api('/me/avatar', { method: 'DELETE' });
+        state.user = r.user;
+        if (typeof shellRefreshUser === 'function') shellRefreshUser();
+        viewSettings();
+      } catch (e) {
+        toast(e.message, true);
+      }
+    };
   document.getElementById('stDelete').onsubmit = async (e) => {
     e.preventDefault();
     const password = new FormData(e.target).get('password');

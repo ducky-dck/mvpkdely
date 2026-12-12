@@ -3,7 +3,7 @@
 // маршрут решения (календарный план) с контрольными точками и чат проекта с помощником.
 // Использует общие утилиты app.js (esc, api, toast, render, state) и asEntryHtml из assistant.js.
 
-const PJ = { id: null, data: null, busy: false, cp: null, chatOpen: false };
+const PJ = { id: null, data: null, busy: false, cp: null, chatOpen: false, anim: '', seen: 0, seenPending: null, newCp: null };
 const pjRub = (n) => (n === null || n === undefined ? '—' : `${Math.round(n).toLocaleString('ru-RU')} ₽`);
 const pjDate = (d, opts = { day: 'numeric', month: 'short' }) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', opts) : '—');
 const pjMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
@@ -110,7 +110,7 @@ function cpFormHtml(p, s) {
 }
 
 function cpResultHtml(c) {
-  return `<div class="pj-cpres ${c.passed ? 'ok' : 'warn'}"><b>${c.passed ? 'Идём по плану' : 'Отстаём от плана'}</b>
+  return `<div class="pj-cpres ${c.passed ? 'ok' : 'warn'}${PJ.newCp === c.stageId ? ' is-new' : ''}"><b>${c.passed ? 'Идём по плану' : 'Отстаём от плана'}</b>
     <ul>${c.rows.filter((r) => r.fact !== null).map((r) => `<li class="${r.ok === false ? 'bad' : ''}">${esc(r.name)}: ${r.unit === '₽/мес' ? pjRub(r.fact) : `${r.fact} ${esc(r.unit)}`} (цель ${r.unit === '₽/мес' ? pjRub(r.target) : r.target})</li>`).join('')}</ul>
     ${c.analysis ? `<p>${esc(c.analysis.summary)}</p>${c.analysis.recommendations?.length ? `<ul>${c.analysis.recommendations.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}` : ''}</div>`;
 }
@@ -151,11 +151,12 @@ function chatHtml(p) {
   const c = p.chat || { log: [] };
   // чат проекта — кнопка в правом нижнем углу, по нажатию открывается панель
   if (!PJ.chatOpen)
-    return `<button type="button" class="pjc-fab" id="pjcOpen" aria-label="Открыть чат проекта">${AP_ICON.chat}<span>Чат проекта</span></button>`;
-  return `<section class="pjc-panel pj-chat" role="dialog" aria-label="Чат проекта">
+    return `<button type="button" class="pjc-fab${PJ.anim === 'back' ? ' is-back' : ''}" id="pjcOpen" aria-label="Открыть чат проекта">${AP_ICON.chat}<span>Чат проекта</span></button>`;
+  const fresh = (i) => (i >= PJ.seen ? ' is-new' : '');
+  return `<section class="pjc-panel pj-chat${PJ.anim === 'open' ? ' is-opening' : ''}" role="dialog" aria-label="Чат проекта">
     <header class="pjc-head"><div><b>Чат проекта</b><small>Помощник знает план и ведёт по этапам</small></div><button type="button" class="pjc-close" id="pjcClose" aria-label="Свернуть чат">${AP_ICON.x}</button></header>
-    <div class="pj-log" id="pjLog">${c.log.map(asEntryHtml).join('')}
-      ${c.pending ? `<div class="as-confirm"><b>${esc(c.pending.title)}</b>${c.pending.details ? `<p>${asFmt(c.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" data-pjok="1">Подтвердить</button><button type="button" class="btn secondary" data-pjok="0">Отмена</button></div></div>` : ''}
+    <div class="pj-log" id="pjLog">${c.log.map((m, i) => asEntryHtml(m).replace(/^<div class="/, `<div class="${fresh(i).trim()} `)).join('')}
+      ${c.pending ? `<div class="as-confirm${c.pending.id !== PJ.seenPending ? ' is-new' : ''}"><b>${esc(c.pending.title)}</b>${c.pending.details ? `<p>${asFmt(c.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" data-pjok="1">Подтвердить</button><button type="button" class="btn secondary" data-pjok="0">Отмена</button></div></div>` : ''}
       ${PJ.busy ? asTypingHtml() : ''}</div>
     <div class="as-sugg">${!PJ.busy ? ['Что делать на текущем этапе?', 'Составь уведомление сотрудникам', 'Найди специалиста под этап'].map((x) => `<button type="button" data-pjs="${esc(x)}">${esc(x)}</button>`).join('') : ''}</div>
     ${composerHtml({ id: 'pjForm', placeholder: 'Спросите про проект, попросите что-то сделать или приложите документ', files: c.files || [], busy: PJ.busy })}
@@ -176,6 +177,13 @@ function drawSolution() {
   </div>`);
   const log = document.getElementById('pjLog');
   if (log) log.scrollTop = log.scrollHeight;
+  // что уже показано — больше не анимируем
+  PJ.anim = '';
+  PJ.newCp = null;
+  if (p.chat && PJ.chatOpen) {
+    PJ.seen = p.chat.log.length;
+    PJ.seenPending = p.chat.pending?.id || null;
+  }
   wireSolution();
 }
 
@@ -219,14 +227,24 @@ function wireSolution() {
   if (openBtn)
     openBtn.onclick = () => {
       PJ.chatOpen = true;
+      PJ.anim = 'open';
+      PJ.seen = PJ.data.project.chat?.log.length || 0; // история не «всплывает» при открытии
+      PJ.seenPending = PJ.data.project.chat?.pending?.id || null;
       drawSolution();
       document.querySelector('#pjForm textarea')?.focus();
     };
   const closeBtn = document.getElementById('pjcClose');
   if (closeBtn)
     closeBtn.onclick = () => {
-      PJ.chatOpen = false;
-      drawSolution();
+      const panel = document.querySelector('.pjc-panel');
+      const done = () => {
+        PJ.chatOpen = false;
+        PJ.anim = 'back';
+        drawSolution();
+      };
+      if (!panel || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return done();
+      panel.classList.add('is-closing');
+      setTimeout(done, 230);
     };
   root.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => pjAct(() => api(`/solutions/${PJ.id}/stage`, { method: 'POST', body: { stageId: b.dataset.st, action: b.dataset.a } }))));
   root.querySelectorAll('[data-shift]').forEach(
@@ -257,6 +275,7 @@ function wireSolution() {
         const r = await pjAct(() => api(`/solutions/${PJ.id}/checkpoint`, { method: 'POST', body: { stageId: f.dataset.cpform, facts } }));
         if (r) {
           PJ.cp = null;
+          PJ.newCp = f.dataset.cpform;
           drawSolution();
           toast(r.checkpoint.passed ? 'Контрольная точка пройдена' : 'Есть отставание — смотрите рекомендации');
         } else btn.disabled = false;
