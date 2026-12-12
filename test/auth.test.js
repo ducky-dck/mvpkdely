@@ -119,11 +119,12 @@ test('API: регистрация → кабинет → выход → вход
     r = await c('/me/overview');
     assert.strictEqual(r.data.diagnostics.length, 1, 'после повторного входа данные на месте');
 
-    // сброс демо-данных не удаляет аккаунты
-    await c('/reset', { method: 'POST' });
+    // сброса данных на рабочем сайте нет (только в режиме разработки с демо-данными)
+    r = await c('/reset', { method: 'POST' });
+    assert.strictEqual(r.status, 404);
     r = await c('/auth/me');
     assert.strictEqual(r.data.user.email, 'anna@example.ru');
-    assert.strictEqual((await c('/me/overview')).data.diagnostics.length, 0);
+    assert.strictEqual((await c('/me/overview')).data.diagnostics.length, 1, 'данные не тронуты');
   });
 });
 

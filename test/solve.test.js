@@ -236,3 +236,23 @@ test('одинаковые варианты на одном сервисе не 
     assistant._setChatImpl(null);
   }
 });
+
+test('тип проекта определяет показатели контрольных точек; шаги по ТК — только при сокращении', async () => {
+  const solve = require('../lib/solve');
+  const base = { summary: 'Запуск доставки', staff_before: 3, avg_salary_rub: 50000, variants: [{ kind: 'ready', title: 'A', approach: 'a', stages: [{ title: 'Сайт доставки', days: 5 }, { title: 'Первые заказы', days: 10, parallel_test: true }] }] };
+  const db = { users: [], projects: [], resumes: [], executors: [], cases: [] };
+  const user = { id: 'u-type', role: 'business' };
+  const launch = await solve.createProject(db, user, solve.proposal({ ...base, project_type: 'launch' }), 0, (p) => `${p}-${Math.random().toString(36).slice(2, 8)}`);
+  assert.strictEqual(launch.type, 'launch');
+  assert.deepStrictEqual(launch.metrics.map((m) => m.key), ['leads', 'conversion', 'cost']);
+  assert.ok(!launch.plan.some((s) => s.kind === 'legal'), 'без сокращения — без шагов по ТК');
+  assert.strictEqual(solve.view(launch).typeLabel, 'Запуск направления');
+  const wrong = await solve.createProject(db, user, solve.proposal({ ...base, project_type: 'staff' }), 0, (p) => `${p}-${Math.random().toString(36).slice(2, 8)}`);
+  assert.strictEqual(wrong.type, 'automation', '«сокращение» без сокращения штата — это автоматизация');
+  const cut = await solve.createProject(db, user, solve.proposal({ ...base, staff_after: 1, project_type: 'automation' }), 0, (p) => `${p}-${Math.random().toString(36).slice(2, 8)}`);
+  assert.strictEqual(cut.type, 'staff');
+  assert.ok(cut.plan.some((s) => s.kind === 'legal'));
+  const plans = require('../lib/plans');
+  const rec = plans.checkpoint(launch, launch.plan.find((s) => s.kind === 'checkpoint').id, { leads: 25, conversion: 4 }, '2026-12-20');
+  assert.strictEqual(rec.rows.find((r) => r.key === 'conversion').ok, false, 'конверсия ниже 80% цели');
+});

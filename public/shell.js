@@ -4,6 +4,8 @@
 // Гостям оболочка не показывается — у них шапка лендинга (index.html .topbar).
 
 const ICONS = {
+  plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
@@ -78,7 +80,6 @@ const TITLES = {
   invitations: 'Приглашения',
   hire: 'Подбор специалистов',
   favorites: 'Избранное',
-  projects: 'Мои проекты',
   settings: 'Настройки',
   cases: 'Учебник кейсов',
   home: 'Главная страница',
@@ -147,6 +148,46 @@ function wireAvatar() {
   };
 }
 
+// Список чатов помощника в боковом меню
+const SB_CHATS = { list: [], active: null };
+function shellChats(list, active) {
+  if (Array.isArray(list)) SB_CHATS.list = list;
+  if (active !== undefined) SB_CHATS.active = active;
+  const box = document.getElementById('sbChats');
+  if (!box) return;
+  const cur = (location.hash.match(/^#\/assistant\/(ach-[\w]+)/) || [])[1] || (location.hash.startsWith('#/assistant') ? SB_CHATS.active : null);
+  const items = SB_CHATS.list.filter((c) => c.title && c.title !== 'Новый чат');
+  box.innerHTML = items
+    .map(
+      (c) => `<div class="sb-chat${c.id === cur ? ' active' : ''}"><a href="#/assistant/${esc(c.id)}" title="${esc(c.title)}">${esc(c.title)}</a><button type="button" data-del-chat="${esc(c.id)}" title="Удалить чат" aria-label="Удалить чат «${esc(c.title)}»">${icon('x', 13)}</button></div>`,
+    )
+    .join('');
+  box.querySelectorAll('[data-del-chat]').forEach(
+    (b) =>
+      (b.onclick = async (e) => {
+        e.preventDefault();
+        const id = b.dataset.delChat;
+        const title = SB_CHATS.list.find((c) => c.id === id)?.title || 'чат';
+        if (!confirm(`Удалить чат «${title}»? Переписку нельзя будет восстановить.`)) return;
+        try {
+          const r = await api(`/assistant/chats/${id}`, { method: 'DELETE' });
+          shellChats(r.chats);
+          if (cur === id) location.hash = '#/assistant';
+        } catch (err) {
+          toast(err.message, true);
+        }
+      }),
+  );
+}
+async function shellLoadChats() {
+  if (!state.user || !['business', 'executor'].includes(state.user.role)) return;
+  try {
+    shellChats((await api('/assistant/chats')).chats);
+  } catch {
+    /* список чатов не критичен */
+  }
+}
+
 function shellRefreshUser() {
   buildSidebar();
 }
@@ -157,10 +198,14 @@ function buildSidebar() {
   const groups = NAV.filter(forRole).map((g) => {
     const items = g.items
       .filter(forRole)
-      .map(
-        (it) => `<a class="sb-link" href="${it.href}" data-id="${it.id}"${it.action ? ` data-action="${it.action}" role="button"` : ''} data-label="${esc(it.label.toLowerCase())}" title="${esc(it.label)}">
-          <span class="sb-ico">${icon(it.icon)}</span><span class="sb-text">${esc(it.label)}</span></a>`,
-      )
+      .map((it) => {
+        const link = `<a class="sb-link" href="${it.href}" data-id="${it.id}"${it.action ? ` data-action="${it.action}" role="button"` : ''} data-label="${esc(it.label.toLowerCase())}" title="${esc(it.label)}">
+          <span class="sb-ico">${icon(it.icon)}</span><span class="sb-text">${esc(it.label)}</span></a>`;
+        // у «Помощника» — кнопка нового чата и список сохранённых чатов
+        return it.id === 'assistant'
+          ? `<div class="sb-row">${link}<a class="sb-plus" href="#/assistant/new" title="Новый чат" aria-label="Новый чат">${icon('plus', 16)}</a></div><div class="sb-chats" id="sbChats"></div>`
+          : link;
+      })
       .join('');
     if (!g.title) return `<div class="sb-group">${items}</div>`;
     const isFolded = folded(g.id);
@@ -205,6 +250,8 @@ function buildSidebar() {
       </div>
     </div>`;
   wireAvatar();
+  shellChats();
+  shellLoadChats();
 
   // сворачивание групп
   $sidebar.querySelectorAll('.sb-section').forEach((btn) => {
@@ -483,6 +530,7 @@ function shellAfterRoute(path) {
   syncShellVisibility();
   if (typeof assistantSync === 'function') assistantSync();
   if (!state.user) return;
+  shellChats(); // подсветка открытого чата
   if (onLanding()) {
     document.title = 'К делу — готовые инструменты и внедрение под ключ';
     return;

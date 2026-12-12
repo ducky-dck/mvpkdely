@@ -3,7 +3,8 @@
 // Действия, которые меняют данные, приходят карточкой «Подтвердить / Отмена».
 // Использует общие утилиты app.js: esc, api, toast, state, router.
 
-const AS = { data: null, busy: false, say: '', seen: 0, seenPending: null };
+const AS = { data: null, busy: false, say: '', seen: 0, seenPending: null, chatId: null };
+const apChatQ = () => (AS.chatId ? `?chat=${encodeURIComponent(AS.chatId)}` : '');
 const KD_SEEN_FILES = new Set(); // вложения, которые уже показаны (новые — с анимацией)
 
 const asFmt = (t) =>
@@ -136,7 +137,7 @@ function wireComposer(form, opts) {
       }
       hint.textContent = `Загружаю «${f.name}»…`;
       try {
-        const res = await fetch(`/api${opts.filesUrl}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(f.name) }, body: f, credentials: 'same-origin' });
+        const res = await fetch(`/api${opts.filesUrl}${opts.filesQuery || ''}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(f.name) }, body: f, credentials: 'same-origin' });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Не удалось загрузить файл');
         opts.onFiles(data, ta.value);
@@ -150,7 +151,7 @@ function wireComposer(form, opts) {
     (b) =>
       (b.onclick = async () => {
         try {
-          const res = await fetch(`/api${opts.filesUrl}/${b.dataset.unfile}`, { method: 'DELETE', credentials: 'same-origin' });
+          const res = await fetch(`/api${opts.filesUrl}/${b.dataset.unfile}${opts.filesQuery || ''}`, { method: 'DELETE', credentials: 'same-origin' });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Не удалось убрать файл');
           opts.onFiles(data, ta.value);
@@ -260,13 +261,19 @@ function apMsgHtml(m, i) {
   return `<div class="ap-msg${me ? ' me' : ''}${fresh}"><div class="ap-ava">${me ? AP_ICON.user : AP_LOGO}</div><div class="ap-bubble">${asFmt(m.text)}${files}</div></div>`;
 }
 
-async function viewAssistant() {
+async function viewAssistant(id) {
   document.title = 'Помощник — К делу';
   try {
-    AS.data = await api('/assistant');
+    if (id === 'new') AS.data = await api('/assistant/chats', { method: 'POST' });
+    else AS.data = await api(`/assistant${id ? `?chat=${encodeURIComponent(id)}` : ''}`);
   } catch (e) {
+    if (id && e.status === 404) return location.replace('#/assistant');
     return render(`<div class="card empty"><h2>Помощник недоступен</h2><p>${esc(e.message)}</p></div>`);
   }
+  AS.chatId = AS.data.id;
+  // адрес — у каждого чата свой; без перерисовки страницы
+  if (AS.chatId && location.hash !== `#/assistant/${AS.chatId}`) history.replaceState(null, '', `#/assistant/${AS.chatId}`);
+  if (typeof shellChats === 'function') shellChats(AS.data.chats, AS.chatId);
   AS.seen = AS.data.log.length; // история при открытии страницы — без анимации
   AS.seenPending = AS.data.pending?.id || null;
   apDraw();
@@ -294,7 +301,7 @@ function apDraw() {
     </div>`);
   } else {
     render(`<div class="ap-page">
-      <div class="ap-top"><button type="button" class="btn small secondary" id="apReset">${AP_ICON.reset} Новый разговор</button></div>
+      <div class="ap-top"><button type="button" class="btn small secondary" id="apReset">${AP_ICON.reset} Новый чат</button></div>
       <div class="ap-thread" id="apThread">
         ${d.log.map(apMsgHtml).join('')}
         ${d.pending ? `<div class="ap-wide"><div class="as-confirm${d.pending.id !== AS.seenPending ? ' is-new' : ''}"><b>${esc(d.pending.title)}</b>${d.pending.details ? `<p>${asFmt(d.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" id="apYes">Подтвердить</button><button type="button" class="btn secondary" id="apNo">Отмена</button></div></div></div>` : ''}
@@ -306,10 +313,9 @@ function apDraw() {
     AS.seenPending = d.pending?.id || null;
     const th = document.getElementById('apThread');
     th.lastElementChild?.scrollIntoView({ block: 'end' });
-    document.getElementById('apReset').onclick = async () => {
-      if (AS.busy || !confirm('Начать новый разговор? Текущая переписка с помощником будет очищена.')) return;
-      AS.data = await api('/assistant/reset', { method: 'POST' });
-      apDraw();
+    document.getElementById('apReset').onclick = () => {
+      if (AS.busy) return;
+      location.hash = '#/assistant/new'; // текущий чат сохраняется в боковом меню
     };
     const yes = document.getElementById('apYes');
     if (yes) {
@@ -322,6 +328,7 @@ function apDraw() {
   wireComposer(document.getElementById('apForm'), {
     onSend: apSend,
     filesUrl: '/assistant/files',
+    filesQuery: apChatQ(),
     onFiles: (data, draft) => {
       AS.data = data;
       apDraw();
@@ -338,6 +345,7 @@ async function apAfter(r) {
   AS.data = r;
   AS.busy = false;
   asTypingOff();
+  if (typeof shellChats === 'function' && r.chats) shellChats(r.chats, AS.chatId); // название чата появляется после первого сообщения
   if (r.navigate && location.hash !== r.navigate) {
     location.hash = r.navigate;
     return;
@@ -353,12 +361,12 @@ async function apSend(text) {
   AS.data = { ...(AS.data || { log: [] }), files: [], pending: null, log: [...(AS.data?.log || []), { role: 'user', text: text || 'Прикрепил документы', ...(files.length ? { files } : {}) }] };
   apDraw();
   try {
-    await apAfter(await api('/assistant/message', { method: 'POST', body: { text } }));
+    await apAfter(await api('/assistant/message', { method: 'POST', body: { text, chat: AS.chatId } }));
   } catch (e) {
     AS.busy = false;
     asTypingOff();
     toast(e.message, true);
-    AS.data = await api('/assistant').catch(() => AS.data);
+    AS.data = await api(`/assistant${apChatQ()}`).catch(() => AS.data);
     apDraw();
   }
 }
@@ -371,25 +379,24 @@ async function apConfirm(ok) {
   AS.data = { ...AS.data, pending: null };
   apDraw();
   try {
-    await apAfter(await api('/assistant/confirm', { method: 'POST', body: { id, ok } }));
+    await apAfter(await api('/assistant/confirm', { method: 'POST', body: { id, ok, chat: AS.chatId } }));
   } catch (e) {
     AS.busy = false;
     asTypingOff();
     toast(e.message, true);
-    AS.data = await api('/assistant').catch(() => AS.data);
+    AS.data = await api(`/assistant${apChatQ()}`).catch(() => AS.data);
     apDraw();
   }
 }
 
 // Совместимость: кнопки «Описать задачу помощнику» на других страницах ведут на страницу помощника
 function asToggle() {
-  location.hash = '#/assistant';
+  location.hash = '#/assistant/new';
   return Promise.resolve();
 }
 function asSend(text) {
   AS.say = text;
-  if (location.hash !== '#/assistant') location.hash = '#/assistant';
-  else apSend(text);
+  location.hash = '#/assistant/new';
 }
 function assistantSync() {
   if (AS.userId !== state.user?.id) {
@@ -402,7 +409,7 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   e.preventDefault();
   if (b.dataset.say) asSend(b.dataset.say);
-  else location.hash = '#/assistant';
+  else location.hash = '#/assistant/new';
 });
 
-routes.unshift([/^\/assistant$/, viewAssistant]);
+routes.unshift([/^\/assistant(?:\/(new|ach-[\w]+))?$/, viewAssistant]);

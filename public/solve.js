@@ -1,36 +1,81 @@
 'use strict';
-// Проекты бизнеса: список и страница проекта — ожидаемый результат, прогноз, решения пользователя,
-// маршрут решения (календарный план) с контрольными точками и чат проекта с помощником.
-// Использует общие утилиты app.js (esc, api, toast, render, state) и asEntryHtml из assistant.js.
+// Проекты бизнеса: список и страница проекта.
+// Страница проекта по порядку важности: что это за проект → ожидаемый результат и прогноз → что сделать сейчас
+// (текущий шаг и решения) → маршрут (календарный план по месяцам) → справка (сервисы, риски, другие варианты).
+// Чат проекта — плавающая панель в правом нижнем углу.
+// Использует общие утилиты app.js (esc, api, toast, render, state) и asEntryHtml/composerHtml из assistant.js.
+// Стили — public/projects.css.
 
-const PJ = { id: null, data: null, busy: false, cp: null, chatOpen: false, anim: '', seen: 0, seenPending: null, newCp: null };
+const PJ = { id: null, data: null, busy: false, cp: null, chatOpen: false, anim: '', seen: 0, seenPending: null, newCp: null, drawn: null };
 const pjRub = (n) => (n === null || n === undefined ? '—' : `${Math.round(n).toLocaleString('ru-RU')} ₽`);
 const pjDate = (d, opts = { day: 'numeric', month: 'short' }) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', opts) : '—');
-const pjMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
-const KIND = { checkpoint: 'Контрольная точка', legal: 'ТК РФ', wait: 'Ожидание' };
+const pjLong = (d) => pjDate(d, { day: 'numeric', month: 'long' });
+const pjFull = (d) => pjDate(d, { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.?$/, '');
+const pjMonth = (d) => {
+  const m = new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }).replace(/\s*г\.?$/, '');
+  return m.charAt(0).toUpperCase() + m.slice(1);
+};
+const pjDays = (a, b) => Math.round((new Date(`${b}T12:00:00Z`) - new Date(`${a}T12:00:00Z`)) / 86_400_000);
+const pjNum = (v) => String(v).replace('.', ',');
+const pjMetric = (v, unit = '') => (v === null || v === undefined || v === '' ? '—' : /₽/.test(unit) ? `${Math.round(v).toLocaleString('ru-RU')} ${unit}` : `${pjNum(v)}${unit ? ` ${unit}` : ''}`);
+// период этапа: «12–19 дек.» или «28 дек. — 9 янв.»
+function pjRange(a, b) {
+  if (!a) return '—';
+  if (!b || a === b) return pjDate(a);
+  if (a.slice(0, 7) === b.slice(0, 7)) return `${Number(a.slice(8, 10))}–${pjDate(b)}`;
+  return `${pjDate(a)} — ${pjDate(b)}`;
+}
+const KIND = { legal: 'ТК РФ', wait: 'Ожидание' };
+const PJ_TYPE = { automation: 'Автоматизация', staff: 'Сокращение штата и автоматизация', launch: 'Запуск направления', process: 'Порядок в процессах' };
+const pjType = (p) => p.typeLabel || PJ_TYPE[p.type] || '';
+const PJ_SVG = {
+  check: '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+};
 
 // ---------- список ----------
+function pjListRow(p) {
+  const f = p.forecast || {};
+  const total = Math.max(1, p.total || 0);
+  const pct = Math.round(((p.done || 0) / total) * 100);
+  const e = p.economics || {};
+  const money = f.savingsMonthly ?? e.savingsMonthly ?? null;
+  const type = pjType(p);
+  const flags = [
+    f.overdue ? `<span class="pjp-flag is-late">Просрочено на ${f.overdue} дн.</span>` : '',
+    p.openDecisions ? `<span class="pjp-flag is-dec">${p.openDecisions > 1 ? `Нужны решения: ${p.openDecisions}` : 'Нужно ваше решение'}</span>` : '',
+  ].join('');
+  return `<li><a class="pjl-row" href="#/project/${esc(p.id)}">
+    <div class="pjl-main">
+      ${type ? `<span class="pjl-type">${esc(type)}</span>` : ''}
+      <h3>${esc(p.title)}</h3>
+      ${p.variant ? `<p class="pjl-var">${esc(p.variant)}</p>` : ''}
+    </div>
+    <div class="pjl-now">
+      ${f.current ? `<span class="pjl-cur"><b>${esc(f.current.title)}</b><small>до ${pjDate(f.current.end)}</small></span>` : '<span class="pjl-cur is-done"><b>Все этапы выполнены</b></span>'}
+      ${flags ? `<span class="pjl-flags">${flags}</span>` : ''}
+    </div>
+    <div class="pjl-prog" aria-label="Выполнено ${p.done || 0} из ${p.total || 0} этапов">
+      <span class="pjl-bar"><i style="width:${pct}%"></i></span><small>${p.done || 0} из ${p.total || 0}</small>
+    </div>
+    <div class="pjl-money">
+      ${money !== null ? `<b>${pjRub(money)}</b><small>в месяц, к ${pjDate(f.end)}</small>` : e.freedHours ? `<b>≈${e.freedHours} ч</b><small>в месяц освободится</small>` : `<b class="muted">—</b><small>к ${pjDate(f.end)}</small>`}
+    </div>
+  </a></li>`;
+}
+
 async function viewSolutions() {
   if (state.user?.role === 'executor' && typeof viewInvitations === 'function') return viewInvitations(); // у исполнителя «Мои проекты» — отклики и приглашения
   const { projects } = await api('/solutions');
-  render(`<div class="tl-page">
-    <section class="card pj-start">
-      <div><h2>Новая задача</h2><p class="muted">Опишите задачу одной фразой — помощник задаст пару вопросов, найдёт цены, предложит варианты и составит календарный план.</p></div>
+  render(`<div class="tl-page pjl-page">
+    <section class="pjl-new">
+      <p>Опишите задачу одной фразой — помощник задаст пару вопросов, найдёт цены, предложит варианты и составит календарный план.</p>
       <button type="button" class="btn" data-open-assistant>Описать задачу помощнику</button>
     </section>
     ${
       projects.length
-        ? projects
-            .map(
-              (p) => `<a class="card pj-item" href="#/project/${esc(p.id)}">
-          <div class="pj-item-main"><h3>${esc(p.title)}</h3><p class="muted small">${esc(p.variant || '')}</p>
-            <div class="pj-bar"><span style="width:${Math.round((p.done / Math.max(1, p.total)) * 100)}%"></span></div>
-            <p class="small">${p.forecast.current ? `Сейчас: ${esc(p.forecast.current.title)} · до ${pjDate(p.forecast.current.end)}` : 'Все этапы выполнены'}${p.forecast.overdue ? ` · <b class="pj-late">просрочено ${p.forecast.overdue} дн.</b>` : ''}${p.openDecisions ? ` · <b class="pj-dec">нужно решение: ${p.openDecisions}</b>` : ''}</p></div>
-          <div class="pj-item-side"><b>${p.forecast.savingsMonthly !== null ? `${pjRub(p.forecast.savingsMonthly)}/мес` : '—'}</b><small>ожидаемая экономия</small><small>результат к ${pjDate(p.forecast.end, { day: 'numeric', month: 'long' })}</small></div>
-        </a>`,
-            )
-            .join('')
-        : '<div class="card empty"><p>Проектов пока нет. Когда вы выберете вариант решения в чате с помощником, проект с планом появится здесь.</p></div>'
+        ? `<ul class="pjl" role="list">${projects.map(pjListRow).join('')}</ul>`
+        : '<p class="pjl-empty">Проектов пока нет. Когда вы выберете вариант решения в чате с помощником, проект с планом появится здесь.</p>'
     }
   </div>`);
 }
@@ -40,111 +85,256 @@ async function viewSolution(id) {
   if (PJ.id !== id) PJ.chatOpen = false;
   PJ.id = id;
   PJ.cp = null;
+  PJ.drawn = null; // новая страница — начинаем сверху
   PJ.data = await api(`/solutions/${id}`);
   drawSolution();
 }
 
+// (а) что это за проект
+function headHtml(p) {
+  const type = pjType(p);
+  const v = p.variant || {};
+  return `<header class="pjp-head">
+    ${type ? `<p class="pjp-type">${esc(type)}</p>` : ''}
+    <h2 class="pjp-title">${esc(p.title)}</h2>
+    ${v.title || v.approach ? `<p class="pjp-lead">${v.title ? `<b>${esc(v.title)}.</b> ` : ''}${esc(v.approach || '')}</p>` : ''}
+    ${p.request && p.request !== p.title ? `<p class="pjp-req">Задача: «${esc(p.request)}»</p>` : ''}
+  </header>`;
+}
+
+// (б) ожидаемый результат и прогноз
 function resultHtml(p) {
   const e = p.economics || {};
-  const f = p.forecast;
-  const diff = f.savingsMonthly !== null && e.savingsMonthly !== null ? f.savingsMonthly - e.savingsMonthly : 0;
-  return `<section class="card pjv-head">
-    <p class="muted small">Задача: «${esc(p.request || p.title)}»</p>
-    <h2>${esc(p.title)}</h2>
-    <p class="pj-variant"><b>${esc(p.variant?.title || '')}.</b> ${esc(p.variant?.approach || '')}</p>
-    <div class="pj-nums">
-      <div class="pj-num"><span>Ожидаемый результат</span>
-        <b>${e.staffBefore ? `штат ${e.staffBefore} → ${e.staffAfter ?? e.staffBefore} · ` : ''}${e.savingsMonthly !== null ? `экономия ${pjRub(e.savingsMonthly)}/мес` : 'экономия — уточните зарплаты'}</b>
-        <small>за год ${pjRub(e.savingsYear)} · вложения ${pjRub(e.oneTime)}${e.paybackMonths !== null ? ` · окупаемость ${String(e.paybackMonths).replace('.', ',')} мес после перехода` : ''} · результат к ${pjDate(p.plannedEnd, { day: 'numeric', month: 'long', year: 'numeric' })}</small></div>
-      <div class="pj-num ${f.overdue || f.delay || diff < 0 ? 'warn' : 'ok'}"><span>Прогноз сейчас</span>
-        <b>${f.savingsMonthly !== null ? `${pjRub(f.savingsMonthly)}/мес` : '—'} · к ${pjDate(f.end, { day: 'numeric', month: 'long' })}</b>
-        <small>${[f.delay ? `сдвиг срока ${f.delay} дн.` : 'в срок', f.overdue ? `текущий этап просрочен на ${f.overdue} дн.` : '', ...(f.note || [])].filter(Boolean).join(' · ')}</small></div>
+  const f = p.forecast || {};
+  const facts = [
+    e.cut > 0 && e.staffBefore ? ['Штат', `${e.staffBefore} → ${e.staffAfter ?? e.staffBefore}`] : null,
+    e.freedHours ? ['Освободится', `≈${e.freedHours} ч в месяц`] : null,
+    ['Вложения', e.oneTime ? pjRub(e.oneTime) : 'нет'],
+    e.oneTime && e.paybackMonths !== null && e.paybackMonths !== undefined ? ['Окупится', `за ${pjNum(e.paybackMonths)} мес`] : null,
+    e.savingsYear ? ['За год', pjRub(e.savingsYear)] : null,
+    ['Результат к', pjFull(p.plannedEnd)],
+  ].filter(Boolean);
+  const big = (n) =>
+    n !== null && n !== undefined ? `<p class="pjp-big">${pjRub(n)}<small> в месяц</small></p>` : e.freedHours ? `<p class="pjp-big">≈${e.freedHours} ч<small> в месяц</small></p>` : '<p class="pjp-big is-empty">Экономию посчитаем, когда уточните зарплаты</p>';
+  const lessMoney = f.savingsMonthly !== null && f.savingsMonthly !== undefined && e.savingsMonthly !== null && e.savingsMonthly !== undefined && f.savingsMonthly < e.savingsMonthly;
+  const warn = f.overdue || f.delay || lessMoney;
+  const status = f.overdue ? `Этап просрочен на ${f.overdue} дн.` : f.delay ? `Сдвиг на ${f.delay} дн.` : lessMoney ? 'Ниже плана' : 'По плану';
+  const lines = [
+    f.end ? `Завершение ${pjFull(f.end)}${f.delay ? `, на ${f.delay} дн. позже плана` : ''}.` : '',
+    !warn ? 'Срок и экономия совпадают с расчётом.' : '',
+    lessMoney ? `Экономия меньше расчётной на ${pjRub(e.savingsMonthly - f.savingsMonthly)} в месяц.` : '',
+    ...(f.note || []).map((x) => `${x.charAt(0).toUpperCase()}${x.slice(1)}.`),
+  ].filter(Boolean);
+  return `<section class="pjp-outcome" aria-label="Результат проекта">
+    <div class="pjp-oc">
+      <h3>Ожидаемый результат</h3>
+      ${big(e.savingsMonthly)}
+      <dl class="pjp-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     </div>
-    ${e.assumptions?.length ? `<p class="as-var-note">${esc(e.assumptions.join('. '))}</p>` : ''}
+    <div class="pjp-oc pjp-fc ${warn ? 'is-warn' : 'is-ok'}">
+      <h3>Прогноз сейчас <span class="pjp-flag ${warn ? 'is-dec' : 'is-ok'}">${status}</span></h3>
+      ${big(f.savingsMonthly ?? null)}
+      ${lines.length ? `<p class="pjp-fc-note">${lines.map(esc).join(' ')}</p>` : ''}
+    </div>
   </section>`;
 }
 
-function nowHtml(p) {
-  const cur = p.plan.find((s) => s.status !== 'done');
-  if (!cur) return '<section class="card pj-now done"><b>Все этапы выполнены.</b> Подведите итоги в чате проекта.</section>';
-  const late = cur.end < p.today;
-  return `<section class="card pj-now${late ? ' late' : ''}">
-    <div><span class="muted small">${cur.status === 'doing' ? 'Сейчас идёт' : 'Следующий шаг'}${KIND[cur.kind] ? ` · ${KIND[cur.kind]}` : ''}</span>
-      <h3>${esc(cur.title)}</h3><p class="small">${pjDate(cur.start)} — ${pjDate(cur.end)}${late ? ` · <b class="pj-late">просрочено</b>` : ''}</p>
-      ${!cur.open ? '<p class="small pj-lock">Откроется после контрольной точки, которая подтвердит, что замена работает.</p>' : ''}</div>
-    <div class="tl-row">${cur.open ? stageButtons(cur) : ''}</div>
-  </section>`;
-}
-
-function stageButtons(s) {
+function stageButtons(s, quiet = false) {
   if (s.status === 'done') return '';
-  if (s.kind === 'checkpoint') return `<button type="button" class="btn small" data-cp="${esc(s.id)}">Внести факт</button>`;
-  return `${s.status === 'todo' ? `<button type="button" class="btn small secondary" data-st="${esc(s.id)}" data-a="doing">Начать</button>` : ''}<button type="button" class="btn small" data-st="${esc(s.id)}" data-a="done">Готово</button>`;
+  const b = quiet ? 'pjp-qbtn' : 'btn small';
+  const b2 = quiet ? 'pjp-qbtn' : 'btn small secondary';
+  if (s.kind === 'checkpoint') return PJ.cp === s.id ? '' : `<button type="button" class="${b}" data-cp="${esc(s.id)}">${(PJ.data?.project?.checkpoints || []).some((c) => c.stageId === s.id) ? 'Внести новый замер' : 'Внести факт'}</button>`;
+  return `${s.status === 'todo' ? `<button type="button" class="${b2}" data-st="${esc(s.id)}" data-a="doing">Начать</button>` : ''}<button type="button" class="${b}" data-st="${esc(s.id)}" data-a="done">Готово</button>`;
+}
+const shiftButton = (s, quiet = false) => (s.kind !== 'checkpoint' && s.status !== 'done' ? `<button type="button" class="${quiet ? 'pjp-qbtn' : 'pjp-qbtn is-muted'}" data-shift="${esc(s.id)}">Сдвинуть срок</button>` : '');
+
+// контрольная точка, которая держит закрытые этапы
+const pjGateFor = (p, i) => p.plan.slice(0, i).filter((s) => s.kind === 'checkpoint' && s.gate && s.status !== 'done').pop() || null;
+
+// (в) что сделать сейчас
+function nowHtml(p) {
+  const i = p.plan.findIndex((s) => s.status !== 'done');
+  const cur = p.plan[i];
+  if (!cur)
+    return `<section class="pjp-now is-done" aria-label="Текущий шаг"><p class="pjp-now-k">Все этапы выполнены</p><h3>Проект завершён</h3><p class="pjp-now-when">Подведите итоги в чате проекта: помощник сравнит результат с расчётом.</p></section>`;
+  const late = cur.end < p.today;
+  const when = late
+    ? `<b class="pjp-late-t">Просрочено на ${pjDays(cur.end, p.today)} дн.</b> Срок был ${pjLong(cur.end)}.`
+    : cur.start > p.today
+      ? cur.start === cur.end
+        ? `Запланировано на ${pjLong(cur.start)}.`
+        : `Начнётся ${pjLong(cur.start)}, срок ${pjLong(cur.end)}.`
+      : `Срок ${pjLong(cur.end)}${pjDays(p.today, cur.end) > 0 ? `, осталось ${pjDays(p.today, cur.end)} дн.` : ', это сегодня'}.`;
+  const dec = cur.decisionId ? p.decisions.find((d) => d.id === cur.decisionId) : null;
+  const cp = cur.kind === 'checkpoint' ? p.checkpoints.find((c) => c.stageId === cur.id) : null;
+  const gate = !cur.open ? pjGateFor(p, i) : null;
+  const tag = cur.kind === 'checkpoint' ? 'Контрольная точка' : KIND[cur.kind] || (cur.hireFor ? 'Найм' : '');
+  return `<section class="pjp-now${late ? ' is-late' : ''}" aria-labelledby="pjpNowT">
+    <p class="pjp-now-k">${cur.status === 'doing' ? 'Сейчас идёт' : 'Следующий шаг'}${tag ? ` <span class="pjp-tag">${tag}</span>` : ''}</p>
+    <h3 id="pjpNowT" tabindex="-1">${esc(cur.title)}</h3>
+    <p class="pjp-now-when">${when}</p>
+    ${cur.kind === 'checkpoint' && PJ.cp !== cur.id && !cp ? `<p class="pjp-now-hint">Внесите фактические показатели — сайт сравнит их с планом и подскажет, что поправить.</p>` : ''}
+    ${cur.specialist ? `<p class="pjp-now-hint">Нужен специалист: ${esc(cur.specialist.role)}.${dec && !dec.chosen ? ' <b class="pjp-dec-t">Выберите ниже, кто сделает этап.</b>' : ''}</p>` : ''}
+    ${!cur.open ? `<p class="pjp-now-hint pjp-lock-t">${PJ_SVG.lock}<span>Откроется после ${gate ? `«${esc(gate.title)}»` : 'контрольной точки'} — она подтвердит, что замена работает.</span></p>` : ''}
+    ${cp ? cpResultHtml(cp) : ''}
+    ${PJ.cp === cur.id ? cpFormHtml(p, cur) : ''}
+    ${
+      cur.open && PJ.cp !== cur.id
+        ? `<div class="pjp-now-act">${stageButtons(cur)}${shiftButton(cur)}<button type="button" class="pjp-qbtn is-muted" data-pjask>Спросить помощника</button></div>`
+        : ''
+    }
+  </section>`;
 }
 
+function decOptionsHtml(d) {
+  return `<div class="pjp-opts" role="group" aria-label="${esc(d.question)}">${d.options
+    .map(
+      (o) => `<button type="button" class="pj-opt pjp-opt${d.chosen === o.id ? ' on' : ''}" data-dec="${esc(d.id)}" data-opt="${esc(o.id)}" aria-pressed="${d.chosen === o.id}">
+      <span class="pjp-radio" aria-hidden="true"></span>
+      <span class="pjp-opt-text"><b>${esc(o.label)}</b>${o.detail ? `<small>${esc(o.detail)}</small>` : ''}</span>
+      ${o.effect ? `<span class="pjp-opt-eff">${esc(o.effect)}</span>` : ''}
+    </button>`,
+    )
+    .join('')}</div>`;
+}
+
+// решения, которые ждут выбора, — один блок сразу под текущим шагом
 function decisionsHtml(p) {
-  if (!p.decisions.length) return '';
-  return `<section class="card"><h2>Решения</h2><p class="muted small">Где решению нужен человек, помощник проверил подбор на платформе. Ваш выбор записывается в проект — его можно поменять, план перестроится.</p>
-    ${p.decisions
-      .map(
-        (d) => `<div class="pj-dec-box${d.chosen ? '' : ' open'}"><p><b>${esc(d.question)}</b></p>
-      <div class="pj-opts">${d.options
-        .map(
-          (o) => `<button type="button" class="pj-opt${d.chosen === o.id ? ' on' : ''}" data-dec="${esc(d.id)}" data-opt="${esc(o.id)}">
-          <b>${esc(o.label)}</b><small>${esc(o.detail)}</small><small class="muted">${esc(o.effect)}</small></button>`,
-        )
-        .join('')}</div>
-      ${d.chosen ? `<p class="small muted">Выбрано ${pjDate(d.chosenAt.slice(0, 10), { day: 'numeric', month: 'long' })}${d.note ? ` — ${esc(d.note)}` : ''}${d.history.length ? ` · раньше: ${d.history.map((h) => esc(d.options.find((o) => o.id === h.option)?.label || h.option)).join(', ')}` : ''}</p>` : '<p class="small pj-dec">Решение не выбрано</p>'}
-      ${d.chosen === 'hire' ? '<a class="tl-link small" href="#/hire">Открыть подбор специалистов →</a>' : d.chosen === 'executor' ? '<a class="tl-link small" href="#/executors">Каталог исполнителей →</a>' : ''}
-    </div>`,
-      )
-      .join('')}</section>`;
+  const open = (p.decisions || []).filter((d) => !d.chosen);
+  if (!open.length) return '';
+  return `<section class="pjp-decide" aria-labelledby="pjpDecT">
+    <h3 id="pjpDecT">${open.length > 1 ? 'Нужны ваши решения' : 'Нужно ваше решение'}</h3>
+    <p class="pjp-hint">Помощник уже проверил подбор на платформе. Выбор записывается в проект, его можно поменять — план перестроится.</p>
+    ${open.map((d) => `<div class="pjp-dec"><p class="pjp-q">${esc(d.question)}</p>${decOptionsHtml(d)}</div>`).join('')}
+  </section>`;
+}
+
+// выбранное решение — в строке этапа, свёрнуто
+function decisionDoneHtml(p, s, d) {
+  const label = d.options.find((o) => o.id === d.chosen)?.label || '';
+  const link = d.chosen === 'hire' ? '<a class="pjp-a" href="#/hire">Открыть подбор специалистов</a>' : d.chosen === 'executor' ? '<a class="pjp-a" href="#/executors">Каталог исполнителей</a>' : '';
+  if (s.status === 'done') return `<p class="pjp-st-note">Делал: ${esc(label)}</p>`;
+  const hist = d.history?.length ? ` Раньше: ${d.history.map((h) => esc(d.options.find((o) => o.id === h.option)?.label || h.option)).join(', ')}.` : '';
+  return `<details class="pjp-dec-done">
+      <summary><span>Кто делает: <b>${esc(label)}</b></span><span class="pjp-a">Изменить</span></summary>
+      ${decOptionsHtml(d)}
+      <p class="pjp-st-note">Выбрано ${d.chosenAt ? pjLong(d.chosenAt.slice(0, 10)) : ''}${d.note ? ` — ${esc(d.note)}` : ''}.${hist}</p>
+    </details>${link ? `<p class="pjp-st-note">${link}</p>` : ''}`;
 }
 
 function cpFormHtml(p, s) {
   const prev = p.checkpoints.find((c) => c.stageId === s.id);
-  return `<form class="pj-cp" data-cpform="${esc(s.id)}">
-    ${p.metrics.map((m) => `<label><span>${esc(m.name)}, ${esc(m.unit)} <small class="muted">цель ${m.better === 'more' ? '≥' : '≤'} ${m.unit === '₽/мес' ? pjRub(m.target) : m.target}</small></span><input name="${esc(m.key)}" inputmode="decimal" value="${prev ? esc(prev.rows.find((r) => r.key === m.key)?.fact ?? '') : ''}"></label>`).join('')}
-    <div class="tl-row"><button class="btn small" type="submit">Сравнить с планом</button><button class="btn small secondary" type="button" data-cpclose>Отмена</button></div>
+  const metrics = p.metrics || [];
+  return `<form class="pj-cp pjp-cpform" data-cpform="${esc(s.id)}">
+    <p class="pjp-cpform-t">Факт на ${pjLong(p.today)}</p>
+    <div class="pjp-cpfields">${metrics
+      .map(
+        (m) => `<label class="pjp-cpf"><span class="pjp-cpf-name">${esc(m.name)}</span>
+        <span class="pjp-cpf-in"><input name="${esc(m.key)}" inputmode="decimal" autocomplete="off" value="${prev ? esc(prev.rows.find((r) => r.key === m.key)?.fact ?? '') : ''}"><span>${esc(m.unit || '')}</span></span>
+        <small>Цель: ${m.better === 'more' ? 'не меньше' : 'не больше'} ${esc(pjMetric(m.target, m.unit))}</small></label>`,
+      )
+      .join('')}</div>
+    <div class="pjp-now-act"><button class="btn small" type="submit">Сравнить с планом</button><button class="btn small secondary" type="button" data-cpclose>Отмена</button></div>
   </form>`;
 }
 
-function cpResultHtml(c) {
-  return `<div class="pj-cpres ${c.passed ? 'ok' : 'warn'}${PJ.newCp === c.stageId ? ' is-new' : ''}"><b>${c.passed ? 'Идём по плану' : 'Отстаём от плана'}</b>
-    <ul>${c.rows.filter((r) => r.fact !== null).map((r) => `<li class="${r.ok === false ? 'bad' : ''}">${esc(r.name)}: ${r.unit === '₽/мес' ? pjRub(r.fact) : `${r.fact} ${esc(r.unit)}`} (цель ${r.unit === '₽/мес' ? pjRub(r.target) : r.target})</li>`).join('')}</ul>
-    ${c.analysis ? `<p>${esc(c.analysis.summary)}</p>${c.analysis.recommendations?.length ? `<ul>${c.analysis.recommendations.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}` : ''}</div>`;
+function cpResultHtml(c, compact = false) {
+  const rows = c.rows.filter((r) => r.fact !== null);
+  const head = `${c.passed ? 'Идём по плану' : 'Отстаём от плана'}<small>замер ${c.at ? pjLong(c.at.slice(0, 10)) : ''}</small>`;
+  const body = `<ul class="pjp-cprows">${rows
+    .map(
+      (r) => `<li class="${r.ok === false ? 'bad' : 'good'}"><span>${esc(r.name)}</span><b>${esc(pjMetric(r.fact, r.unit))}</b><small>цель ${esc(pjMetric(r.target, r.unit))}</small></li>`,
+    )
+    .join('')}</ul>
+    ${c.analysis?.summary ? `<p>${esc(c.analysis.summary)}</p>` : ''}
+    ${c.analysis?.recommendations?.length ? `<ul class="pjp-recs">${c.analysis.recommendations.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
+  const cls = `pj-cpres pjp-cpres ${c.passed ? 'ok' : 'warn'}${PJ.newCp === c.stageId ? ' is-new' : ''}`;
+  // пройденная точка в маршруте — одной строкой, показатели по нажатию
+  if (compact) return `<details class="${cls} is-compact"><summary class="pjp-cpres-t">${head}<span class="pjp-a">Показатели</span></summary>${body}</details>`;
+  return `<div class="${cls}"><p class="pjp-cpres-t">${head}</p>${body}</div>`;
 }
 
+// (г) маршрут: вертикальная линия по месяцам, отметка «сегодня», контрольные точки ромбом
 function planHtml(p) {
+  const plan = p.plan || [];
+  const curIdx = plan.findIndex((s) => s.status !== 'done');
+  const done = plan.filter((s) => s.status === 'done').length;
+  const todayLi = `<li class="pjp-today"><span>Сегодня, ${pjLong(p.today)}</span></li>`;
   let month = '';
-  const rows = p.plan
-    .map((s) => {
-      const m = pjMonth(s.start);
-      const head = m !== month ? `<li class="pj-month">${esc(m)}</li>` : '';
-      month = m;
-      const cp = p.checkpoints.find((c) => c.stageId === s.id);
-      const dec = s.decisionId ? p.decisions.find((d) => d.id === s.decisionId) : null;
-      return `${head}<li class="pj-st ${s.kind} ${s.status}${s.open ? '' : ' locked'}${s.status !== 'done' && s.end < p.today ? ' late' : ''}">
-        <span class="pj-dot" aria-hidden="true">${s.status === 'done' ? '✓' : s.kind === 'checkpoint' ? '◆' : s.open ? '' : '🔒'}</span>
-        <div class="pj-st-body">
-          <div class="pj-st-top"><span class="pj-dates">${pjDate(s.start)}${s.end !== s.start ? ` — ${pjDate(s.end)}` : ''}</span>${KIND[s.kind] ? `<span class="pj-kind">${KIND[s.kind]}</span>` : ''}${s.hireFor ? '<span class="pj-kind">Найм</span>' : ''}</div>
-          <b>${esc(s.title)}</b>
-          ${s.specialist ? `<small class="muted">Нужен: ${esc(s.specialist.role)}${dec ? ` · ${dec.chosen ? esc(dec.options.find((o) => o.id === dec.chosen)?.label || '') : '<span class="pj-dec">решение не выбрано</span>'}` : ''}</small>` : ''}
-          ${cp ? cpResultHtml(cp) : ''}
-          ${PJ.cp === s.id ? cpFormHtml(p, s) : ''}
-        </div>
-        <div class="pj-st-act">${s.open && s.status !== 'done' ? `${stageButtons(s)}${s.kind !== 'checkpoint' ? `<button type="button" class="pj-shift" data-shift="${esc(s.id)}" title="Сдвинуть срок">⇢</button>` : ''}` : ''}</div>
-      </li>`;
-    })
-    .join('');
-  return `<section class="card"><h2>Маршрут решения</h2><p class="muted small">Даты — по рабочим дням с учётом праздников. Когда этап закрыт раньше или позже срока, следующие этапы сдвигаются сами.</p><ol class="pj-plan">${rows}</ol></section>`;
+  let todayPut = false;
+  let lockNote = false;
+  const out = [];
+  plan.forEach((s, i) => {
+    const m = pjMonth(s.start);
+    const past = i > 0 && plan[i - 1].status === 'done';
+    if (!todayPut && s.start > p.today && s.status !== 'done') {
+      // «сегодня» — перед первым этапом, который ещё не начался по календарю
+      if (m !== month && pjMonth(p.today) !== m) out.push(todayLi), (todayPut = true);
+    }
+    if (m !== month) out.push(`<li class="pjp-mo${past ? ' is-past' : ''}"><h4>${esc(m)}</h4></li>`);
+    month = m;
+    if (!todayPut && s.start > p.today && s.status !== 'done') out.push(todayLi), (todayPut = true);
+    if (!s.open && !lockNote) {
+      lockNote = true;
+      const gate = pjGateFor(p, i);
+      const legal = plan.slice(i).some((x) => x.kind === 'legal');
+      out.push(`<li class="pjp-locknote">${PJ_SVG.lock}<p>${legal ? 'Шаги по сокращению по ТК РФ' : 'Следующие шаги'} откроются после ${gate ? `«${esc(gate.title)}»` : 'контрольной точки'}. Сначала убедимся, что замена работает, — только потом уведомляем сотрудников.</p></li>`);
+    }
+    const cp = s.kind === 'checkpoint' ? p.checkpoints.find((c) => c.stageId === s.id) : null;
+    const dec = s.decisionId ? p.decisions.find((d) => d.id === s.decisionId) : null;
+    const isCur = i === curIdx;
+    const late = s.status !== 'done' && s.end < p.today;
+    const tag = KIND[s.kind] || (s.hireFor ? 'Найм' : '');
+    const st = s.status === 'done' ? 'выполнено' : s.status === 'doing' ? 'идёт' : !s.open ? 'закрыто до контрольной точки' : 'впереди';
+    const cls = ['pjp-st', `is-${s.status}`, s.kind === 'checkpoint' ? 'is-cp' : '', cp && !cp.passed && s.status !== 'done' ? 'is-behind' : '', s.open ? '' : 'is-locked', late ? 'is-late' : '', isCur ? 'is-current' : ''].filter(Boolean).join(' ');
+    const act = s.open && s.status !== 'done' && !isCur ? `${stageButtons(s, true)}${shiftButton(s, true)}` : '';
+    out.push(`<li class="${cls}">
+      <span class="pjp-node" aria-hidden="true">${s.status === 'done' ? PJ_SVG.check : ''}</span>
+      <div class="pjp-st-body">
+        <p class="pjp-st-title">${esc(s.title)}<span class="pjp-sr">, ${st}</span></p>
+        <p class="pjp-st-meta"><span class="pjp-dates">${pjRange(s.start, s.end)}</span>${tag ? `<span class="pjp-tag">${tag}</span>` : ''}${isCur ? '<span class="pjp-tag is-now">Сейчас</span>' : ''}${late ? `<span class="pjp-late-t">просрочено на ${pjDays(s.end, p.today)} дн.</span>` : ''}</p>
+        ${s.specialist && !(dec && dec.chosen) ? `<p class="pjp-st-note">Нужен: ${esc(s.specialist.role)}${dec ? '. <b class="pjp-dec-t">Решение не выбрано</b>' : ''}</p>` : ''}
+        ${dec && dec.chosen ? decisionDoneHtml(p, s, dec) : ''}
+        ${cp && !isCur ? cpResultHtml(cp, cp.passed && s.status === 'done' && PJ.newCp !== cp.stageId) : ''}
+        ${PJ.cp === s.id && !isCur ? cpFormHtml(p, s) : ''}
+      </div>
+      ${act ? `<div class="pjp-st-act">${act}</div>` : ''}
+    </li>`);
+  });
+  if (!todayPut && curIdx !== -1) out.push(todayLi);
+  return `<section class="pjp-route" aria-labelledby="pjpRouteT">
+    <div class="pjp-sec-head"><h3 id="pjpRouteT">Маршрут</h3><span>Выполнено ${done} из ${plan.length}</span></div>
+    <p class="pjp-hint">Даты — по рабочим дням с учётом праздников. Если этап закрыт раньше или позже срока, следующие сдвигаются сами.</p>
+    <ol class="pjp-tl">${out.join('')}</ol>
+  </section>`;
 }
 
+// (д) справка
 function sideHtml(p) {
   const v = p.variant || {};
-  return `${v.services?.length ? `<section class="card"><h2>Сервисы и цены</h2><ul class="bz-list">${v.services.map((x) => `<li>${esc(x.name)}${x.plan ? `, ${esc(x.plan)}` : ''} — ${x.monthly ? `${pjRub(x.monthly)}/мес` : 'цена уточняется'}${x.source ? ` · <a href="${esc(x.source)}" target="_blank" rel="noopener nofollow">источник</a>` : ''}</li>`).join('')}</ul></section>` : ''}
-    ${v.risks?.length ? `<section class="card"><h2>Риски</h2><ul class="bz-list">${v.risks.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></section>` : ''}
-    ${p.alternatives?.length ? `<section class="card"><h2>Другие варианты</h2><ul class="bz-list">${p.alternatives.map((a) => `<li>${esc(a.title)} — ${a.savingsMonthly !== null ? `${pjRub(a.savingsMonthly)}/мес` : '—'}, вложения ${pjRub(a.oneTime)}</li>`).join('')}</ul></section>` : ''}`;
+  const e = p.economics || {};
+  const sec = (title, body) => `<section class="pjp-aside-sec"><h3>${title}</h3>${body}</section>`;
+  return [
+    v.services?.length
+      ? sec(
+          'Сервисы и цены',
+          `<ul class="pjp-svc">${v.services
+            .map(
+              (x) => `<li><span>${esc(x.name)}${x.plan ? `<small>${esc(x.plan)}</small>` : ''}</span><b>${x.monthly ? `${pjRub(x.monthly)}<small>/мес</small>` : x.oneTime ? `${pjRub(x.oneTime)}<small> разово</small>` : '<small>цена уточняется</small>'}</b>${x.source ? `<a class="pjp-a" href="${esc(x.source)}" target="_blank" rel="noopener nofollow">Источник цены</a>` : ''}</li>`,
+            )
+            .join('')}</ul>`,
+        )
+      : '',
+    v.aiTakes?.length ? sec('Что возьмёт на себя ИИ', `<ul class="pjp-ul">${v.aiTakes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : '',
+    v.risks?.length ? sec('Риски', `<ul class="pjp-ul">${v.risks.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`) : '',
+    p.alternatives?.length
+      ? sec(
+          'Другие варианты',
+          `<ul class="pjp-alt">${p.alternatives.map((a) => `<li><span>${esc(a.title)}</span><small>${a.savingsMonthly !== null && a.savingsMonthly !== undefined ? `экономия ${pjRub(a.savingsMonthly)} в месяц, ` : ''}${a.oneTime ? `вложения ${pjRub(a.oneTime)}` : 'без вложений'}</small></li>`).join('')}</ul>`,
+        )
+      : '',
+    e.assumptions?.length ? sec('Из чего посчитано', `<ul class="pjp-ul is-quiet">${e.assumptions.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : '',
+  ].join('');
 }
 
 function chatHtml(p) {
@@ -158,23 +348,37 @@ function chatHtml(p) {
     <div class="pj-log" id="pjLog">${c.log.map((m, i) => asEntryHtml(m).replace(/^<div class="/, `<div class="${fresh(i).trim()} `)).join('')}
       ${c.pending ? `<div class="as-confirm${c.pending.id !== PJ.seenPending ? ' is-new' : ''}"><b>${esc(c.pending.title)}</b>${c.pending.details ? `<p>${asFmt(c.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" data-pjok="1">Подтвердить</button><button type="button" class="btn secondary" data-pjok="0">Отмена</button></div></div>` : ''}
       ${PJ.busy ? asTypingHtml() : ''}</div>
-    <div class="as-sugg">${!PJ.busy ? ['Что делать на текущем этапе?', 'Составь уведомление сотрудникам', 'Найди специалиста под этап'].map((x) => `<button type="button" data-pjs="${esc(x)}">${esc(x)}</button>`).join('') : ''}</div>
+    <div class="as-sugg">${!PJ.busy ? ['Что делать на текущем этапе?', ...(p.plan.some((s) => s.kind === 'legal') ? ['Составь уведомление сотрудникам'] : []), 'Найди специалиста под этап'].map((x) => `<button type="button" data-pjs="${esc(x)}">${esc(x)}</button>`).join('') : ''}</div>
     ${composerHtml({ id: 'pjForm', placeholder: 'Спросите про проект, попросите что-то сделать или приложите документ', files: c.files || [], busy: PJ.busy })}
   </section>`;
+}
+
+// ключ элемента в фокусе — чтобы вернуть фокус после перерисовки
+function pjFocusKey() {
+  const a = document.activeElement;
+  if (!a || !a.closest || !a.closest('.pjp')) return '';
+  const keys = ['st', 'a', 'dec', 'opt', 'shift', 'cp'].filter((k) => a.dataset[k] !== undefined);
+  return keys.length ? keys.map((k) => `[data-${k}="${CSS.escape(a.dataset[k])}"]`).join('') : '';
 }
 
 function drawSolution() {
   const p = PJ.data.project;
   document.title = `${p.title} — К делу`;
-  render(`<div class="pj-page">
-    <a class="tl-link small" href="#/projects">← Все проекты</a>
+  const keepY = PJ.drawn === PJ.id ? window.scrollY : 0; // действия на странице не отбрасывают её наверх
+  const focusKey = pjFocusKey();
+  render(`<div class="pj-page pjp">
+    <a class="pjp-back" href="#/projects">← Все проекты</a>
+    ${headHtml(p)}
     ${resultHtml(p)}
-    <div class="pjv-cols">
-      <div class="pj-main">${nowHtml(p)}${decisionsHtml(p)}${planHtml(p)}</div>
-      <aside class="pj-side">${sideHtml(p)}</aside>
+    <div class="pjp-cols">
+      <div class="pjp-main">${nowHtml(p)}${decisionsHtml(p)}${planHtml(p)}</div>
+      <aside class="pjp-side" aria-label="Подробности">${sideHtml(p)}</aside>
     </div>
     ${chatHtml(p)}
   </div>`);
+  PJ.drawn = PJ.id;
+  if (keepY) window.scrollTo(0, keepY);
+  if (focusKey) (document.querySelector(`.pjp ${focusKey}`) || document.getElementById('pjpNowT'))?.focus({ preventScroll: true });
   const log = document.getElementById('pjLog');
   if (log) log.scrollTop = log.scrollHeight;
   // что уже показано — больше не анимируем
@@ -221,15 +425,19 @@ async function pjChat(text) {
   drawSolution();
 }
 
+function pjOpenChat() {
+  PJ.chatOpen = true;
+  PJ.anim = 'open';
+  PJ.seen = PJ.data.project.chat?.log.length || 0; // история не «всплывает» при открытии
+  PJ.seenPending = PJ.data.project.chat?.pending?.id || null;
+}
+
 function wireSolution() {
   const root = document.querySelector('.pj-page');
   const openBtn = document.getElementById('pjcOpen');
   if (openBtn)
     openBtn.onclick = () => {
-      PJ.chatOpen = true;
-      PJ.anim = 'open';
-      PJ.seen = PJ.data.project.chat?.log.length || 0; // история не «всплывает» при открытии
-      PJ.seenPending = PJ.data.project.chat?.pending?.id || null;
+      pjOpenChat();
       drawSolution();
       document.querySelector('#pjForm textarea')?.focus();
     };
@@ -241,11 +449,19 @@ function wireSolution() {
         PJ.chatOpen = false;
         PJ.anim = 'back';
         drawSolution();
+        document.getElementById('pjcOpen')?.focus({ preventScroll: true });
       };
       if (!panel || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return done();
       panel.classList.add('is-closing');
       setTimeout(done, 230);
     };
+  root.querySelectorAll('[data-pjask]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        if (!PJ.chatOpen) pjOpenChat();
+        pjChat('Что делать на текущем этапе?');
+      }),
+  );
   root.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => pjAct(() => api(`/solutions/${PJ.id}/stage`, { method: 'POST', body: { stageId: b.dataset.st, action: b.dataset.a } }))));
   root.querySelectorAll('[data-shift]').forEach(
     (b) =>
@@ -277,7 +493,7 @@ function wireSolution() {
           PJ.cp = null;
           PJ.newCp = f.dataset.cpform;
           drawSolution();
-          toast(r.checkpoint.passed ? 'Контрольная точка пройдена' : 'Есть отставание — смотрите рекомендации');
+          toast(r.checkpoint?.passed ? 'Контрольная точка пройдена' : 'Есть отставание — смотрите рекомендации');
         } else btn.disabled = false;
       }),
   );

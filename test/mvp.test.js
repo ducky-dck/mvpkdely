@@ -102,8 +102,11 @@ test('API: сквозной путь от диагностики до приня
   store.reset();
   const server = createServer().listen(0);
   const base = `http://127.0.0.1:${server.address().port}/api`;
+  // пилоты — только для вошедшего бизнеса
+  const reg = await fetch(`${base}/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `10.20.${Math.floor(Math.random() * 200)}.1` }, body: JSON.stringify({ name: 'Ольга Тест', email: `biz${Date.now()}${Math.random().toString(36).slice(2, 6)}@ex.com`, password: 'abcdefgh1', consent: true, offer: true, country: 'RU', region: 'Краснодарский край', role: 'business' }) });
+  const ck = (reg.headers.get('set-cookie') || '').split(';')[0];
   const call = async (p, body) => {
-    const res = await fetch(base + p, body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    const res = await fetch(base + p, body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: ck }, body: JSON.stringify(body) } : { headers: { cookie: ck } });
     const data = await res.json();
     if (!res.ok) throw new Error(`${p}: ${data.error}`);
     return data;
@@ -187,8 +190,11 @@ test('регресс: «Создать следующий пилот» не пл
   store.reset();
   const server = createServer().listen(0);
   const base = `http://127.0.0.1:${server.address().port}/api`;
+  // пилоты — только для вошедшего бизнеса
+  const reg = await fetch(`${base}/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `10.20.${Math.floor(Math.random() * 200)}.1` }, body: JSON.stringify({ name: 'Ольга Тест', email: `biz${Date.now()}${Math.random().toString(36).slice(2, 6)}@ex.com`, password: 'abcdefgh1', consent: true, offer: true, country: 'RU', region: 'Краснодарский край', role: 'business' }) });
+  const ck = (reg.headers.get('set-cookie') || '').split(';')[0];
   const call = async (p, body) => {
-    const res = await fetch(base + p, body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    const res = await fetch(base + p, body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: ck }, body: JSON.stringify(body) } : { headers: { cookie: ck } });
     const data = await res.json();
     if (!res.ok) throw new Error(`${p}: ${data.error}`);
     return data;

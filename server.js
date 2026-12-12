@@ -228,10 +228,19 @@ route('GET', /^\/api\/cases$/, async () => {
   return db.cases.map((c) => ({ ...c, executorName: db.executors.find((e) => e.id === c.executorId)?.name }));
 });
 
-// --- Пилоты ---
-route('GET', /^\/api\/pilots$/, async () => {
+// --- Пилоты: только для вошедшего бизнеса и только свои ---
+function myPilot(db, req, id) {
+  const user = ownerFrom(db, req);
+  const p = db.pilots.find((x) => x.id === id && x.ownerId === user.id);
+  if (!p) throw new HttpError(404, 'Пилот не найден');
+  return p;
+}
+
+route('GET', /^\/api\/pilots$/, async (req) => {
   const db = store.get();
+  const user = ownerFrom(db, req);
   return db.pilots
+    .filter((p) => p.ownerId === user.id)
     .slice()
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((p) => pilotView(db, p));
@@ -240,7 +249,9 @@ route('GET', /^\/api\/pilots$/, async () => {
 route('POST', /^\/api\/pilots$/, async (req) => {
   const body = await readBody(req);
   const db = store.get();
+  const owner = ownerFrom(db, req);
   const diag = body.diagnosticId ? findOr404(db.diagnostics, body.diagnosticId, 'Диагностика') : null;
+  if (diag && diag.ownerId && diag.ownerId !== owner.id) throw new HttpError(404, 'Диагностика не найдена');
   const executor = db.executors.find((e) => e.id === body.executorId);
   const pilot = pilots.createPilot(db, store.newId, {
     diagnostic: diag,
@@ -250,20 +261,20 @@ route('POST', /^\/api\/pilots$/, async (req) => {
     kpis: body.kpis ?? diag?.report?.kpis,
     title: body.title ? str(body.title, 200) : undefined,
   });
-  pilot.ownerId = auth.userFromRequest(db, req)?.id || diag?.ownerId || null;
+  pilot.ownerId = owner.id;
   store.save();
   return pilotView(db, pilot);
 });
 
 route('GET', /^\/api\/pilots\/([\w-]+)$/, async (req, [id]) => {
   const db = store.get();
-  return pilotView(db, findOr404(db.pilots, id, 'Пилот'));
+  return pilotView(db, myPilot(db, req, id));
 });
 
 route('POST', /^\/api\/pilots\/([\w-]+)\/(pay|start|submit|accept|dispute|resolve_accept|resolve_refund|cancel)$/, async (req, [id, action]) => {
   const body = await readBody(req);
   const db = store.get();
-  const p = findOr404(db.pilots, id, 'Пилот');
+  const p = myPilot(db, req, id);
   pilots.transition(db, store.newId, p, action, body);
   store.save();
   return pilotView(db, p);
@@ -273,20 +284,20 @@ route('POST', /^\/api\/pilots\/([\w-]+)\/(pay|start|submit|accept|dispute|resolv
 route('POST', /^\/api\/pilots\/([\w-]+)\/curator$/, async (req, [id]) => {
   const body = await readBody(req);
   const db = store.get();
-  const p = findOr404(db.pilots, id, 'Пилот');
+  const p = myPilot(db, req, id);
   return agents.curate(p, db.executors.find((e) => e.id === p.executorId), { asOf: str(body.asOf, 40) });
 });
 
 route('GET', /^\/api\/pilots\/([\w-]+)\/act$/, async (req, [id]) => {
   const db = store.get();
-  const p = findOr404(db.pilots, id, 'Пилот');
+  const p = myPilot(db, req, id);
   if (!['submitted', 'disputed', 'accepted'].includes(p.status)) throw new HttpError(409, 'Акт готовится после сдачи результата');
   return agents.actDraft(p, db.executors.find((e) => e.id === p.executorId));
 });
 
 route('GET', /^\/api\/pilots\/([\w-]+)\/scaling$/, async (req, [id]) => {
   const db = store.get();
-  const p = findOr404(db.pilots, id, 'Пилот');
+  const p = myPilot(db, req, id);
   if (p.status !== 'accepted') throw new HttpError(409, 'Агент масштабирования работает после приёмки пилота');
   const diag = p.diagnosticId ? db.diagnostics.find((d) => d.id === p.diagnosticId) : null;
   return agents.scale(p, diag, db);
@@ -294,7 +305,7 @@ route('GET', /^\/api\/pilots\/([\w-]+)\/scaling$/, async (req, [id]) => {
 
 route('POST', /^\/api\/pilots\/([\w-]+)\/scaling\/next$/, async (req, [id]) => {
   const db = store.get();
-  const p = findOr404(db.pilots, id, 'Пилот');
+  const p = myPilot(db, req, id);
   if (p.status !== 'accepted') throw new HttpError(409, 'Сначала примите пилот');
   const diag = p.diagnosticId ? db.diagnostics.find((d) => d.id === p.diagnosticId) : null;
   // повторное нажатие не плодит дубли: возвращаем уже созданный следующий пилот
@@ -838,12 +849,22 @@ route('POST', /^\/api\/projects\/([\w-]+)\/pilot$/, async (req, [id]) => {
 
 // ---------- помощник: чат с GigaChat, который выполняет действия на сайте ----------
 const assistantHits = new Map(); // userId -> [время сообщений] — не больше 12 в минуту
-function assistantCtx(db, req) {
+const chatParam = (req) => {
+  const v = new URL(req.url, 'http://x').searchParams.get('chat');
+  return v && /^ach-[\w]+$/.test(v) ? v : null;
+};
+function assistantCtx(db, req, chat) {
   const user = auth.userFromRequest(db, req);
   if (!user) throw new HttpError(401, 'Войдите в кабинет');
   if (!['executor', 'business'].includes(user.role)) throw new HttpError(403, 'Помощник доступен бизнесу и исполнителям');
   hiring.ensure(db);
-  const s = assistant.stateOf(db, user);
+  let s = null;
+  try {
+    // chat === false — чат не нужен (список чатов, страница проекта): ничего не создаём
+    if (chat !== false) s = assistant.stateOf(db, user, chat === undefined ? chatParam(req) : chat);
+  } catch (e) {
+    throw new HttpError(e.status || 400, e.message);
+  }
   return {
     db,
     user,
@@ -857,18 +878,50 @@ function assistantCtx(db, req) {
     },
   };
 }
-const assistantReply = (ctx) => ({ ...assistant.publicState(ctx.s, ctx.user.role), navigate: ctx.out.navigate || null, refresh: Boolean(ctx.out.refresh) });
+const assistantReply = (ctx) => ({ ...assistant.publicState(ctx.s, ctx.user.role), chats: assistant.chatList(ctx.db, ctx.user), navigate: ctx.out.navigate || null, refresh: Boolean(ctx.out.refresh) });
 
 route('GET', /^\/api\/assistant$/, async (req) => {
   const db = store.get();
   const ctx = assistantCtx(db, req);
-  return assistant.publicState(ctx.s, ctx.user.role);
+  store.save();
+  return assistantReply(ctx);
+});
+
+// Список чатов помощника, новый чат, удаление
+route('GET', /^\/api\/assistant\/chats$/, async (req) => {
+  const db = store.get();
+  const ctx = assistantCtx(db, req, false);
+  return { chats: assistant.chatList(db, ctx.user) };
+});
+
+route('POST', /^\/api\/assistant\/chats$/, async (req) => {
+  const db = store.get();
+  const user = auth.userFromRequest(db, req);
+  if (!user) throw new HttpError(401, 'Войдите в кабинет');
+  if (!['executor', 'business'].includes(user.role)) throw new HttpError(403, 'Помощник доступен бизнесу и исполнителям');
+  // пустой новый чат не плодим: если последний чат ещё пустой — возвращаем его
+  const last = assistant.chatsOf(db, user)[0];
+  const c = last && !last.log.length && !(last.files || []).length ? last : assistant.newChat(db, user);
+  c.updatedAt = new Date().toISOString();
+  store.save();
+  return { ...assistant.publicState(c, user.role), chats: assistant.chatList(db, user) };
+});
+
+route('DELETE', /^\/api\/assistant\/chats\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  const ctx = assistantCtx(db, req, false);
+  const c = assistant.chatsOf(db, ctx.user).find((x) => x.id === id);
+  if (!c) throw new HttpError(404, 'Чат не найден');
+  for (const f of c.files || []) fs.rmSync(filePath(ctx.user.id, f), { force: true });
+  assistant.deleteChat(db, ctx.user, id);
+  store.save();
+  return { chats: assistant.chatList(db, ctx.user) };
 });
 
 route('POST', /^\/api\/assistant\/message$/, async (req) => {
   const body = await readBody(req);
   const db = store.get();
-  const ctx = assistantCtx(db, req);
+  const ctx = assistantCtx(db, req, body.chat ? str(body.chat, 40) : undefined);
   const now = Date.now();
   const hits = (assistantHits.get(ctx.user.id) || []).filter((t) => now - t < 60_000);
   if (hits.length >= 12) throw new HttpError(429, 'Слишком много сообщений подряд — подождите минуту');
@@ -883,8 +936,9 @@ route('POST', /^\/api\/assistant\/message$/, async (req) => {
 route('POST', /^\/api\/assistant\/confirm$/, async (req) => {
   const body = await readBody(req);
   const db = store.get();
-  const ctx = assistantCtx(db, req);
+  const ctx = assistantCtx(db, req, body.chat ? str(body.chat, 40) : undefined);
   await assistant.handleConfirm(ctx, str(body.id, 60), body.ok === true);
+  ctx.s.updatedAt = new Date().toISOString();
   store.save();
   return assistantReply(ctx);
 });
@@ -892,14 +946,14 @@ route('POST', /^\/api\/assistant\/confirm$/, async (req) => {
 route('POST', /^\/api\/assistant\/reset$/, async (req) => {
   const db = store.get();
   const ctx = assistantCtx(db, req);
-  Object.assign(ctx.s, { messages: [], log: [], pending: null, draft: null });
+  Object.assign(ctx.s, { messages: [], log: [], pending: null, draft: null, title: '' });
   store.save();
-  return assistant.publicState(ctx.s, ctx.user.role);
+  return assistantReply(ctx);
 });
 
 // ---------- проекты с календарным планом (из помощника-решателя) ----------
 function solutionCtx(db, req, id) {
-  const ctx = assistantCtx(db, req);
+  const ctx = assistantCtx(db, req, false);
   if (ctx.user.role !== 'business') throw new HttpError(403, 'Проекты доступны бизнесу');
   const p = solve.myProject(db, ctx.user, id);
   if (!p.chat) p.chat = { messages: [], log: [], pending: null };
@@ -915,7 +969,7 @@ route('GET', /^\/api\/solutions$/, async (req) => {
     projects: (db.projects || [])
       .filter((p) => p.ownerId === user.id && p.kind === 'solution')
       .reverse()
-      .map((p) => ({ id: p.id, title: p.title, status: p.status, variant: p.variant?.title, createdAt: p.createdAt, economics: { savingsMonthly: p.economics?.savingsMonthly ?? null, staffBefore: p.economics?.staffBefore ?? null, staffAfter: p.economics?.staffAfter ?? null }, forecast: plans.forecast(p, t), openDecisions: (p.decisions || []).filter((d) => !d.chosen).length, total: p.plan.length, done: p.plan.filter((x) => x.status === 'done').length })),
+      .map((p) => ({ id: p.id, title: p.title, status: p.status, type: p.type || plans.typeOf(null, p.economics), typeLabel: plans.TYPES[p.type || plans.typeOf(null, p.economics)], variant: p.variant?.title, createdAt: p.createdAt, economics: { savingsMonthly: p.economics?.savingsMonthly ?? null, staffBefore: p.economics?.staffBefore ?? null, staffAfter: p.economics?.staffAfter ?? null, cut: p.economics?.cut ?? 0, freedHours: p.economics?.freedHours ?? null }, forecast: plans.forecast(p, t), openDecisions: (p.decisions || []).filter((d) => !d.chosen).length, total: p.plan.length, done: p.plan.filter((x) => x.status === 'done').length })),
   };
 });
 
@@ -943,7 +997,8 @@ route('POST', /^\/api\/solutions\/([\w-]+)\/checkpoint$/, async (req, [id]) => {
   const db = store.get();
   const ctx = solutionCtx(db, req, id);
   const f = body.facts && typeof body.facts === 'object' ? body.facts : {};
-  const rec = await solve.recordCheckpoint(ctx.project, str(body.stageId, 40), { aiShare: f.aiShare, errors: f.errors, cost: f.cost });
+  const facts = Object.fromEntries((ctx.project.metrics || []).map((m) => [m.key, f[m.key]])); // только показатели этого проекта
+  const rec = await solve.recordCheckpoint(ctx.project, str(body.stageId, 40), facts);
   store.save();
   return { ...solutionReply(ctx), checkpoint: rec };
 });
@@ -1070,7 +1125,7 @@ route('POST', /^\/api\/assistant\/files$/, async (req) => {
   const ctx = assistantCtx(db, req);
   await chatFileAdd(req, ctx, buf);
   store.save();
-  return assistant.publicState(ctx.s, ctx.user.role);
+  return assistantReply(ctx);
 });
 
 route('DELETE', /^\/api\/assistant\/files\/([\w-]+)$/, async (req, [id]) => {
@@ -1078,7 +1133,7 @@ route('DELETE', /^\/api\/assistant\/files\/([\w-]+)$/, async (req, [id]) => {
   const ctx = assistantCtx(db, req);
   chatFileRemove(ctx, id);
   store.save();
-  return assistant.publicState(ctx.s, ctx.user.role);
+  return assistantReply(ctx);
 });
 
 route('POST', /^\/api\/solutions\/([\w-]+)\/files$/, async (req, [id]) => {
@@ -1431,6 +1486,8 @@ route('POST', /^\/api\/talent\/invitations\/([\w-]+)\/(accept|decline)$/, async 
 });
 
 route('POST', /^\/api\/reset$/, async () => {
+  // сброс данных — только в режиме разработки с демо-данными; на рабочем сайте его нет
+  if (!config.demoData) throw new HttpError(404, 'Не найдено');
   store.reset();
   return { ok: true };
 });

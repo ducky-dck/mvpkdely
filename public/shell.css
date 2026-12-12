@@ -230,3 +230,20 @@ body.sb-collapsed .sb-legal { display: none; }
 .sb-avatar-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sb-avatar-cam { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(16, 32, 44, .55); color: #fff; opacity: 0; transition: opacity .15s; }
 .sb-avatar-btn:hover .sb-avatar-cam, .sb-avatar-btn:focus-visible .sb-avatar-cam { opacity: 1; }
+
+/* «Помощник»: кнопка нового чата и сохранённые чаты */
+.sb-row { display: flex; align-items: center; gap: 2px; }
+.sb-row .sb-link { flex: 1; min-width: 0; }
+.sb-plus { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--sb-muted); text-decoration: none; }
+.sb-plus:hover { background: var(--sb-hover); color: var(--sb-ink); }
+.sb-chats { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 30px; max-height: 260px; overflow-y: auto; }
+.sb-chats:empty { display: none; }
+.sb-chat { display: flex; align-items: center; border-radius: 9px; }
+.sb-chat a { flex: 1; min-width: 0; padding: 6px 8px; font-size: .82rem; color: var(--sb-muted); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-chat:hover, .sb-chat.active { background: var(--sb-hover); }
+.sb-chat.active a, .sb-chat:hover a { color: var(--sb-ink); }
+.sb-chat button { flex: none; width: 26px; height: 26px; margin-right: 2px; border: 0; border-radius: 7px; background: transparent; color: var(--sb-muted); display: grid; place-items: center; cursor: pointer; opacity: 0; }
+.sb-chat:hover button, .sb-chat button:focus-visible { opacity: 1; }
+.sb-chat button:hover { color: var(--danger, #c62828); }
+@media (hover: none) { .sb-chat button { opacity: .7; } }
+html.sb-collapsed .sb-chats, html.sb-collapsed .sb-plus { display: none; }

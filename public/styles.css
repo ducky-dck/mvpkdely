@@ -337,7 +337,10 @@ tr.review td { background: #fff8e6; }
 /* --- лендинг по макетам 1.svg и 2.svg: шапка и первый экран --- */
 .nav-how { display: none; }
 /* синяя полоса шириной 100vw: на компьютере 100vw включает полосу прокрутки — обрезаем лишнее у корня */
-body.is-landing, html:has(body.is-landing) { overflow-x: clip; }
+/* два отдельных правила: в браузере без :has() общий список селекторов отбросил бы и body.is-landing */
+body.is-landing { overflow-x: clip; }
+html:has(body.is-landing) { overflow-x: clip; }
+@supports not (overflow-x: clip) { body.is-landing { overflow-x: hidden; } } /* Safari < 16 */
 body.is-landing .nav, body.is-landing .ai-badge { display: none; }
 body.is-landing .topbar {
   max-width: none; gap: 1rem; border-bottom: 0;
@@ -945,7 +948,7 @@ body.as-open .as-fab { display: none; }
 #assistant[hidden] { display: none; }
 @media (max-width: 640px) {
   .as-fab { right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
-  .as-panel { inset: 0; right: 0; bottom: 0; width: 100vw; height: 100dvh; border-radius: 0; border: 0; }
+  .as-panel { inset: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; border: 0; }
 }
 @media print { #assistant { display: none !important; } }
 
@@ -1221,6 +1224,11 @@ body.no-ah-title .ap-page { min-height: calc(100vh - 90px); }
 .st-theme { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
 .st-theme-opt { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
 .st-theme-opt:has(input:checked) { border-color: currentColor; }
+/* без :has() (Firefox < 121, Chrome < 105): рамку выбранного варианта рисует подпись поверх рамки label */
+@supports not selector(:has(*)) {
+  .st-theme-opt { position: relative; }
+  .st-theme-opt input:checked + span::after { content: ""; position: absolute; top: -1px; right: -1px; bottom: -1px; left: -1px; border: 1px solid currentColor; border-radius: 999px; pointer-events: none; }
+}
 .st-photo { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
 .st-photo img { border-radius: 12px; object-fit: cover; }
 

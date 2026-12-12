@@ -9,6 +9,8 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/shell.css">
+  <!-- полифилы для старых браузеров — раньше всех остальных скриптов -->
+  <script src="/compat.js"></script>
   <script>
     // свёрнутое боковое меню — до первой отрисовки, чтобы не моргало
     try {
@@ -16,6 +18,7 @@
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="/motion.css">
+  <link rel="stylesheet" href="/projects.css">
   <link rel="stylesheet" href="/theme-dark.css">
   <script>
     // тема: светлая / тёмная / как в системе — применяем до отрисовки, чтобы не мигало

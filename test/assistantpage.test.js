@@ -75,3 +75,45 @@ test('фото профиля: только картинка, видит тол�
     server.close();
   }
 });
+
+test('чаты помощника: новый, название по первому сообщению, список, удаление; чужой чат недоступен; пилоты — только владельцу', async () => {
+  const server = createServer().listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  assistant._setChatImpl(async () => ({ message: { role: 'assistant', content: 'Хорошо.' } }));
+  try {
+    const reg = async (email, ip) => (await fetch(`${base}/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ name: 'Ирина', email, password: 'abcdefgh1', consent: true, offer: true, country: 'RU', region: 'Краснодарский край', role: 'business' }) })).headers.get('set-cookie').split(';')[0];
+    const a = await reg('chat1@ex.com', '10.13.0.1');
+    const b = await reg('chat2@ex.com', '10.13.0.2');
+    const req = async (cookie, method, url, body) => {
+      const res = await fetch(base + url, { method, headers: { cookie, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      return { status: res.status, data: await res.json() };
+    };
+    let r = await req(a, 'POST', '/assistant/chats');
+    const first = r.data.id;
+    assert.match(first, /^ach-/);
+    assert.strictEqual((await req(a, 'POST', '/assistant/chats')).data.id, first, 'пустой чат не плодится');
+    r = await req(a, 'POST', '/assistant/message', { chat: first, text: 'Нужен программист на сайт' });
+    assert.strictEqual(r.data.title, 'Нужен программист на сайт');
+    r = await req(a, 'POST', '/assistant/chats');
+    const second = r.data.id;
+    assert.notStrictEqual(second, first);
+    await req(a, 'POST', '/assistant/message', { chat: second, text: 'Сколько стоит amoCRM?' });
+    r = await req(a, 'GET', '/assistant/chats');
+    assert.deepStrictEqual(r.data.chats.map((c) => c.title), ['Сколько стоит amoCRM?', 'Нужен программист на сайт']);
+    r = await req(a, 'GET', `/assistant?chat=${first}`);
+    assert.strictEqual(r.data.log[0].text, 'Нужен программист на сайт');
+    assert.strictEqual((await req(b, 'GET', `/assistant?chat=${first}`)).status, 404, 'чужой чат не открыть');
+    assert.strictEqual((await req(b, 'DELETE', `/assistant/chats/${first}`)).status, 404);
+    r = await req(a, 'DELETE', `/assistant/chats/${first}`);
+    assert.deepStrictEqual(r.data.chats.map((c) => c.id), [second]);
+
+    // пилоты: без входа — 401, чужие не видны
+    assert.strictEqual((await fetch(`${base}/pilots`)).status, 401);
+    assert.strictEqual((await fetch(`${base}/pilots/plt-x/pay`, { method: 'POST' })).status, 401);
+    assert.deepStrictEqual((await req(b, 'GET', '/pilots')).data, []);
+  } finally {
+    server.close();
+    assistant._setChatImpl(null);
+  }
+});
