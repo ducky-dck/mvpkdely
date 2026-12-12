@@ -849,6 +849,41 @@ route('POST', /^\/api\/projects\/([\w-]+)\/pilot$/, async (req, [id]) => {
 
 // ---------- помощник: чат с GigaChat, который выполняет действия на сайте ----------
 const assistantHits = new Map(); // userId -> [время сообщений] — не больше 12 в минуту
+
+// Защита от спама в нейросеть: в один чат — не чаще одного запроса раз в 10 с.
+// Ранний запрос не отклоняем, а молча придерживаем (пользователь видит обычное «печатает»).
+// В очереди одного чата — не больше двух запросов; дальше — отказ (так делает только скрипт, не человек).
+const AI_CHAT_GAP_MS = Number(process.env.AI_CHAT_GAP_MS ?? (process.env.NODE_TEST_CONTEXT ? 0 : 10_000));
+const aiGate = new Map(); // «пользователь:чат» -> { last, chain, waiting }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function aiPace(user, chatKey) {
+  if (!AI_CHAT_GAP_MS) return () => {};
+  const key = `${user.id}:${chatKey || 'main'}`;
+  let g = aiGate.get(key);
+  if (!g) {
+    g = { last: 0, chain: Promise.resolve(), waiting: 0 };
+    aiGate.set(key, g);
+    if (aiGate.size > 5000) for (const [k, v] of aiGate) if (!v.waiting && Date.now() - v.last > 60_000) aiGate.delete(k);
+  }
+  if (g.waiting >= 2) throw new HttpError(429, 'Подождите немного — предыдущий запрос ещё обрабатывается');
+  g.waiting++;
+  // очередь: ждём, пока закончится предыдущий запрос этого чата, и ещё не меньше 10 с от его начала
+  const prev = g.chain;
+  let release;
+  const done = new Promise((r) => (release = r));
+  g.chain = prev.then(() => done);
+  await prev;
+  const wait = g.last + AI_CHAT_GAP_MS - Date.now();
+  if (wait > 0) await sleep(wait);
+  g.last = Date.now();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    g.waiting--;
+    release();
+  };
+}
 const chatParam = (req) => {
   const v = new URL(req.url, 'http://x').searchParams.get('chat');
   return v && /^ach-[\w]+$/.test(v) ? v : null;
@@ -927,7 +962,12 @@ route('POST', /^\/api\/assistant\/message$/, async (req) => {
   if (hits.length >= 12) throw new HttpError(429, 'Слишком много сообщений подряд — подождите минуту');
   hits.push(now);
   assistantHits.set(ctx.user.id, hits);
-  await assistant.handleMessage(ctx, body.text);
+  const release = await aiPace(ctx.user, ctx.project ? `prj:${ctx.project.id}` : ctx.s.id);
+  try {
+    await assistant.handleMessage(ctx, body.text);
+  } finally {
+    release();
+  }
   ctx.s.updatedAt = new Date().toISOString();
   store.save();
   return assistantReply(ctx);
@@ -937,7 +977,12 @@ route('POST', /^\/api\/assistant\/confirm$/, async (req) => {
   const body = await readBody(req);
   const db = store.get();
   const ctx = assistantCtx(db, req, body.chat ? str(body.chat, 40) : undefined);
-  await assistant.handleConfirm(ctx, str(body.id, 60), body.ok === true);
+  const release = await aiPace(ctx.user, ctx.project ? `prj:${ctx.project.id}` : ctx.s.id);
+  try {
+    await assistant.handleConfirm(ctx, str(body.id, 60), body.ok === true);
+  } finally {
+    release();
+  }
   ctx.s.updatedAt = new Date().toISOString();
   store.save();
   return assistantReply(ctx);
@@ -1024,7 +1069,12 @@ route('POST', /^\/api\/solutions\/([\w-]+)\/chat$/, async (req, [id]) => {
   if (hits.length >= 12) throw new HttpError(429, 'Слишком много сообщений подряд — подождите минуту');
   hits.push(now);
   assistantHits.set(ctx.user.id, hits);
-  await assistant.handleMessage(ctx, body.text);
+  const release = await aiPace(ctx.user, ctx.project ? `prj:${ctx.project.id}` : ctx.s.id);
+  try {
+    await assistant.handleMessage(ctx, body.text);
+  } finally {
+    release();
+  }
   store.save();
   return solutionReply(ctx);
 });
@@ -1033,7 +1083,12 @@ route('POST', /^\/api\/solutions\/([\w-]+)\/chat\/confirm$/, async (req, [id]) =
   const body = await readBody(req);
   const db = store.get();
   const ctx = solutionCtx(db, req, id);
-  await assistant.handleConfirm(ctx, str(body.id, 60), body.ok === true);
+  const release = await aiPace(ctx.user, ctx.project ? `prj:${ctx.project.id}` : ctx.s.id);
+  try {
+    await assistant.handleConfirm(ctx, str(body.id, 60), body.ok === true);
+  } finally {
+    release();
+  }
   store.save();
   return solutionReply(ctx);
 });
