@@ -1199,3 +1199,18 @@ body.as-open .as-fab { display: none; }
 .ap-msg:not(.me) .ap-ava { background: transparent; border: 0; }
 body.no-ah-title .ah-title { visibility: hidden; }
 body.no-ah-title .ap-page { min-height: calc(100vh - 90px); }
+
+/* --- чат проекта: кнопка и панель в правом нижнем углу --- */
+.pjc-fab { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 999px; background: #10202c; color: #fff; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 8px 28px rgba(16, 32, 44, .25); }
+.pjc-fab:hover { background: #1c3446; }
+.pjc-panel { position: fixed; right: 24px; bottom: 24px; z-index: 60; width: min(420px, calc(100vw - 32px)); height: min(640px, calc(100vh - 48px)); display: flex !important; flex-direction: column; gap: 0 !important; background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 16px 48px rgba(16, 32, 44, .18); overflow: hidden; }
+.pjc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.pjc-head div { display: grid; }
+.pjc-head small { color: var(--muted); font-size: 12px; }
+.pjc-close { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
+.pjc-close:hover { background: #f1f4f6; }
+.pjc-panel .pj-log { flex: 1; max-height: none; padding: 12px 14px; overflow: auto; }
+.pjc-panel .as-sugg { padding: 0 14px; }
+.pjc-panel .ap-composer { margin: 8px 12px 12px; width: auto; }
+.pjc-panel .as-vars { grid-template-columns: 1fr; }
+@media (max-width: 640px) { .pjc-fab { right: 16px; bottom: 16px; } .pjc-panel { right: 8px; bottom: 8px; width: calc(100vw - 16px); height: calc(100vh - 16px); } }

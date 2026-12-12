@@ -3,7 +3,7 @@
 // маршрут решения (календарный план) с контрольными точками и чат проекта с помощником.
 // Использует общие утилиты app.js (esc, api, toast, render, state) и asEntryHtml из assistant.js.
 
-const PJ = { id: null, data: null, busy: false, cp: null };
+const PJ = { id: null, data: null, busy: false, cp: null, chatOpen: false };
 const pjRub = (n) => (n === null || n === undefined ? '—' : `${Math.round(n).toLocaleString('ru-RU')} ₽`);
 const pjDate = (d, opts = { day: 'numeric', month: 'short' }) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', opts) : '—');
 const pjMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
@@ -37,6 +37,7 @@ async function viewSolutions() {
 
 // ---------- страница проекта ----------
 async function viewSolution(id) {
+  if (PJ.id !== id) PJ.chatOpen = false;
   PJ.id = id;
   PJ.cp = null;
   PJ.data = await api(`/solutions/${id}`);
@@ -148,7 +149,11 @@ function sideHtml(p) {
 
 function chatHtml(p) {
   const c = p.chat || { log: [] };
-  return `<section class="card pj-chat"><h2>Чат проекта</h2>
+  // чат проекта — кнопка в правом нижнем углу, по нажатию открывается панель
+  if (!PJ.chatOpen)
+    return `<button type="button" class="pjc-fab" id="pjcOpen" aria-label="Открыть чат проекта">${AP_ICON.chat}<span>Чат проекта</span></button>`;
+  return `<section class="pjc-panel pj-chat" role="dialog" aria-label="Чат проекта">
+    <header class="pjc-head"><div><b>Чат проекта</b><small>Помощник знает план и ведёт по этапам</small></div><button type="button" class="pjc-close" id="pjcClose" aria-label="Свернуть чат">${AP_ICON.x}</button></header>
     <div class="pj-log" id="pjLog">${c.log.map(asEntryHtml).join('')}
       ${c.pending ? `<div class="as-confirm"><b>${esc(c.pending.title)}</b>${c.pending.details ? `<p>${asFmt(c.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" data-pjok="1">Подтвердить</button><button type="button" class="btn secondary" data-pjok="0">Отмена</button></div></div>` : ''}
       ${PJ.busy ? asTypingHtml() : ''}</div>
@@ -165,8 +170,9 @@ function drawSolution() {
     ${resultHtml(p)}
     <div class="pjv-cols">
       <div class="pj-main">${nowHtml(p)}${decisionsHtml(p)}${planHtml(p)}</div>
-      <aside class="pj-side">${chatHtml(p)}${sideHtml(p)}</aside>
+      <aside class="pj-side">${sideHtml(p)}</aside>
     </div>
+    ${chatHtml(p)}
   </div>`);
   const log = document.getElementById('pjLog');
   if (log) log.scrollTop = log.scrollHeight;
@@ -209,6 +215,19 @@ async function pjChat(text) {
 
 function wireSolution() {
   const root = document.querySelector('.pj-page');
+  const openBtn = document.getElementById('pjcOpen');
+  if (openBtn)
+    openBtn.onclick = () => {
+      PJ.chatOpen = true;
+      drawSolution();
+      document.querySelector('#pjForm textarea')?.focus();
+    };
+  const closeBtn = document.getElementById('pjcClose');
+  if (closeBtn)
+    closeBtn.onclick = () => {
+      PJ.chatOpen = false;
+      drawSolution();
+    };
   root.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => pjAct(() => api(`/solutions/${PJ.id}/stage`, { method: 'POST', body: { stageId: b.dataset.st, action: b.dataset.a } }))));
   root.querySelectorAll('[data-shift]').forEach(
     (b) =>
