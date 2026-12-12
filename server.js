@@ -10,6 +10,8 @@ const { match } = require('./lib/matching');
 const pilots = require('./lib/pilots');
 const agents = require('./lib/agents');
 const auth = require('./lib/auth');
+const resume = require('./lib/resume');
+const resumeAi = require('./lib/resume-ai');
 const mailer = require('./lib/mailer');
 const { codeMail } = require('./lib/mail-templates');
 let accountant = null;
@@ -524,6 +526,60 @@ route('GET', /^\/api\/me\/overview$/, async (req) => {
     .reverse();
   const myPilots = db.pilots.filter((p) => p.ownerId === user.id).map((p) => pilotView(db, p)).reverse();
   return { user: auth.publicUser(user), diagnostics, pilots: myPilots };
+});
+
+// ---------- резюме исполнителя ----------
+function executorFrom(db, req) {
+  const user = auth.userFromRequest(db, req);
+  if (!user) throw new HttpError(401, 'Войдите в кабинет');
+  if (user.role !== 'executor') throw new HttpError(403, 'Резюме заполняют исполнители. Бизнесу подбор специалистов откроется в своём разделе.');
+  return user;
+}
+
+route('GET', /^\/api\/resume$/, async (req) => {
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const before = (db.resumes || []).length;
+  const r = resume.getOrCreate(db, user, store.newId);
+  if (db.resumes.length !== before) store.save();
+  return resume.view(r, user);
+});
+
+route('PUT', /^\/api\/resume\/blocks\/(\w+)$/, async (req, [blockId]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  resume.saveBlock(r, blockId, body.value, { source: body.source === 'ai' ? 'ai' : 'manual', newId: store.newId });
+  store.save();
+  return resume.view(r, user);
+});
+
+route('PUT', /^\/api\/resume\/visibility$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  resume.setVisibility(r, body);
+  r.updatedAt = new Date().toISOString();
+  store.save();
+  return resume.view(r, user);
+});
+
+// «О себе» в диалоге: клиент присылает историю, получает следующий вопрос или готовый текст
+route('POST', /^\/api\/resume\/ai\/about$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  return resumeAi.aboutStep(r, body.history);
+});
+
+route('POST', /^\/api\/resume\/ai\/skills$/, async (req) => {
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  return resumeAi.suggestSkills(r);
 });
 
 route('POST', /^\/api\/reset$/, async () => {

@@ -39,6 +39,12 @@ const NAV = [
     ],
   },
   {
+    id: 'career',
+    title: 'Карьера',
+    only: 'executor',
+    items: [{ id: 'resume', label: 'Моё резюме', href: '#/resume', icon: 'filecheck' }],
+  },
+  {
     id: 'agents',
     title: 'Агенты',
     items: [
@@ -67,6 +73,7 @@ const TITLES = {
   pilots: 'Пилоты',
   pilot: 'Пилот',
   agents: 'Агенты',
+  resume: 'Моё резюме',
   home: 'Главная страница',
   compare: 'Сверка поставки',
   setup: 'Подготовка данных',
@@ -100,7 +107,7 @@ function folded(id) {
 
 function buildSidebar() {
   const u = state.user;
-  const groups = NAV.map((g) => {
+  const groups = NAV.filter((g) => !g.only || g.only === u?.role).map((g) => {
     const items = g.items
       .map(
         (it) => `<a class="sb-link" href="${it.href}" data-id="${it.id}" data-label="${esc(it.label.toLowerCase())}" title="${esc(it.label)}">

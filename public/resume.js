@@ -1,0 +1,427 @@
+'use strict';
+// Конструктор резюме исполнителя: 11 блоков-аккордеонов, полнота, рейтинг с подсказками,
+// «О себе» в диалоге с ИИ-помощником, подсказки навыков, видимость резюме для бизнеса.
+// Использует общие утилиты app.js: esc, api, render, toast, busy, routes.
+
+const RS = { data: null, open: null, chat: [] };
+
+// 21 год, 22 года, 25 лет
+const yearsWord = (n) => {
+  const d = n % 10, h = n % 100;
+  return `${n} ${d === 1 && h !== 11 ? 'год' : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'года' : 'лет'}`;
+};
+
+const OPTS = {
+  workplace: [['office', 'Офис'], ['remote', 'Удалённо'], ['hybrid', 'Гибрид'], ['any', 'Неважно']],
+  employment: [['internship', 'Стажировка'], ['part', 'Частичная занятость'], ['full', 'Полная занятость'], ['project', 'Проектная работа']],
+  degree: [['student', 'Студент'], ['school', 'Школа'], ['college', 'Колледж'], ['bachelor', 'Бакалавриат'], ['specialist', 'Специалитет'], ['master', 'Магистратура'], ['phd', 'Аспирантура']],
+  level: [['A1', 'A1 — начальный'], ['A2', 'A2 — элементарный'], ['B1', 'B1 — средний'], ['B2', 'B2 — выше среднего'], ['C1', 'C1 — продвинутый'], ['C2', 'C2 — свободный'], ['native', 'Родной']],
+  achType: [['diploma', 'Диплом'], ['certificate', 'Сертификат'], ['internship', 'Стажировка или практика'], ['award', 'Награда'], ['olympiad', 'Олимпиада'], ['other', 'Другое']],
+};
+
+// Поля списковых блоков: [ключ, подпись, тип, плейсхолдер/опции]
+const LIST_FIELDS = {
+  experience: [['role', 'Должность', 'text', 'Бариста, стажёр-аналитик'], ['company', 'Компания', 'text', '«Хлебный двор»'], ['from', 'Начало', 'month'], ['to', 'Окончание', 'month', 'пусто — по сей день'], ['text', 'Что делали и чего добились', 'area', 'Вела учёт остатков, сократила списания на 10%']],
+  cases: [['title', 'Название', 'text', 'Changellenge Cup, хакатон «Цифровой прорыв»'], ['year', 'Год', 'year'], ['place', 'Результат', 'text', 'Финалист, 2 место, участник'], ['result', 'Что сделали', 'area', 'Модель прогноза спроса для сети кофеен']],
+  education: [['institution', 'Учебное заведение', 'text', 'КубГУ'], ['faculty', 'Факультет, специальность', 'text', 'Прикладная информатика'], ['degree', 'Уровень', 'select', 'degree'], ['yearEnd', 'Год окончания', 'year']],
+  courses: [['title', 'Курс', 'text', 'Аналитик данных'], ['org', 'Организатор', 'text', 'Яндекс Практикум'], ['year', 'Год', 'year']],
+  languages: [['name', 'Язык', 'text', 'Английский'], ['level', 'Уровень', 'select', 'level']],
+  achievements: [['title', 'Достижение', 'text', 'Диплом победителя олимпиады по экономике'], ['type', 'Тип', 'select', 'achType'], ['issuer', 'Кем выдано', 'text', 'Финансовый университет'], ['year', 'Год', 'year']],
+};
+const LIST_ADD = { experience: 'Добавить место работы', cases: 'Добавить чемпионат', education: 'Добавить учёбу', courses: 'Добавить курс', languages: 'Добавить язык', achievements: 'Добавить достижение' };
+const BLOCK_HINT = {
+  personal: 'Имя и желаемая должность — с них бизнес начинает читать резюме.',
+  contacts: 'Контакты видит только бизнес, чьё приглашение вы приняли, — или все, если вы сами это разрешите ниже.',
+  format: 'Укажите, как хотите работать. До 25 лет мы в первую очередь предлагаем оплачиваемые стажировки.',
+  experience: 'Подработка, практика, стажировка, волонтёрство — всё считается опытом.',
+  cases: 'Кейс-чемпионаты и хакатоны хорошо показывают, как вы решаете задачи.',
+  achievements: 'Дипломы, сертификаты, награды. Скоро можно будет приложить документ — подтверждённые достижения весят в рейтинге больше.',
+  languages: 'Укажите хотя бы родной язык.',
+};
+
+const opt = (list, v) => OPTS[list].map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+const statusIco = (ok) =>
+  ok
+    ? '<svg class="rs-ok" width="20" height="20" viewBox="0 0 20 20" aria-label="заполнено"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6 10.2 2.7 2.6L14 7.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    : '<svg class="rs-todo" width="20" height="20" viewBox="0 0 20 20" aria-label="не заполнено"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3"/></svg>';
+
+function ring(percent) {
+  const c = 2 * Math.PI * 26;
+  return `<svg class="rs-ring" width="68" height="68" viewBox="0 0 68 68" aria-hidden="true">
+    <circle cx="34" cy="34" r="26" fill="none" stroke="#e7f3ff" stroke-width="7"/>
+    <circle cx="34" cy="34" r="26" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(c * percent) / 100} ${c}" transform="rotate(-90 34 34)"/>
+    <text x="34" y="39" text-anchor="middle" font-size="15" font-weight="800" fill="var(--ink)">${percent}%</text></svg>`;
+}
+
+// ---------- формы блоков ----------
+function listEntry(blockId, e = {}, i) {
+  const fields = LIST_FIELDS[blockId]
+    .map(([k, label, type, ph]) => {
+      const id = `${blockId}-${i}-${k}`;
+      const v = e[k] ?? '';
+      let input;
+      if (type === 'area') input = `<textarea id="${id}" data-k="${k}" rows="2" maxlength="600" placeholder="${esc(ph || '')}">${esc(v)}</textarea>`;
+      else if (type === 'select') input = `<select id="${id}" data-k="${k}"><option value="">—</option>${opt(ph, v)}</select>`;
+      else if (type === 'month') input = `<input id="${id}" data-k="${k}" type="month" value="${esc(v)}" ${ph ? `title="${esc(ph)}"` : ''}>`;
+      else if (type === 'year') input = `<input id="${id}" data-k="${k}" type="number" inputmode="numeric" min="1950" max="2100" placeholder="2025" value="${esc(v)}">`;
+      else input = `<input id="${id}" data-k="${k}" type="text" maxlength="150" placeholder="${esc(ph || '')}" value="${esc(v)}">`;
+      return `<div class="rs-f${type === 'area' ? ' rs-wide' : ''}"><label for="${id}">${esc(label)}</label>${input}</div>`;
+    })
+    .join('');
+  return `<div class="rs-entry" data-i="${i}">${fields}<button type="button" class="rs-del" data-del aria-label="Удалить запись">Удалить</button></div>`;
+}
+
+function blockForm(id, r, profile) {
+  const hint = BLOCK_HINT[id] ? `<p class="rs-hint">${esc(BLOCK_HINT[id])}</p>` : '';
+  switch (id) {
+    case 'personal':
+      return `${hint}<div class="rs-grid">
+        <div class="rs-f"><label for="p-first">Имя</label><input id="p-first" data-k="firstName" maxlength="60" value="${esc(r.personal.firstName)}"></div>
+        <div class="rs-f"><label for="p-last">Фамилия</label><input id="p-last" data-k="lastName" maxlength="60" value="${esc(r.personal.lastName)}"></div>
+        <div class="rs-f rs-wide"><label for="p-pos">Желаемая должность</label><input id="p-pos" data-k="position" maxlength="100" placeholder="Стажёр-аналитик, SMM-специалист, бариста" value="${esc(r.personal.position)}"></div>
+        <div class="rs-f"><label>Дата рождения</label><div class="rs-static">${profile.birthDate ? esc(new Date(profile.birthDate).toLocaleDateString('ru-RU')) + ` · ${yearsWord(profile.age)}` : '—'}</div></div>
+        <div class="rs-f"><label>Регион</label><div class="rs-static">${esc(profile.region || '—')}</div></div>
+        <label class="rs-check rs-wide"><input type="checkbox" data-k="relocate"${r.personal.relocate ? ' checked' : ''}> Готов(а) к переезду</label>
+      </div>`;
+    case 'about':
+      return `<div class="rs-f"><label for="aboutText">О себе <span class="rs-count" id="aboutCount">${r.about.length} / 1200</span></label>
+        <textarea id="aboutText" rows="6" maxlength="1200" placeholder="Пока пусто. Ответьте помощнику — или напишите сами.">${esc(r.about)}</textarea></div>
+        <div class="rs-chat" id="aboutChat" aria-live="polite"></div>
+        <form class="rs-ask" id="aboutAsk"><input id="aboutInput" maxlength="600" placeholder="Ответьте помощнику" autocomplete="off"><button class="btn" type="submit">Отправить</button></form>`;
+    case 'contacts':
+      return `${hint}<div class="rs-grid">
+        <div class="rs-f"><label for="c-phone">Телефон</label><input id="c-phone" data-k="phone" type="tel" inputmode="tel" maxlength="30" placeholder="+7 900 000-00-00" value="${esc(r.contacts.phone)}"></div>
+        <div class="rs-f"><label for="c-tg">Telegram</label><input id="c-tg" data-k="telegram" maxlength="40" placeholder="@username" value="${esc(r.contacts.telegram)}"></div>
+        <div class="rs-f rs-wide"><label for="c-email">Почта</label><input id="c-email" data-k="email" type="email" maxlength="254" value="${esc(r.contacts.email)}"></div>
+      </div>`;
+    case 'format':
+      return `${hint}<div class="rs-grid">
+        <div class="rs-f"><label for="f-wp">Где работать</label><select id="f-wp" data-k="workplace"><option value="">—</option>${opt('workplace', r.format.workplace)}</select></div>
+        <div class="rs-f"><label for="f-em">Занятость</label><select id="f-em" data-k="employment"><option value="">—</option>${opt('employment', r.format.employment)}</select></div>
+        <div class="rs-f rs-wide"><label for="f-sal">Ожидания по оплате, ₽/мес</label><input id="f-sal" data-k="salaryFrom" type="number" inputmode="numeric" min="0" step="1000" placeholder="Например, 40000" value="${esc(r.format.salaryFrom ?? '')}"></div>
+      </div>`;
+    case 'skills':
+      return `<div class="rs-skills" id="skillsBox">${skillsHtml(r.skills)}</div>
+        <div class="rs-suggest" id="skillsSuggest"><button type="button" class="btn secondary" id="skillsAi">Подобрать навыки по резюме</button></div>`;
+    default:
+      return `${hint}<div class="rs-list" data-list="${id}">${(r[id] || []).map((e, i) => listEntry(id, e, i)).join('')}</div>
+        <button type="button" class="rs-add" data-add="${id}">+ ${esc(LIST_ADD[id])}</button>`;
+  }
+}
+
+function skillsHtml(s) {
+  const chips = (kind) =>
+    (s[kind] || []).map((x, i) => `<span class="rs-chip">${esc(x)}<button type="button" data-rm="${kind}:${i}" aria-label="Убрать ${esc(x)}">×</button></span>`).join('');
+  return ['hard', 'soft']
+    .map(
+      (kind) => `<div class="rs-skillset" data-kind="${kind}">
+      <div class="rs-skillhead"><b>${kind === 'hard' ? 'Hard skills' : 'Soft skills'}</b><small>${kind === 'hard' ? 'инструменты и методы' : 'как вы работаете с людьми и задачами'}</small><span>${(s[kind] || []).length} из 10</span></div>
+      <div class="rs-chips">${chips(kind)}</div>
+      <input class="rs-skillinput" data-add-skill="${kind}" maxlength="50" placeholder="Добавить свой навык и нажать Enter">
+    </div>`,
+    )
+    .join('');
+}
+
+// ---------- сбор значения блока из формы ----------
+function readBlock(id, el) {
+  const val = (sel) => el.querySelector(sel);
+  if (id === 'about') return val('#aboutText').value;
+  if (id === 'skills') return RS.data.resume.skills;
+  if (LIST_FIELDS[id]) {
+    return [...el.querySelectorAll('.rs-entry')].map((row) => {
+      const o = {};
+      row.querySelectorAll('[data-k]').forEach((f) => (o[f.dataset.k] = f.value));
+      return o;
+    });
+  }
+  const o = {};
+  el.querySelectorAll('[data-k]').forEach((f) => (o[f.dataset.k] = f.type === 'checkbox' ? f.checked : f.value));
+  return o;
+}
+
+async function saveBlock(id, value, { quiet = false, source } = {}) {
+  RS.data = await api(`/resume/blocks/${id}`, { method: 'PUT', body: { value, source } });
+  if (!quiet) toast('Сохранено');
+}
+
+// ---------- экран ----------
+async function viewResume() {
+  try {
+    RS.data = await api('/resume');
+  } catch (e) {
+    if (e.status === 403) {
+      render(`<div class="card"><h2>Резюме — для исполнителей</h2><p class="muted">${esc(e.message)}</p><a class="btn" href="#/cabinet">В кабинет</a></div>`);
+      return;
+    }
+    throw e;
+  }
+  drawResume();
+}
+
+function drawResume() {
+  const { resume: r, blocks, completeness: c, rating, profile } = RS.data;
+  const nextId = blocks.find((b) => !c.filled.includes(b.id))?.id || blocks[0].id;
+  const tips = rating.tips.map((t) => `<li><span>+${t.plus}</span>${esc(t.text)}</li>`).join('');
+  render(`
+  <div class="rs-page">
+    <section class="rs-head card">
+      ${ring(c.percent)}
+      <div class="rs-head-text"><h2>Резюме собрано на ${c.percent}%</h2><p>${c.count} из ${c.total} блоков${profile.young ? ' · молодой специалист' : ''}</p></div>
+      <div class="rs-head-actions">
+        <button type="button" class="btn" id="rsContinue">${c.count ? 'Продолжить сборку' : 'Начать'}</button>
+        <a class="btn secondary" href="#/resume/preview">Предпросмотр</a>
+      </div>
+    </section>
+
+    ${c.count < 2 ? `<section class="rs-start card">
+      <h3>Начнём с простого: есть готовое резюме или документы?</h3>
+      <p class="muted">Скоро помощник сам разберёт ваши дипломы, сертификаты и старое резюме по блокам. Пока можно заполнить вручную — это минут десять.</p>
+      <div class="rs-start-opts">
+        <button type="button" class="rs-opt" disabled><b>Загрузить документы</b><small>PDF, Word, фото · скоро</small></button>
+        <button type="button" class="rs-opt" disabled><b>Вставить текстом</b><small>например, с hh.ru · скоро</small></button>
+        <button type="button" class="rs-opt" data-open="personal"><b>Заполнить самому</b><small>по блокам, с подсказками</small></button>
+      </div>
+    </section>` : ''}
+
+    <div class="rs-cols">
+      <ol class="rs-blocks">
+        ${blocks
+          .map((b, i) => {
+            const ok = c.filled.includes(b.id);
+            const open = RS.open === b.id;
+            return `<li class="rs-block${open ? ' is-open' : ''}${ok ? ' is-done' : ''}" id="blk-${b.id}">
+            <button type="button" class="rs-block-head" data-toggle="${b.id}" aria-expanded="${open}">
+              <span class="rs-num">${i + 1}</span><span class="rs-title">${esc(b.title)}</span>${statusIco(ok)}
+            </button>
+            ${open ? `<div class="rs-block-body" data-block="${b.id}">${blockForm(b.id, r, profile)}
+              <div class="rs-block-foot"><button type="button" class="btn" data-save="${b.id}">Сохранить и дальше</button></div></div>` : ''}
+          </li>`;
+          })
+          .join('')}
+      </ol>
+
+      <aside class="rs-side">
+        <section class="card rs-rating">
+          <div class="rs-score"><b>${rating.score}</b><span>/ 100</span></div>
+          <h3>Рейтинг резюме</h3>
+          <p class="muted small">Сравниваем ${rating.group === 'young' ? 'с молодыми специалистами до 25 лет' : 'с опытными специалистами'}. Чем выше рейтинг, тем выше вы в подборках для бизнеса.</p>
+          ${tips ? `<ul class="rs-tips">${tips}</ul>` : '<p class="small">Отличное резюме — так держать.</p>'}
+          <details class="rs-break"><summary>Из чего складывается</summary>${rating.breakdown.map((b) => `<div class="rs-bar"><span>${esc(b.title)}</span><b>${b.points} / ${b.max}</b><i style="--w:${Math.round((b.points / b.max) * 100)}%"></i></div>`).join('')}</details>
+        </section>
+        <section class="card rs-vis">
+          <h3>Кто видит резюме</h3>
+          <label class="rs-switch"><input type="checkbox" id="visPublic"${r.visibility.public ? ' checked' : ''}><span>Показывать резюме всем бизнесам</span></label>
+          <label class="rs-switch"><input type="checkbox" id="visContacts"${r.visibility.showContacts ? ' checked' : ''}${r.visibility.public ? '' : ' disabled'}><span>Показывать контакты сразу</span></label>
+          <p class="muted small">По умолчанию бизнес видит резюме без контактов только в подборке и присылает приглашение. Контакты откроются, когда вы его примете.</p>
+        </section>
+      </aside>
+    </div>
+  </div>`);
+
+  document.getElementById('rsContinue').onclick = () => openBlock(nextId);
+  document.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openBlock(b.dataset.open)));
+  document.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => openBlock(RS.open === b.dataset.toggle ? null : b.dataset.toggle)));
+  wireVisibility();
+  const body = document.querySelector('.rs-block-body');
+  if (body) wireBlock(body.dataset.block, body);
+}
+
+function openBlock(id) {
+  RS.open = id;
+  drawResume();
+  if (id) document.getElementById(`blk-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+function wireVisibility() {
+  const pub = document.getElementById('visPublic');
+  const con = document.getElementById('visContacts');
+  const send = async () => {
+    try {
+      RS.data = await api('/resume/visibility', { method: 'PUT', body: { public: pub.checked, showContacts: pub.checked && con.checked } });
+      drawResume();
+      toast(pub.checked ? 'Резюме видно всем бизнесам' : 'Резюме видно только в подборках');
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  pub.onchange = send;
+  con.onchange = send;
+}
+
+function wireBlock(id, el) {
+  const saveBtn = el.querySelector(`[data-save="${id}"]`);
+  saveBtn.onclick = async () => {
+    busy(saveBtn, true, 'Сохраняю…');
+    try {
+      await saveBlock(id, readBlock(id, el), { quiet: true });
+      const { blocks } = RS.data;
+      const idx = blocks.findIndex((b) => b.id === id);
+      const next = blocks.slice(idx + 1).find((b) => !RS.data.completeness.filled.includes(b.id)) || blocks[idx + 1];
+      toast('Сохранено');
+      openBlock(next ? next.id : null);
+    } catch (e) {
+      toast(e.message, true);
+      busy(saveBtn, false);
+    }
+  };
+
+  if (LIST_FIELDS[id]) {
+    const box = el.querySelector(`[data-list="${id}"]`);
+    el.querySelector(`[data-add="${id}"]`).onclick = () => {
+      box.insertAdjacentHTML('beforeend', listEntry(id, {}, box.children.length));
+      box.lastElementChild.querySelector('input,select,textarea')?.focus();
+    };
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('[data-del]')) e.target.closest('.rs-entry').remove();
+    });
+    if (!box.children.length) el.querySelector(`[data-add="${id}"]`).click();
+  }
+  if (id === 'about') wireAbout(el);
+  if (id === 'skills') wireSkills(el);
+}
+
+// ---------- «О себе»: диалог с помощником ----------
+function drawChat() {
+  const box = document.getElementById('aboutChat');
+  if (!box) return;
+  box.innerHTML = RS.chat
+    .map((m) => `<div class="rs-msg ${m.role === 'user' ? 'me' : 'ai'}">${esc(m.text)}</div>`)
+    .join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function askAbout(el) {
+  const box = document.getElementById('aboutChat');
+  box.insertAdjacentHTML('beforeend', '<div class="rs-msg ai rs-typing"><span class="loader"></span> Помощник пишет…</div>');
+  try {
+    const r = await api('/resume/ai/about', { method: 'POST', body: { history: RS.chat } });
+    if (r.question) {
+      RS.chat.push({ role: 'assistant', text: r.question });
+      drawChat();
+    } else if (r.text) {
+      const ta = el.querySelector('#aboutText');
+      ta.value = r.text;
+      ta.dispatchEvent(new Event('input'));
+      RS.chat.push({ role: 'assistant', text: 'Готово — текст в поле выше. Поправьте, если нужно, и сохраните.' });
+      drawChat();
+    }
+  } catch (e) {
+    drawChat();
+    toast(e.message, true);
+  }
+}
+
+function wireAbout(el) {
+  const ta = el.querySelector('#aboutText');
+  const cnt = el.querySelector('#aboutCount');
+  ta.addEventListener('input', () => (cnt.textContent = `${ta.value.length} / 1200`));
+  drawChat();
+  if (!RS.chat.length) askAbout(el);
+  el.querySelector('#aboutAsk').onsubmit = (e) => {
+    e.preventDefault();
+    const inp = el.querySelector('#aboutInput');
+    const t = inp.value.trim();
+    if (!t) return;
+    RS.chat.push({ role: 'user', text: t });
+    inp.value = '';
+    drawChat();
+    askAbout(el);
+  };
+}
+
+// ---------- навыки ----------
+function wireSkills(el) {
+  const s = RS.data.resume.skills;
+  const redraw = () => {
+    el.querySelector('#skillsBox').innerHTML = skillsHtml(s);
+    bind();
+  };
+  const add = (kind, name) => {
+    name = String(name).trim().slice(0, 50);
+    if (!name) return;
+    if ((s[kind] || []).length >= 10) return toast('Не больше 10 навыков в группе', true);
+    if ((s[kind] || []).some((x) => x.toLowerCase() === name.toLowerCase())) return;
+    s[kind] = [...(s[kind] || []), name];
+    redraw();
+  };
+  function bind() {
+    el.querySelectorAll('[data-rm]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const [kind, i] = b.dataset.rm.split(':');
+          s[kind].splice(Number(i), 1);
+          redraw();
+        }),
+    );
+    el.querySelectorAll('[data-add-skill]').forEach(
+      (inp) =>
+        (inp.onkeydown = (e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          add(inp.dataset.addSkill, inp.value);
+          el.querySelector(`[data-add-skill="${inp.dataset.addSkill}"]`)?.focus();
+        }),
+    );
+  }
+  bind();
+  const box = el.querySelector('#skillsSuggest');
+  const showSuggest = (r) => {
+    const group = (kind, arr, title) =>
+      arr.length ? `<div class="rs-sugg"><small>${title}</small>${arr.map((x) => `<button type="button" class="rs-pill" data-pick="${kind}" data-name="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>` : '';
+    box.innerHTML =
+      group('hard', r.hard, 'Помощник предлагает — hard skills') +
+      group('soft', r.soft, 'Помощник предлагает — soft skills') +
+      group('hard', r.popular.hard.slice(0, 14), 'Популярные hard skills — нажмите, чтобы добавить') +
+      group('soft', r.popular.soft.slice(0, 10), 'Популярные soft skills');
+    box.querySelectorAll('[data-pick]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          add(b.dataset.pick, b.dataset.name);
+          b.remove();
+        }),
+    );
+  };
+  el.querySelector('#skillsAi').onclick = async (e) => {
+    busy(e.currentTarget, true, 'Подбираю…');
+    try {
+      showSuggest(await api('/resume/ai/skills', { method: 'POST' }));
+    } catch (err) {
+      toast(err.message, true);
+      busy(e.currentTarget, false);
+    }
+  };
+}
+
+// ---------- предпросмотр и печать ----------
+async function viewResumePreview() {
+  RS.data = await api('/resume');
+  const { resume: r, profile } = RS.data;
+  const label = (list, v) => OPTS[list].find(([k]) => k === v)?.[1] || '';
+  const mon = (m) => (m ? new Date(m + '-01T00:00:00').toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }).replace(' г.', '') : '');
+  const per = (e) => [mon(e.from), e.to ? mon(e.to) : e.from ? 'по сей день' : ''].filter(Boolean).join(' — ');
+  const sec = (title, html) => (html ? `<section class="cv-sec"><h3>${title}</h3>${html}</section>` : '');
+  const items = (arr, fn) => (arr || []).map(fn).join('');
+  const p = r.personal;
+  render(`
+  <div class="cv-actions no-print"><a class="btn ghost" href="#/resume">← К конструктору</a><button class="btn" onclick="window.print()">Сохранить в PDF / печать</button></div>
+  <article class="cv">
+    <header class="cv-head">
+      <h1>${esc([p.firstName, p.lastName].filter(Boolean).join(' ') || 'Имя не указано')}</h1>
+      <p class="cv-pos">${esc(p.position || '')}</p>
+      <p class="cv-meta">${[profile.age ? yearsWord(profile.age) : '', profile.region, p.relocate ? 'готов(а) к переезду' : ''].filter(Boolean).map(esc).join(' · ')}</p>
+      <p class="cv-meta">${[r.contacts.phone, r.contacts.email, r.contacts.telegram].filter(Boolean).map(esc).join(' · ')}</p>
+      <p class="cv-meta">${[label('employment', r.format.employment), label('workplace', r.format.workplace), r.format.salaryFrom ? `от ${rub(r.format.salaryFrom)}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
+    </header>
+    ${sec('О себе', r.about ? `<p>${esc(r.about).replace(/\n/g, '<br>')}</p>` : '')}
+    ${sec('Опыт', items(r.experience, (e) => `<div class="cv-item"><b>${esc(e.role)}</b>${e.company ? `, ${esc(e.company)}` : ''}<span>${esc(per(e))}</span>${e.text ? `<p>${esc(e.text)}</p>` : ''}</div>`))}
+    ${sec('Достижения', items(r.achievements, (a) => `<div class="cv-item"><b>${esc(a.title)}</b>${a.issuer ? `, ${esc(a.issuer)}` : ''}<span>${esc(a.year || '')}</span></div>`))}
+    ${sec('Кейс-чемпионаты и хакатоны', items(r.cases, (c) => `<div class="cv-item"><b>${esc(c.title)}</b>${c.place ? ` — ${esc(c.place)}` : ''}<span>${esc(c.year || '')}</span>${c.result ? `<p>${esc(c.result)}</p>` : ''}</div>`))}
+    ${sec('Образование', items(r.education, (e) => `<div class="cv-item"><b>${esc(e.institution)}</b>${e.faculty ? `, ${esc(e.faculty)}` : ''}<span>${esc([label('degree', e.degree), e.yearEnd].filter(Boolean).join(', '))}</span></div>`))}
+    ${sec('Курсы', items(r.courses, (e) => `<div class="cv-item"><b>${esc(e.title)}</b>${e.org ? `, ${esc(e.org)}` : ''}<span>${esc(e.year || '')}</span></div>`))}
+    ${sec('Навыки', [...r.skills.hard, ...r.skills.soft].length ? `<p>${[...r.skills.hard, ...r.skills.soft].map(esc).join(' · ')}</p>` : '')}
+    ${sec('Языки', items(r.languages, (l) => `<div class="cv-item"><b>${esc(l.name)}</b><span>${esc(label('level', l.level))}</span></div>`))}
+  </article>`);
+}
+
+routes.unshift([/^\/resume$/, viewResume], [/^\/resume\/preview$/, viewResumePreview]);
