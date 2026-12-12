@@ -44,7 +44,6 @@ function authShell(title, inner) {
     </section>
     <footer class="authx-foot">
       <span>© К делу, 2026</span>
-      <a href="/about.html">О проекте</a>
     </footer>
   </div>`;
 }
