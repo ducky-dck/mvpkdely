@@ -143,12 +143,12 @@ test('бизнес: черновик → публикация после под�
   });
 });
 
-test('без GigaChat помощник честно говорит, что недоступен; без входа — 401', async () => {
+test('без ИИ помощник честно говорит, что недоступен; без входа — 401', async () => {
   await withServer(async (base) => {
     assistant._setChatImpl(null);
     const me = await signup(base, { name: 'Иван', email: 'ivan@ex.com', role: 'executor', birthDate: '2001-01-01' }, '10.3.0.3');
     const r = await call(base, me, 'POST', '/assistant/message', { text: 'Привет' });
-    assert.match(r.data.log.at(-1).text, /GigaChat недоступен/);
+    assert.match(r.data.log.at(-1).text, /ИИ-помощник недоступен/);
     assert.strictEqual((await call(base, '', 'GET', '/assistant')).status, 401);
   });
 });

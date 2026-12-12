@@ -120,8 +120,8 @@ const route = (method, pattern, handler) => routes.push({ method, pattern, handl
 route('GET', /^\/api\/health$/, async () => ({ ok: true }));
 
 route('GET', /^\/api\/config$/, async () => ({
-  aiMode: config.gigachat.enabled ? 'gigachat' : 'demo',
-  model: config.gigachat.enabled ? config.gigachat.model : null,
+  aiMode: config.aiProvider,
+  model: config.aiProvider === 'yandex' ? config.yandex.model : config.aiProvider === 'gigachat' ? config.gigachat.model : null,
   commissionRate: config.commissionRate,
   minQuestions: diagnostic.MIN_QUESTIONS,
   maxQuestions: diagnostic.MAX_QUESTIONS,
@@ -1282,9 +1282,11 @@ if (require.main === module) {
   createServer().listen(config.port, () => {
     console.log(`«К делу» MVP: http://localhost:${config.port}`);
     console.log(
-      config.gigachat.enabled
-        ? `AI: GigaChat (${config.gigachat.baseUrl}, модель ${config.gigachat.model})`
-        : 'AI: демо-режим без сети (задайте GIGACHAT_AUTH_KEY для GigaChat)'
+      config.aiProvider === 'yandex'
+        ? `AI: Alice AI (${config.yandex.baseUrl}, модель ${config.yandex.model})`
+        : config.aiProvider === 'gigachat'
+          ? `AI: GigaChat (${config.gigachat.baseUrl}, модель ${config.gigachat.model})`
+          : 'AI: без сети (задайте YANDEX_API_KEY и YANDEX_FOLDER_ID)'
     );
   });
 }

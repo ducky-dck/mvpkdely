@@ -404,7 +404,7 @@ async function viewDiagnosticChat(id) {
         if (!answer) return;
         s.answers.push({ question: s.current.question, answer });
         s.current = null;
-        draw(state.config.aiMode === 'gigachat' ? 'Формулирую следующий вопрос…' : 'Думаю…');
+        draw(state.config.aiMode !== 'demo' ? 'Формулирую следующий вопрос…' : 'Думаю…');
         try {
           s = await api(`/diagnostics/${id}/answer`, { method: 'POST', body: { answer } });
         } catch (err) {
@@ -434,7 +434,7 @@ async function viewDiagnosticChat(id) {
     const fin = document.getElementById('finishBtn');
     if (fin)
       fin.onclick = async () => {
-        draw(state.config.aiMode === 'gigachat' ? 'Собираю боль, гипотезу, KPI и бриф…' : 'Собираю боль, гипотезу, KPI и бриф…');
+        draw(state.config.aiMode !== 'demo' ? 'Собираю боль, гипотезу, KPI и бриф…' : 'Собираю боль, гипотезу, KPI и бриф…');
         try {
           await api(`/diagnostics/${id}/finish`, { method: 'POST' });
           location.hash = `#/report/${id}`;
