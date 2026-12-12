@@ -1,11 +1,69 @@
 'use strict';
-// Диагностика в виде чата и «Мои проекты» (у бизнеса).
+// Диагностика в виде чата: описание проекта составляется и показывается прямо в переписке.
 // Чат: владелец описывает проект свободным текстом, может заполнить анкету или прикрепить документы;
-// помощник уточняет и составляет карточку проекта, которая сама появляется в «Проектах».
+// помощник уточняет и составляет карточку проекта — она в этом же чате, с подбором исполнителей.
 // Использует общие утилиты app.js: esc, rub, api, render, toast, busy, routes.
 
 const PC = { chat: null, busy: false, form: false, meta: null };
 const SOURCE = { chat: 'составлен в диагностике', form: 'по анкете', manual: 'добавлен вручную' };
+
+function projectCardHtml(m) {
+  const p = PC.chat.project;
+  const last = PC.chat.log.filter((x) => x.role === 'project').pop() === m; // полная карточка — у последнего упоминания
+  if (!p || p.id !== m.projectId || !last) return `<div class="pc-note">${m.updated ? 'Описание проекта дополнено' : 'Описание проекта составлено'} — смотрите ниже</div>`;
+  const kpis = p.kpis.map((k) => `<li><b>${esc(k.name)}</b>${k.unit ? `, ${esc(k.unit)}` : ''}: ${k.baseline ?? '—'} → ${k.target ?? '—'}</li>`).join('');
+  return `<article class="pc-project">
+    <span>${m.updated ? 'Описание проекта дополнено' : 'Описание проекта'}</span>
+    <h3>${esc(p.title)}</h3>
+    <p class="muted small">${esc([p.company, p.industry, p.budget ? `бюджет ${rub(p.budget)}` : '', p.durationDays ? `${p.durationDays} дн.` : ''].filter(Boolean).join(' · '))}</p>
+    ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}
+    <div class="pj-cols">
+      ${p.problem ? `<div><h4>Проблема</h4><p>${esc(p.problem)}</p></div>` : ''}
+      ${p.goal ? `<div><h4>Нужный результат</h4><p>${esc(p.goal)}</p></div>` : ''}
+      ${p.tasks.length ? `<div><h4>Задачи</h4><ul>${p.tasks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+      ${p.data.length ? `<div><h4>Данные и системы</h4><ul>${p.data.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+      <div><h4>KPI</h4>${kpis ? `<ul>${kpis}</ul>` : '<p class="muted small">Не заданы — напишите в чат, как измерить результат.</p>'}</div>
+    </div>
+    ${p.tags.length ? `<div class="tl-chips">${p.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+    <p class="muted small">Чтобы дополнить описание, просто напишите в чат — помощник обновит его.</p>
+    ${p.pilotId ? `<p>По проекту запущен пилот: <a href="#/pilot/${esc(p.pilotId)}"><b>открыть пилот</b></a></p>` : `<div class="tl-row"><button type="button" class="btn" id="pcMatch">Подобрать исполнителей</button></div><div id="pcMatches"></div>`}
+  </article>`;
+}
+
+function wireProjectCard() {
+  const btn = document.getElementById('pcMatch');
+  const p = PC.chat.project;
+  if (!btn || !p) return;
+  btn.onclick = async () => {
+    busy(btn, true, 'Подбираю…');
+    try {
+      const r = await api(`/projects/${p.id}/match`);
+      document.getElementById('pcMatches').innerHTML = r.matches
+        .map((m) => `<article class="tl-cand"><header>${matchBadge(m.score)}<div><h4><a href="#/executor/${esc(m.executor.id)}">${esc(m.executor.name)}</a></h4><p>${esc([m.executor.city, m.executor.priceFrom ? `от ${rub(m.executor.priceFrom)}` : ''].filter(Boolean).join(' · '))}</p></div></header>
+          ${m.reasons.length ? `<ul class="tl-why">${m.reasons.map((x) => `<li class="${x.startsWith('⚠') ? 'gap' : 'ok'}">${esc(x.replace(/^⚠\s*/, ''))}</li>`).join('')}</ul>` : ''}
+          <footer><a class="btn secondary" href="#/executor/${esc(m.executor.id)}">Профиль</a><button class="btn" data-pilot="${esc(m.executor.id)}">Запустить пилот</button></footer></article>`)
+        .join('');
+      busy(btn, false);
+      document.querySelectorAll('[data-pilot]').forEach(
+        (b) =>
+          (b.onclick = async () => {
+            busy(b, true, 'Создаю пилот…');
+            try {
+              const r2 = await api(`/projects/${p.id}/pilot`, { method: 'POST', body: { executorId: b.dataset.pilot } });
+              toast('Пилот создан');
+              location.hash = `#/pilot/${r2.pilot.id}`;
+            } catch (err) {
+              toast(err.message, true);
+              busy(b, false);
+            }
+          }),
+      );
+    } catch (err) {
+      toast(err.message, true);
+      busy(btn, false);
+    }
+  };
+}
 
 const pcFmt = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 
@@ -17,7 +75,7 @@ async function viewDiagChat() {
     if (e.status === 403) return render(`<div class="card"><h2>Раздел для бизнеса</h2><p class="muted">${esc(e.message)}</p></div>`);
     throw e;
   }
-  if (!PC.meta) PC.meta = await api('/projects').catch(() => null);
+  if (!PC.meta) PC.meta = { industries: ['HoReCa', 'ритейл', 'услуги', 'медицина', 'агро', 'производство', 'логистика', 'туризм', 'образование', 'другое'] };
   PC.form = false;
   drawDiagChat();
 }
@@ -45,8 +103,7 @@ function drawDiagChat() {
   const fileChip = (name) => `<span class="pc-file">${esc(name)}</span>`;
   const items = c.log
     .map((m) => {
-      if (m.role === 'project')
-        return `<div class="pc-project"><span>${m.updated ? 'Проект дополнен' : 'Проект сохранён в «Мои проекты»'}</span><b>${esc(m.title)}</b><a class="btn" href="#/project/${esc(m.projectId)}">Открыть проект</a></div>`;
+      if (m.role === 'project') return projectCardHtml(m);
       if (m.role === 'user') return `<div class="pc-msg me">${pcFmt(m.text)}${m.files?.length ? `<div class="pc-files-in">${m.files.map(fileChip).join('')}</div>` : ''}</div>`;
       return `<div class="pc-msg ai">${pcFmt(m.text)}</div>`;
     })
@@ -74,6 +131,7 @@ function drawDiagChat() {
   </div>`);
   const log = document.getElementById('pcLog');
   log.scrollTop = log.scrollHeight;
+  wireProjectCard();
   const files = document.getElementById('pcFiles');
   const attach = () => files.click();
   document.getElementById('pcClip').onclick = attach;
@@ -114,7 +172,7 @@ function drawDiagChat() {
     drawDiagChat();
     try {
       PC.chat = await api('/project-chat/message', { method: 'POST', body: { text } });
-      if (PC.chat.projectId) toast('Проект сохранён в «Мои проекты»');
+      if (PC.chat.projectId) toast('Описание проекта готово');
     } catch (err) {
       toast(err.message, true);
       PC.chat = await api('/project-chat').catch(() => PC.chat);
@@ -133,7 +191,7 @@ function drawDiagChat() {
         const r = await api('/projects/form', { method: 'POST', body: Object.fromEntries(new FormData(form)) });
         PC.chat = r.chat;
         PC.form = false;
-        toast('Проект сохранён в «Мои проекты»');
+        toast('Описание проекта готово');
         drawDiagChat();
       } catch (err) {
         toast(err.message, true);
@@ -162,173 +220,4 @@ async function pcUpload(list) {
   document.getElementById('pcInput')?.focus();
 }
 
-// ---------- список проектов ----------
-async function viewProjectsList() {
-  const d = await api('/projects');
-  PC.meta = d;
-  render(`
-  <div class="tl-page">
-    <div class="pj-actions"><a class="btn" href="#/diagnostic">Новый проект с помощником</a><button type="button" class="btn secondary" id="pjAdd">Добавить вручную</button></div>
-    <section class="card" id="pjFormBox" hidden><h2>Новый проект</h2>${projectForm({}, d)}</section>
-    <div class="pj-grid">${d.projects.length ? d.projects.map((p) => `<a class="pj-card" href="#/project/${esc(p.id)}">
-      <div class="pj-head"><h3>${esc(p.title)}</h3><span class="tl-st ${p.status === 'search' ? 'published' : p.status}">${esc(d.statuses[p.status] || '')}</span></div>
-      <p class="muted small">${esc([p.company, p.industry].filter(Boolean).join(' · '))}</p>
-      <p class="pj-sum">${esc((p.summary || p.problem || '').slice(0, 220))}</p>
-      <p class="small muted">${p.budget ? `Бюджет ${rub(p.budget)} · ` : ''}${esc(SOURCE[p.source] || '')}</p>
-    </a>`).join('') : '<p class="muted">Проектов пока нет. Опишите задачу помощнику — он составит проект — или добавьте его вручную.</p>'}</div>
-  </div>`);
-  document.getElementById('pjAdd').onclick = () => {
-    const box = document.getElementById('pjFormBox');
-    box.hidden = !box.hidden;
-    if (!box.hidden) box.querySelector('input')?.focus();
-  };
-  wireProjectForm(null);
-}
-
-function projectForm(p, meta) {
-  const kpis = [...(p.kpis || []), {}, {}, {}].slice(0, Math.max(3, (p.kpis || []).length));
-  return `<form class="tl-form pj-form" id="pjForm" novalidate>
-    <div class="tl-grid">
-      <label class="tl-wide">Название<input name="title" maxlength="120" required value="${esc(p.title || '')}" placeholder="Например: Не терять заявки из мессенджеров"></label>
-      <label>Компания<input name="company" maxlength="120" value="${esc(p.company ?? state.user?.company ?? '')}"></label>
-      <label>Отрасль<select name="industry"><option value="">—</option>${(meta.industries || []).map((x) => `<option${x === p.industry ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
-      <label class="tl-wide">Коротко о проекте<textarea name="summary" rows="2" maxlength="1200">${esc(p.summary || '')}</textarea></label>
-      <label class="tl-wide">Проблема и во что она обходится<textarea name="problem" rows="3" maxlength="1500">${esc(p.problem || '')}</textarea></label>
-      <label class="tl-wide">Нужный результат<textarea name="goal" rows="2" maxlength="800">${esc(p.goal || '')}</textarea></label>
-      <label class="tl-wide">Задачи — по одной в строке<textarea name="tasks" rows="3">${esc((p.tasks || []).join('\n'))}</textarea></label>
-      <label class="tl-wide">Данные и системы — по одной в строке<textarea name="data" rows="2">${esc((p.data || []).join('\n'))}</textarea></label>
-      <label>Бюджет, ₽<input name="budget" type="number" min="0" step="5000" value="${esc(p.budget ?? '')}"></label>
-      <label>Срок пилота, дней<input name="durationDays" type="number" min="7" max="365" value="${esc(p.durationDays ?? '')}"></label>
-    </div>
-    <fieldset class="pj-kpis"><legend>KPI: показатель, единица, сейчас → цель</legend>
-      ${kpis.map((k, i) => `<div class="pj-kpi" data-i="${i}"><input data-k="name" placeholder="Потерянные заявки" value="${esc(k.name || '')}"><input data-k="unit" placeholder="%" value="${esc(k.unit || '')}"><input data-k="baseline" type="number" step="any" placeholder="сейчас" value="${esc(k.baseline ?? '')}"><input data-k="target" type="number" step="any" placeholder="цель" value="${esc(k.target ?? '')}"></div>`).join('')}
-    </fieldset>
-    <fieldset class="pj-tags"><legend>Метки — по ним подбираем исполнителей</legend>
-      ${(meta.tags || []).map((t) => `<label class="tl-check"><input type="checkbox" name="tag" value="${esc(t)}"${(p.tags || []).includes(t) ? ' checked' : ''}> ${esc(t)}</label>`).join('')}
-    </fieldset>
-    <div class="tl-row"><button class="btn" type="submit">${p.id ? 'Сохранить' : 'Добавить проект'}</button>${p.id ? '<button class="btn secondary" type="button" id="pjCancel">Отмена</button>' : ''}</div>
-  </form>`;
-}
-
-function readProjectForm(form) {
-  const f = new FormData(form);
-  return {
-    title: f.get('title'),
-    company: f.get('company'),
-    industry: f.get('industry'),
-    summary: f.get('summary'),
-    problem: f.get('problem'),
-    goal: f.get('goal'),
-    tasks: String(f.get('tasks') || '').split('\n'),
-    data: String(f.get('data') || '').split('\n'),
-    budget: f.get('budget') || null,
-    durationDays: f.get('durationDays') || null,
-    tags: f.getAll('tag'),
-    kpis: [...form.querySelectorAll('.pj-kpi')]
-      .map((row) => Object.fromEntries([...row.querySelectorAll('[data-k]')].map((i) => [i.dataset.k, i.value === '' ? null : i.value])))
-      .filter((k) => k.name),
-  };
-}
-
-function wireProjectForm(id) {
-  const form = document.getElementById('pjForm');
-  if (!form) return;
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    const body = readProjectForm(form);
-    if (!String(body.title || '').trim()) return toast('Укажите название проекта', true);
-    try {
-      const r = id ? await api(`/projects/${id}`, { method: 'PUT', body }) : await api('/projects', { method: 'POST', body });
-      toast(id ? 'Проект сохранён' : 'Проект добавлен');
-      location.hash = `#/project/${r.project.id}`;
-      if (id) viewProject(id);
-    } catch (err) {
-      toast(err.message, true);
-    }
-  };
-  const cancel = document.getElementById('pjCancel');
-  if (cancel) cancel.onclick = () => viewProject(id);
-}
-
-// ---------- страница проекта ----------
-async function viewProject(id, edit = false) {
-  const d = await api(`/projects/${id}`);
-  const p = d.project;
-  if (edit) {
-    render(`<div class="tl-page"><section class="card"><h2>Редактирование</h2>${projectForm(p, d)}</section></div>`);
-    wireProjectForm(p.id);
-    return;
-  }
-  const kpiRows = p.kpis.map((k) => `<li><b>${esc(k.name)}</b>${k.unit ? `, ${esc(k.unit)}` : ''}: ${k.baseline ?? '—'} → ${k.target ?? '—'}</li>`).join('');
-  render(`
-  <div class="tl-page pj-page">
-    <section class="card">
-      <div class="pj-head"><div><h2>${esc(p.title)}</h2><p class="muted small">${esc([p.company, p.industry, SOURCE[p.source]].filter(Boolean).join(' · '))}</p></div>
-        <select id="pjStatus" aria-label="Статус проекта">${Object.entries(d.statuses).map(([k, t]) => `<option value="${k}"${k === p.status ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
-      ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}
-      <div class="pj-cols">
-        ${p.problem ? `<div><h4>Проблема</h4><p>${esc(p.problem)}</p></div>` : ''}
-        ${p.goal ? `<div><h4>Нужный результат</h4><p>${esc(p.goal)}</p></div>` : ''}
-        ${p.tasks.length ? `<div><h4>Задачи</h4><ul>${p.tasks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-        ${p.data.length ? `<div><h4>Данные и системы</h4><ul>${p.data.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-        <div><h4>KPI</h4>${kpiRows ? `<ul>${kpiRows}</ul>` : '<p class="muted small">Не заданы — добавьте, чтобы запустить пилот.</p>'}</div>
-        <div><h4>Бюджет и срок</h4><p>${p.budget ? rub(p.budget) : 'бюджет не указан'} · ${p.durationDays ? `${p.durationDays} дн.` : 'срок не указан'}</p></div>
-      </div>
-      ${p.tags.length ? `<div class="tl-chips">${p.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
-      ${p.files?.length ? `<p class="small muted">Документы: ${p.files.map((f) => esc(f.name)).join(', ')}</p>` : ''}
-      <div class="tl-row"><button class="btn secondary" id="pjEdit">Редактировать</button><button class="tl-link" id="pjDel">Удалить проект</button></div>
-    </section>
-    <section class="card" id="pjMatch">
-      <h2>Исполнители</h2>
-      ${d.pilot?.id ? `<p>По проекту идёт пилот: <a href="#/pilot/${esc(d.pilot.id)}"><b>${esc(d.pilot.title)}</b></a> · ${esc(d.pilot.statusLabel || '')}</p>` : '<p class="muted small">Подберём исполнителей по задачам, отрасли и бюджету проекта. Пилот запускается с выбранным исполнителем: сумма и KPI берутся из карточки.</p><button class="btn" id="pjFind">Подобрать исполнителей</button><div id="pjMatches"></div>'}
-    </section>
-  </div>`);
-  document.getElementById('pjEdit').onclick = () => viewProject(p.id, true);
-  document.getElementById('pjDel').onclick = async () => {
-    if (!confirm(`Удалить проект «${p.title}»?`)) return;
-    await api(`/projects/${p.id}`, { method: 'DELETE' });
-    toast('Проект удалён');
-    location.hash = '#/projects';
-  };
-  document.getElementById('pjStatus').onchange = async (e) => {
-    try {
-      await api(`/projects/${p.id}`, { method: 'PUT', body: { status: e.target.value } });
-      toast('Статус обновлён');
-    } catch (err) {
-      toast(err.message, true);
-    }
-  };
-  const find = document.getElementById('pjFind');
-  if (find)
-    find.onclick = async () => {
-      busy(find, true, 'Подбираю…');
-      try {
-        const r = await api(`/projects/${p.id}/match`);
-        document.getElementById('pjMatches').innerHTML = r.matches
-          .map((m) => `<article class="tl-cand"><header>${matchBadge(m.score)}<div><h4><a href="#/executor/${esc(m.executor.id)}">${esc(m.executor.name)}</a></h4><p>${esc([m.executor.city, m.executor.priceFrom ? `от ${rub(m.executor.priceFrom)}` : ''].filter(Boolean).join(' · '))}</p></div></header>
-            ${m.reasons.length ? `<ul class="tl-why">${m.reasons.map((x) => `<li class="${x.startsWith('⚠') ? 'gap' : 'ok'}">${esc(x.replace(/^⚠\s*/, ''))}</li>`).join('')}</ul>` : ''}
-            <footer><a class="btn secondary" href="#/executor/${esc(m.executor.id)}">Профиль</a><button class="btn" data-pilot="${esc(m.executor.id)}">Запустить пилот</button></footer></article>`)
-          .join('');
-        busy(find, false);
-        document.querySelectorAll('[data-pilot]').forEach(
-          (b) =>
-            (b.onclick = async () => {
-              busy(b, true, 'Создаю пилот…');
-              try {
-                const r2 = await api(`/projects/${p.id}/pilot`, { method: 'POST', body: { executorId: b.dataset.pilot } });
-                toast('Пилот создан');
-                location.hash = `#/pilot/${r2.pilot.id}`;
-              } catch (err) {
-                toast(err.message, true);
-                busy(b, false);
-              }
-            }),
-        );
-      } catch (err) {
-        toast(err.message, true);
-        busy(find, false);
-      }
-    };
-}
-
-routes.unshift([/^\/diagnostic$/, viewDiagChat], [/^\/project\/([\w-]+)$/, (id) => viewProject(id)]);
+routes.unshift([/^\/diagnostic$/, viewDiagChat]);

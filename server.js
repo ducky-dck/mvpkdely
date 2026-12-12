@@ -675,7 +675,7 @@ route('GET', /^\/api\/project-chat$/, async (req) => {
   const user = ownerFrom(db, req);
   const c = chatFor(db, user);
   store.save();
-  return projects.publicChat(c);
+  return projects.publicChat(c, db);
 });
 
 route('POST', /^\/api\/project-chat\/new$/, async (req) => {
@@ -683,7 +683,7 @@ route('POST', /^\/api\/project-chat\/new$/, async (req) => {
   const user = ownerFrom(db, req);
   const c = projects.newChat(db, user, store.newId);
   store.save();
-  return projects.publicChat(c);
+  return projects.publicChat(c, db);
 });
 
 // Документы любого формата: текст читаем из PDF, Word, Excel, PowerPoint, TXT/CSV; остальное — просто прикладываем
@@ -715,7 +715,7 @@ route('POST', /^\/api\/project-chat\/files$/, async (req) => {
   fs.writeFileSync(filePath(user.id, f), buf, { mode: 0o600 });
   c.files.push(f);
   store.save();
-  return projects.publicChat(c);
+  return projects.publicChat(c, db);
 });
 
 route('DELETE', /^\/api\/project-chat\/files\/([\w-]+)$/, async (req, [id]) => {
@@ -727,7 +727,7 @@ route('DELETE', /^\/api\/project-chat\/files\/([\w-]+)$/, async (req, [id]) => {
   fs.rmSync(filePath(user.id, f), { force: true });
   c.files = c.files.filter((x) => x.id !== id);
   store.save();
-  return projects.publicChat(c);
+  return projects.publicChat(c, db);
 });
 
 route('POST', /^\/api\/project-chat\/message$/, async (req) => {
@@ -737,7 +737,7 @@ route('POST', /^\/api\/project-chat\/message$/, async (req) => {
   const c = chatFor(db, user);
   await projects.chatTurn(db, user, c, body.text, store.newId, readUserFile(user));
   store.save();
-  return projects.publicChat(c);
+  return projects.publicChat(c, db);
 });
 
 // Анкета вместо свободного описания
@@ -752,7 +752,7 @@ route('POST', /^\/api\/projects\/form$/, async (req) => {
   c.log.push({ role: 'project', projectId: p.id, title: p.title });
   c.projectId = c.projectId || p.id;
   store.save();
-  return { project: p, chat: projects.publicChat(c) };
+  return { project: p, chat: projects.publicChat(c, db) };
 });
 
 route('GET', /^\/api\/projects$/, async (req) => {

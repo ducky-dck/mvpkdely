@@ -1015,3 +1015,7 @@ body.as-open .as-fab { display: none; }
   .pj-cols { grid-template-columns: 1fr; }
   .pj-kpi { grid-template-columns: 1fr 1fr; }
 }
+.pc-project h3 { margin: 0; }
+.pc-project .pj-cols { width: 100%; }
+.pc-project #pcMatches { width: 100%; display: grid; gap: .6rem; }
+.pc-note { align-self: center; color: var(--muted); font-size: .82rem; }

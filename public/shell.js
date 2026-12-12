@@ -75,7 +75,6 @@ const TITLES = {
   hire: 'Подбор специалистов',
   favorites: 'Избранное',
   projects: 'Мои проекты',
-  project: 'Проект',
   settings: 'Настройки',
   cases: 'Учебник кейсов',
   home: 'Главная страница',
@@ -92,7 +91,7 @@ function activeNavId(path) {
   const parts = path.split('/').filter(Boolean);
   const [a, b] = parts;
   if (!a) return 'cabinet';
-  return { project: 'projects', setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' }[a] || a;
+  return { setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' }[a] || a;
 }
 
 function firstName(u) {
@@ -151,7 +150,7 @@ function buildSidebar() {
     <div class="sb-foot">
       <div class="sb-menu" id="sbMenu" role="menu" hidden>
         <a role="menuitem" class="sb-menu-item" href="#/cabinet">${icon('home', 16)}Главная</a>
-        <a role="menuitem" class="sb-menu-item" href="#/projects">${icon('folder', 16)}Мои проекты</a>
+        ${u.role === 'executor' ? `<a role="menuitem" class="sb-menu-item" href="#/projects">${icon('folder', 16)}Мои проекты</a>` : ''}
         <button role="menuitem" type="button" class="sb-menu-item" id="sbAssist">${icon('chat', 16)}Помощник</button>
         <a role="menuitem" class="sb-menu-item" href="#/favorites">${icon('star', 16)}Избранное</a>
         ${u.role === 'executor'
@@ -418,8 +417,8 @@ function applyShell() {
 
 // Хук роутера app.js: вошедшего с главной ведём в кабинет (лендинг — по «Главная страница»).
 // Разделы по ролям: бизнес-инструменты исполнителю не нужны, а резюме и отклики — бизнесу.
-const BUSINESS_ONLY = new Set(['project', 'diagnostic', 'report', 'onepager', 'match', 'setup', 'compare', 'pilots', 'pilot', 'executors', 'executor', 'agents', 'hire']);
-const EXECUTOR_ONLY = new Set(['resume', 'openings', 'invitations']);
+const BUSINESS_ONLY = new Set(['diagnostic', 'report', 'onepager', 'match', 'setup', 'compare', 'pilots', 'pilot', 'executors', 'executor', 'agents', 'hire']);
+const EXECUTOR_ONLY = new Set(['resume', 'openings', 'invitations', 'projects']);
 
 function shellBeforeRoute(path) {
   if (state.user && (path === '/' || path === '')) {
