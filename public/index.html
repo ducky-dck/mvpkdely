@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>К делу — готовые инструменты и внедрение под ключ</title>
+  <link rel="preload" href="/fonts/montserrat-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/shell.css">
+  <script>
+    // свёрнутое боковое меню — до первой отрисовки, чтобы не моргало
+    try {
+      if (localStorage.getItem('kd-sidebar') === 'collapsed') document.documentElement.classList.add('sb-collapsed');
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <!-- Шапка для гостей: на главной — по макету лендинга, на остальных страницах — с разделами -->
+  <header class="topbar">
+    <a href="#/" class="logo" aria-label="К делу, на главную">
+      <img src="/logo.svg" alt="К делу" width="103" height="46">
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#/diagnostic" data-nav="diagnostic">Диагностика</a>
+      <a href="#/executors" data-nav="executors">Исполнители</a>
+      <a href="#/pilots" data-nav="pilots">Пилоты</a>
+      <a href="#/agents" data-nav="agents">Агенты</a>
+    </nav>
+    <a href="#/" class="nav-how" id="howLink">Как это работает</a>
+    <a href="#/login" class="nav-login" id="authLink" data-nav="login">Войти в кабинет</a>
+    <span class="ai-badge" id="aiBadge" title="Режим AI">…</span>
+  </header>
+
+  <!-- Боковое меню кабинета (после входа); собирает shell.js -->
+  <aside class="sidebar" id="sidebar" aria-label="Разделы кабинета" hidden></aside>
+  <div class="sidebar-overlay" id="sidebarOverlay" hidden></div>
+
+  <div class="shell-main" id="shellMain">
+    <!-- Шапка кабинета (после входа) -->
+    <header class="apphead" id="apphead" hidden></header>
+
+    <main id="app" class="container" tabindex="-1"></main>
+
+    <footer class="footer no-print">
+      <span><img src="/logo.svg" alt="К делу" width="58" height="26">© К делу, 2026 · <a href="/about.html">о проекте</a></span>
+      <button class="link-btn" id="resetBtn" type="button">Сбросить данные</button>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/reconcile.js"></script>
+  <script src="/app.js"></script>
+  <script src="/setup.js"></script>
+  <script src="/compare-view.js"></script>
+  <script src="/agents.js"></script>
+  <script src="/auth.js"></script>
+  <script src="/shell.js"></script>
+</body>
+</html>

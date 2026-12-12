@@ -1,0 +1,594 @@
+'use strict';
+// «К делу» — MVP. Node.js без внешних зависимостей: `node server.js`.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const config = require('./lib/config');
+const store = require('./lib/store');
+const diagnostic = require('./lib/diagnostic');
+const { match } = require('./lib/matching');
+const pilots = require('./lib/pilots');
+const agents = require('./lib/agents');
+const auth = require('./lib/auth');
+const mailer = require('./lib/mailer');
+const { codeMail } = require('./lib/mail-templates');
+let accountant = null;
+try {
+  accountant = require('./lib/accountant');
+} catch (e) {
+  console.warn('[server] модуль помощника бухгалтера не загружен:', e.message);
+}
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.json': 'application/json; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
+};
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function send(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.setEncoding('utf8');
+    req.on('data', (c) => {
+      data += c;
+      if (data.length > 1e6) {
+        reject(new HttpError(413, 'Слишком большой запрос'));
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      if (!data) return resolve({});
+      try {
+        resolve(JSON.parse(data));
+      } catch {
+        reject(new HttpError(400, 'Некорректный JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const str = (v, max = 2000) => String(v ?? '').trim().slice(0, max);
+
+function executorView(db, e) {
+  const cases = db.cases.filter((c) => c.executorId === e.id);
+  return { ...e, casesCount: cases.length };
+}
+
+function pilotView(db, p) {
+  return {
+    ...p,
+    statusLabel: pilots.STATUS_LABELS[p.status],
+    executor: db.executors.find((e) => e.id === p.executorId) || null,
+    escrowBalance: pilots.escrowBalance(db, p.id),
+    kpiSummary: pilots.kpiSummary(p.kpis),
+    ledger: db.ledger.filter((l) => l.pilotId === p.id),
+  };
+}
+
+function findOr404(list, id, what) {
+  const item = list.find((x) => x.id === id);
+  if (!item) throw new HttpError(404, `${what} не найден(а)`);
+  return item;
+}
+
+// ---------- маршруты API ----------
+const routes = [];
+const route = (method, pattern, handler) => routes.push({ method, pattern, handler });
+
+route('GET', /^\/api\/health$/, async () => ({ ok: true }));
+
+route('GET', /^\/api\/config$/, async () => ({
+  aiMode: config.gigachat.enabled ? 'gigachat' : 'demo',
+  model: config.gigachat.enabled ? config.gigachat.model : null,
+  commissionRate: config.commissionRate,
+  minQuestions: diagnostic.MIN_QUESTIONS,
+  maxQuestions: diagnostic.MAX_QUESTIONS,
+  mail: mailer.enabled(), // есть ли отправка писем: подтверждение почты и сброс пароля
+}));
+
+route('GET', /^\/api\/stats$/, async () => {
+  const db = store.get();
+  const accepted = db.pilots.filter((p) => p.status === 'accepted');
+  return {
+    executors: db.executors.length,
+    cases: db.cases.length,
+    diagnostics: db.diagnostics.filter((d) => d.report).length,
+    pilotsAccepted: accepted.length,
+    gmv: accepted.reduce((s, p) => s + p.amount, 0),
+    revenue: accepted.reduce((s, p) => s + (p.commission || 0), 0),
+    inEscrow: db.pilots.reduce((s, p) => s + pilots.escrowBalance(db, p.id), 0),
+  };
+});
+
+// В запросе для сопоставления нет документов, только массив названий полей.
+route('POST', /^\/api\/documents\/columns$/, async (req) => {
+  const body = await readBody(req);
+  return require('./lib/columns').suggestColumns(body?.columns, require('./lib/gigachat'));
+});
+
+// --- AI-диагност ---
+route('POST', /^\/api\/diagnostics$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const session = {
+    id: store.newId('dg'),
+    business: {
+      company: str(body.company, 120) || 'Мой бизнес',
+      city: str(body.city, 80),
+      industry: str(body.industry, 80),
+      owner: str(body.owner, 80),
+    },
+    answers: [],
+    current: null,
+    report: null,
+    ownerId: auth.userFromRequest(db, req)?.id || null,
+    createdAt: new Date().toISOString(),
+  };
+  session.current = await diagnostic.nextQuestion(session);
+  db.diagnostics.push(session);
+  store.save();
+  return session;
+});
+
+route('GET', /^\/api\/diagnostics\/([\w-]+)$/, async (req, [id]) => findOr404(store.get().diagnostics, id, 'Диагностика'));
+
+route('POST', /^\/api\/diagnostics\/([\w-]+)\/answer$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const s = findOr404(db.diagnostics, id, 'Диагностика');
+  if (s.report) throw new HttpError(409, 'Диагностика уже завершена');
+  const answer = str(body.answer);
+  if (!answer) throw new HttpError(400, 'Ответ пустой');
+  if (!s.current) throw new HttpError(409, 'Вопросы закончились — сформируйте результат');
+  s.answers.push({ question: s.current.question, topic: s.current.topic, answer });
+  s.current = await diagnostic.nextQuestion(s);
+  store.save();
+  return s;
+});
+
+route('POST', /^\/api\/diagnostics\/([\w-]+)\/demo-answer$/, async (req, [id]) => {
+  // Подсказка для живого демо: вернуть пример ответа на текущий вопрос
+  const s = findOr404(store.get().diagnostics, id, 'Диагностика');
+  return { answer: diagnostic.DEMO_ANSWERS[s.answers.length] || '' };
+});
+
+route('POST', /^\/api\/diagnostics\/([\w-]+)\/finish$/, async (req, [id]) => {
+  const db = store.get();
+  const s = findOr404(db.diagnostics, id, 'Диагностика');
+  if (s.answers.length < diagnostic.MIN_QUESTIONS) {
+    throw new HttpError(400, `Нужно ответить минимум на ${diagnostic.MIN_QUESTIONS} вопросов`);
+  }
+  s.report = await diagnostic.buildReport(s);
+  s.current = null;
+  s.finishedAt = new Date().toISOString();
+  store.save();
+  return s;
+});
+
+route('GET', /^\/api\/diagnostics\/([\w-]+)\/matches$/, async (req, [id]) => {
+  const db = store.get();
+  const s = findOr404(db.diagnostics, id, 'Диагностика');
+  if (!s.report) throw new HttpError(409, 'Сначала завершите диагностику');
+  return match(s.report, db.executors, db.cases).map((m) => ({ ...m, executor: executorView(db, m.executor) }));
+});
+
+// --- Каталог исполнителей ---
+route('GET', /^\/api\/executors$/, async () => {
+  const db = store.get();
+  return db.executors.map((e) => executorView(db, e)).sort((a, b) => b.rating - a.rating);
+});
+
+route('GET', /^\/api\/executors\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  const e = findOr404(db.executors, id, 'Исполнитель');
+  return { ...executorView(db, e), cases: db.cases.filter((c) => c.executorId === e.id) };
+});
+
+route('GET', /^\/api\/cases$/, async () => {
+  const db = store.get();
+  return db.cases.map((c) => ({ ...c, executorName: db.executors.find((e) => e.id === c.executorId)?.name }));
+});
+
+// --- Пилоты ---
+route('GET', /^\/api\/pilots$/, async () => {
+  const db = store.get();
+  return db.pilots
+    .slice()
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((p) => pilotView(db, p));
+});
+
+route('POST', /^\/api\/pilots$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const diag = body.diagnosticId ? findOr404(db.diagnostics, body.diagnosticId, 'Диагностика') : null;
+  const executor = db.executors.find((e) => e.id === body.executorId);
+  const pilot = pilots.createPilot(db, store.newId, {
+    diagnostic: diag,
+    executor,
+    amount: body.amount ?? diag?.report?.pilot?.price,
+    durationDays: body.durationDays ?? diag?.report?.pilot?.durationDays,
+    kpis: body.kpis ?? diag?.report?.kpis,
+    title: body.title ? str(body.title, 200) : undefined,
+  });
+  pilot.ownerId = auth.userFromRequest(db, req)?.id || diag?.ownerId || null;
+  store.save();
+  return pilotView(db, pilot);
+});
+
+route('GET', /^\/api\/pilots\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  return pilotView(db, findOr404(db.pilots, id, 'Пилот'));
+});
+
+route('POST', /^\/api\/pilots\/([\w-]+)\/(pay|start|submit|accept|dispute|resolve_accept|resolve_refund|cancel)$/, async (req, [id, action]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  pilots.transition(db, store.newId, p, action, body);
+  store.save();
+  return pilotView(db, p);
+});
+
+// --- Агенты ---
+function agentView(db, a) {
+  const executor = a.executorId ? db.executors.find((e) => e.id === a.executorId) : null;
+  const connected = a.kind !== 'market' || db.agentConnections.some((c) => c.agentId === a.id);
+  return { ...a, executorName: executor?.name || null, connected };
+}
+
+route('GET', /^\/api\/agents$/, async () => {
+  const db = store.get();
+  return {
+    stages: agents.STAGES,
+    builtin: agents.BUILTIN_AGENTS.map((a) => agentView(db, a)),
+    market: db.agents.map((a) => agentView(db, a)),
+    stats: {
+      activePilots: db.pilots.filter((p) => ['created', 'paid_escrow', 'in_progress', 'submitted', 'disputed'].includes(p.status)).length,
+      acceptedPilots: db.pilots.filter((p) => p.status === 'accepted').length,
+      diagnostics: db.diagnostics.filter((d) => d.report).length,
+    },
+  };
+});
+
+route('POST', /^\/api\/agents$/, async (req) => {
+  // Исполнитель публикует своего агента как продукт по подписке
+  const body = await readBody(req);
+  const db = store.get();
+  const executor = findOr404(db.executors, body.executorId, 'Исполнитель');
+  const name = str(body.name, 80);
+  const role = str(body.role, 400);
+  const priceMonth = Math.round(Number(body.priceMonth));
+  if (!name || !role) throw new HttpError(400, 'Укажите название и что делает агент');
+  if (!Number.isFinite(priceMonth) || priceMonth < 0 || priceMonth > 500000) throw new HttpError(400, 'Цена подписки — от 0 до 500 000 ₽ в месяц');
+  const list = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map((x) => str(x, 120)).filter(Boolean).slice(0, 8);
+  const agent = {
+    id: store.newId('mkt'),
+    name,
+    kind: 'market',
+    stage: 'scaling',
+    executorId: executor.id,
+    role,
+    sees: list(body.sees),
+    can: list(body.can),
+    kpi: list(body.kpi),
+    human: str(body.human, 200) || 'Бизнес подтверждает действия агента',
+    priceMonth,
+    tags: executor.tags.slice(0, 4),
+    publishedAt: new Date().toISOString(),
+  };
+  db.agents.push(agent);
+  store.save();
+  return agentView(db, agent);
+});
+
+route('POST', /^\/api\/agents\/([\w-]+)\/(connect|disconnect)$/, async (req, [id, action]) => {
+  const db = store.get();
+  const a = findOr404(db.agents, id, 'Агент');
+  db.agentConnections = db.agentConnections.filter((c) => c.agentId !== a.id);
+  if (action === 'connect') db.agentConnections.push({ agentId: a.id, at: new Date().toISOString(), note: 'Подписка имитируется' });
+  store.save();
+  return agentView(db, a);
+});
+
+route('POST', /^\/api\/pilots\/([\w-]+)\/curator$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  return agents.curate(p, db.executors.find((e) => e.id === p.executorId), { asOf: str(body.asOf, 40) });
+});
+
+route('GET', /^\/api\/pilots\/([\w-]+)\/act$/, async (req, [id]) => {
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  if (!['submitted', 'disputed', 'accepted'].includes(p.status)) throw new HttpError(409, 'Акт готовится после сдачи результата');
+  return agents.actDraft(p, db.executors.find((e) => e.id === p.executorId));
+});
+
+route('GET', /^\/api\/pilots\/([\w-]+)\/scaling$/, async (req, [id]) => {
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  if (p.status !== 'accepted') throw new HttpError(409, 'Агент масштабирования работает после приёмки пилота');
+  const diag = p.diagnosticId ? db.diagnostics.find((d) => d.id === p.diagnosticId) : null;
+  return agents.scale(p, diag, db);
+});
+
+route('POST', /^\/api\/pilots\/([\w-]+)\/scaling\/next$/, async (req, [id]) => {
+  const db = store.get();
+  const p = findOr404(db.pilots, id, 'Пилот');
+  if (p.status !== 'accepted') throw new HttpError(409, 'Сначала примите пилот');
+  const diag = p.diagnosticId ? db.diagnostics.find((d) => d.id === p.diagnosticId) : null;
+  // повторное нажатие не плодит дубли: возвращаем уже созданный следующий пилот
+  const existing = db.pilots.find((x) => x.parentPilotId === p.id && x.status !== 'cancelled');
+  if (existing) return pilotView(db, existing);
+  const f = agents.scalingFacts(p, diag, db);
+  if (!f.next?.executorId) throw new HttpError(409, 'Нет данных диагностики для следующего пилота');
+  const next = pilots.createPilot(db, store.newId, {
+    diagnostic: diag,
+    executor: db.executors.find((e) => e.id === f.next.executorId),
+    amount: f.next.price,
+    durationDays: f.next.durationDays,
+    kpis: f.next.kpis,
+    title: f.next.title,
+  });
+  next.hypothesis = `Следующий шаг после пилота «${p.title}»: ${f.next.x}.`;
+  next.parentPilotId = p.id;
+  next.history[0].note = 'Карточка создана агентом масштабирования';
+  store.save();
+  return pilotView(db, next);
+});
+
+route('POST', /^\/api\/accountant\/run$/, async (req) => {
+  const body = await readBody(req);
+  if (!accountant) throw new HttpError(503, 'Модуль «Помощник бухгалтера» недоступен');
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today || '') ? body.today : new Date().toISOString().slice(0, 10);
+  const result = await accountant.run({ today, classify: config.gigachat.enabled ? agents.accountantClassify : undefined });
+  return { ...result, aiMode: config.gigachat.enabled ? 'gigachat' : 'offline' };
+});
+
+// ---------- аккаунты ----------
+// Письмо с кодом. Если не ушло — код отзываем, чтобы сразу можно было запросить новый.
+async function sendCode(db, user, purpose) {
+  const { code, undo } = auth.issueCode(db, user, purpose);
+  store.save();
+  try {
+    await mailer.sendMail({ to: user.email, ...codeMail({ kind: purpose, name: user.name, code }) });
+  } catch (e) {
+    undo();
+    store.save();
+    console.error(`[mail] не удалось отправить письмо (${purpose}): ${e.message}`);
+    throw new HttpError(502, 'Не удалось отправить письмо с кодом. Проверьте адрес почты или попробуйте через минуту.');
+  }
+}
+
+function signIn(req, res, db, user) {
+  res.setHeader('Set-Cookie', auth.sessionCookie(req, auth.createSession(db, user)));
+  store.save();
+  return { user: auth.publicUser(user) };
+}
+
+route('POST', /^\/api\/auth\/register$/, async (req, _p, res) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  const verify = mailer.enabled();
+  let user;
+  try {
+    user = auth.register(db, store.newId, body, { verify });
+  } catch (e) {
+    auth.noteFail(req);
+    throw e;
+  }
+  auth.noteSuccess(req);
+  if (!verify) return signIn(req, res, db, user); // почта не настроена — входим сразу, как раньше
+  store.save();
+  await sendCode(db, user, 'verify');
+  return { needVerify: true, email: user.email };
+});
+
+route('POST', /^\/api\/auth\/login$/, async (req, _p, res) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  let user;
+  try {
+    user = auth.login(db, body);
+  } catch (e) {
+    auth.noteFail(req);
+    throw e;
+  }
+  auth.noteSuccess(req);
+  if (user.pendingVerification) {
+    if (!mailer.enabled()) {
+      auth.confirmEmail(user); // отправку писем отключили — не держим человека за дверью
+    } else {
+      // пароль верный, почта не подтверждена: шлём свежий код, если старый уже не действует
+      if (!auth.hasLiveCode(db, user, 'verify')) await sendCode(db, user, 'verify').catch(() => {});
+      throw new auth.AuthError(403, 'Почта ещё не подтверждена — введите код из письма', { needVerify: true, email: user.email });
+    }
+  }
+  return signIn(req, res, db, user);
+});
+
+route('POST', /^\/api\/auth\/verify$/, async (req, _p, res) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  const user = auth.findUser(db, body.email);
+  if (user && !user.pendingVerification) throw new HttpError(409, 'Почта уже подтверждена — войдите');
+  try {
+    auth.useCode(db, user, 'verify', body.code);
+  } catch (e) {
+    auth.noteFail(req);
+    store.save(); // неверная попытка засчитана
+    throw e;
+  }
+  auth.noteSuccess(req);
+  auth.confirmEmail(user);
+  return signIn(req, res, db, user);
+});
+
+// Повторная отправка кода. Ответ одинаковый, есть такой аккаунт или нет.
+route('POST', /^\/api\/auth\/resend$/, async (req) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  if (!mailer.enabled()) throw new HttpError(503, 'Отправка писем пока не настроена');
+  const purpose = body.purpose === 'reset' ? 'reset' : 'verify';
+  const db = store.get();
+  const user = auth.findUser(db, body.email);
+  const fits = user && (purpose === 'reset' || user.pendingVerification);
+  if (fits) await sendCode(db, user, purpose);
+  return { ok: true, retryIn: 60 };
+});
+
+route('POST', /^\/api\/auth\/forgot$/, async (req) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  if (!mailer.enabled()) throw new HttpError(503, 'Восстановление пароля пока недоступно — напишите нам');
+  const db = store.get();
+  const user = auth.findUser(db, body.email);
+  if (user) {
+    try {
+      await sendCode(db, user, 'reset');
+    } catch (e) {
+      if (e.status !== 429) throw e; // код уже отправлен недавно — прежний ещё действует
+    }
+  } else {
+    auth.noteFail(req); // перебор адресов тоже ограничиваем
+  }
+  return { ok: true, retryIn: 60 };
+});
+
+route('POST', /^\/api\/auth\/reset$/, async (req, _p, res) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  const user = auth.findUser(db, body.email);
+  try {
+    auth.validatePassword(String(body.password ?? ''));
+    if (!user) throw new auth.AuthError(400, 'Неверный код — проверьте письмо или отправьте новый');
+    auth.useCode(db, user, 'reset', body.code);
+  } catch (e) {
+    auth.noteFail(req);
+    store.save();
+    throw e;
+  }
+  auth.noteSuccess(req);
+  auth.resetPassword(db, user, body.password);
+  if (user.pendingVerification) auth.confirmEmail(user); // код из письма подтверждает и почту
+  return signIn(req, res, db, user);
+});
+
+route('POST', /^\/api\/auth\/logout$/, async (req, _p, res) => {
+  const db = store.get();
+  auth.destroySession(db, req);
+  store.save();
+  res.setHeader('Set-Cookie', auth.clearCookie(req));
+  return { ok: true };
+});
+
+route('GET', /^\/api\/auth\/me$/, async (req) => ({ user: auth.publicUser(auth.userFromRequest(store.get(), req)) }));
+
+route('GET', /^\/api\/me\/overview$/, async (req) => {
+  const db = store.get();
+  const user = auth.userFromRequest(db, req);
+  if (!user) throw new HttpError(401, 'Войдите в кабинет');
+  const diagnostics = db.diagnostics
+    .filter((d) => d.ownerId === user.id)
+    .map((d) => ({ id: d.id, company: d.business.company, createdAt: d.createdAt, answered: d.answers.length, hypothesis: d.report?.hypothesis || null }))
+    .reverse();
+  const myPilots = db.pilots.filter((p) => p.ownerId === user.id).map((p) => pilotView(db, p)).reverse();
+  return { user: auth.publicUser(user), diagnostics, pilots: myPilots };
+});
+
+route('POST', /^\/api\/reset$/, async () => {
+  store.reset();
+  return { ok: true };
+});
+
+// ---------- статика ----------
+function serveStatic(req, res, pathname) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    res.writeHead(400);
+    return res.end();
+  }
+  let file = path.normalize(path.join(PUBLIC_DIR, decoded));
+  if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) {
+    res.writeHead(403);
+    return res.end();
+  }
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC_DIR, 'index.html');
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}
+
+function createServer() {
+  return http.createServer(async (req, res) => {
+    let pathname;
+    try {
+      ({ pathname } = new URL(req.url, 'http://localhost'));
+      if (!pathname.startsWith('/api/')) return serveStatic(req, res, pathname);
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) res.writeHead(400);
+      return res.end();
+    }
+    for (const r of routes) {
+      if (r.method !== req.method) continue;
+      const m = pathname.match(r.pattern);
+      if (!m) continue;
+      try {
+        return send(res, 200, await r.handler(req, m.slice(1), res));
+      } catch (e) {
+        const status = e.status || 500;
+        if (status >= 500) console.error(e);
+        // текст HttpError (в т. ч. 502/503) написан для пользователя; прочие сбои — без подробностей
+        const shown = status < 500 || e instanceof HttpError;
+        return send(res, status, shown ? { error: e.message, ...(e.extra || {}) } : { error: 'Внутренняя ошибка сервера' });
+      }
+    }
+    send(res, 404, { error: 'Не найдено' });
+  });
+}
+
+if (require.main === module) {
+  store.get(); // создаёт data/db.json из сидов при первом запуске
+  createServer().listen(config.port, () => {
+    console.log(`«К делу» MVP: http://localhost:${config.port}`);
+    console.log(
+      config.gigachat.enabled
+        ? `AI: GigaChat (${config.gigachat.baseUrl}, модель ${config.gigachat.model})`
+        : 'AI: демо-режим без сети (задайте GIGACHAT_AUTH_KEY для GigaChat)'
+    );
+  });
+}
+
+module.exports = { createServer };
