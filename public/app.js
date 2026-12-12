@@ -20,7 +20,12 @@ async function api(path, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Ошибка ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(data.error || `Ошибка ${res.status}`);
+    err.status = res.status;
+    err.data = data; // например { needVerify: true, email } или { retryIn: 42 }
+    throw err;
+  }
   return data;
 }
 
@@ -65,13 +70,14 @@ const routes = [
   [/^\/pilot\/([\w-]+)$/, viewPilot],
 ];
 
-const PUBLIC_SECTIONS = new Set(['', 'home', 'login', 'register']);
+const AUTH_SECTIONS = new Set(['login', 'register', 'verify', 'forgot', 'reset']);
+const PUBLIC_SECTIONS = new Set(['', 'home', ...AUTH_SECTIONS]);
 
 async function router() {
   const path = location.hash.replace(/^#/, '') || '/';
   const section = path.split('/')[1] || '';
   document.body.classList.toggle('is-landing', section === '' || section === 'home');
-  document.body.classList.toggle('is-authpage', section === 'login' || section === 'register');
+  document.body.classList.toggle('is-authpage', AUTH_SECTIONS.has(section));
   // без входа открыты только лендинг, вход и регистрация; остальное — после входа
   if (!state.user && !PUBLIC_SECTIONS.has(section)) {
     sessionStorage.setItem('kdNext', path);

@@ -558,6 +558,15 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
 .pass-toggle:hover { color: var(--ink); }
 .pass-toggle:focus-visible { outline: 3px solid rgba(134, 200, 255, .75); }
 .authx-hint { margin: .4rem 0 0; font-size: .8rem; color: var(--muted); }
+.authx-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.authx-forgot { font-size: .82rem; font-weight: 600; color: #1b5683; text-decoration: none; padding: .2rem 0; margin-bottom: .55rem; }
+.authx-forgot:hover { text-decoration: underline; }
+.authx-card input.authx-code { text-align: center; font-size: 1.6rem; font-weight: 700; letter-spacing: .5em; padding-left: 1.5em; font-variant-numeric: tabular-nums; }
+.authx-card input.authx-code::placeholder { color: #c3c8ce; }
+.authx-lead b { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
+.authx-resend { display: block; width: 100%; margin-top: .6rem; min-height: 44px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: .9rem; font-weight: 600; color: #1b5683; cursor: pointer; }
+.authx-resend:hover:not(:disabled) { background: #f0f1f3; }
+.authx-resend:disabled { color: var(--muted); font-weight: 500; cursor: default; }
 .authx-roles { border: 0; margin: 0 0 1.2rem; padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #f0f1f3; border-radius: 12px; }
 .authx-roles legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .authx-roles label { position: relative; margin: 0; cursor: pointer; }
@@ -574,7 +583,7 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
 .authx-foot { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 max(0px, calc((100% - 1248px) / 2)) 14px; }
 .authx-foot span, .authx-foot a { color: #fff; font-size: .9rem; text-shadow: 0 1px 6px rgba(14, 70, 120, .35); }
 .authx-foot a:hover { color: #fff; text-decoration: underline; }
-.authx-logo, .authx-link, .authx-roles label, .pass-toggle, .authx-submit, .authx-alt a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.authx-logo, .authx-link, .authx-roles label, .pass-toggle, .authx-submit, .authx-alt a, .authx-forgot, .authx-resend { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
 @media (max-width: 760px) {
   .authx { padding: 0 .75rem; }
