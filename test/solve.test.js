@@ -148,3 +148,26 @@ test('API: фраза → варианты → проект с планом, р�
     assistant._setChatImpl(null);
   }
 });
+
+test('цены без ссылки сайт ищет сам и пересчитывает экономику', async () => {
+  const prices = require('../lib/prices');
+  const solve = require('../lib/solve');
+  const orig = prices.find;
+  const asked = [];
+  prices.find = async (db, name) => {
+    asked.push(name);
+    return { platform: name, plans: [{ name: 'Базовый', price: 12000, period: 'год', per: 'компания' }], sources: ['https://salebot.pro/prices'], summary: '' };
+  };
+  try {
+    const sol = solve.proposal({ summary: 'x', staff_before: 4, staff_after: 3, avg_salary_rub: 50000, variants: [{ title: 'A', approach: 'a', services: [{ name: 'Salebot' }, { name: 'amoCRM', monthly_rub: 1000, source_url: 'https://amocrm.ru/p' }], stages: [{ title: 's', days: 2 }] }] });
+    const before = sol.variants[0].economics.savingsMonthly;
+    await solve.fillPrices({}, sol);
+    assert.deepStrictEqual(asked, ['Salebot'], 'ищем только сервисы без цены');
+    const svc = sol.variants[0].services[0];
+    assert.strictEqual(svc.monthly, 1000, 'годовой тариф переведён в месяц');
+    assert.strictEqual(svc.source, 'https://salebot.pro/prices');
+    assert.strictEqual(sol.variants[0].economics.savingsMonthly, before - 1000);
+  } finally {
+    prices.find = orig;
+  }
+});
