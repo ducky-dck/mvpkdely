@@ -23,6 +23,7 @@ const okved = require('./lib/okved');
 const totp = require('./lib/totp');
 const plans = require('./lib/plans');
 const solve = require('./lib/solve');
+const stt = require('./lib/stt');
 const mailer = require('./lib/mailer');
 const { codeMail } = require('./lib/mail-templates');
 
@@ -128,6 +129,7 @@ route('GET', /^\/api\/config$/, async () => ({
   minQuestions: diagnostic.MIN_QUESTIONS,
   maxQuestions: diagnostic.MAX_QUESTIONS,
   mail: mailer.enabled(), // есть ли отправка писем: подтверждение почты и сброс пароля
+  voice: stt.enabled(), // голосовой ввод (SpeechKit)
 }));
 
 route('GET', /^\/api\/stats$/, async () => {
@@ -987,6 +989,94 @@ route('DELETE', /^\/api\/solutions\/([\w-]+)$/, async (req, [id]) => {
   db.projects = db.projects.filter((x) => x.id !== ctx.project.id);
   store.save();
   return { deleted: true };
+});
+
+// ---------- документы и голос в чате помощника (общий и в проекте) ----------
+async function chatFileAdd(req, ctx, buf) {
+  const s = ctx.s;
+  s.files = (s.files || []).filter((f) => !f.sent || Date.now() - Date.parse(f.uploadedAt) < 30 * 86_400_000);
+  if (s.files.filter((f) => !f.sent).length >= 5) throw new HttpError(400, 'Не больше 5 документов в одном сообщении');
+  if (!buf.length) throw new HttpError(400, 'Пустой файл');
+  let name = 'документ';
+  try {
+    name = decodeURIComponent(String(req.headers['x-file-name'] || 'документ')).replace(/[\\/\r\n]/g, ' ').slice(0, 120);
+  } catch {
+    /* оставляем «документ» */
+  }
+  const ex = docs.extract(buf, name);
+  const kind = FILE_MIME[ex.kind] ? ex.kind : 'bin';
+  const f = {
+    id: store.newId('file'),
+    name,
+    kind,
+    size: buf.length,
+    status: ex.text ? 'text' : 'stored',
+    note: ex.text ? '' : ex.image ? 'фото сохранено, текст с изображений пока не читаем' : ex.error || 'содержимое не читаем',
+    uploadedAt: new Date().toISOString(),
+  };
+  fs.mkdirSync(userFilesDir(ctx.user.id), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(filePath(ctx.user.id, f), buf, { mode: 0o600 });
+  s.files.push(f);
+  return f;
+}
+function chatFileRemove(ctx, id) {
+  const f = (ctx.s.files || []).find((x) => x.id === id && !x.sent);
+  if (!f) throw new HttpError(404, 'Файл не найден или уже отправлен');
+  fs.rmSync(filePath(ctx.user.id, f), { force: true });
+  ctx.s.files = ctx.s.files.filter((x) => x.id !== id);
+}
+
+route('POST', /^\/api\/assistant\/files$/, async (req) => {
+  const buf = await readRaw(req, MAX_FILE); // тело читаем до проверок, иначе nginx отдаёт 502
+  const db = store.get();
+  const ctx = assistantCtx(db, req);
+  await chatFileAdd(req, ctx, buf);
+  store.save();
+  return assistant.publicState(ctx.s, ctx.user.role);
+});
+
+route('DELETE', /^\/api\/assistant\/files\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  const ctx = assistantCtx(db, req);
+  chatFileRemove(ctx, id);
+  store.save();
+  return assistant.publicState(ctx.s, ctx.user.role);
+});
+
+route('POST', /^\/api\/solutions\/([\w-]+)\/files$/, async (req, [id]) => {
+  const buf = await readRaw(req, MAX_FILE);
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  await chatFileAdd(req, ctx, buf);
+  store.save();
+  return solutionReply(ctx);
+});
+
+route('DELETE', /^\/api\/solutions\/([\w-]+)\/files\/([\w-]+)$/, async (req, [id, fid]) => {
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  chatFileRemove(ctx, fid);
+  store.save();
+  return solutionReply(ctx);
+});
+
+// Голосовой ввод: PCM 16 кГц → текст (SpeechKit). Аудио не сохраняем.
+const sttHits = new Map();
+route('POST', /^\/api\/assistant\/stt$/, async (req) => {
+  const buf = await readRaw(req, stt.MAX_BYTES + 64 * 1024);
+  const db = store.get();
+  const user = auth.userFromRequest(db, req);
+  if (!user) throw new HttpError(401, 'Войдите в кабинет');
+  const now = Date.now();
+  const hits = (sttHits.get(user.id) || []).filter((t) => now - t < 60_000);
+  if (hits.length >= 20) throw new HttpError(429, 'Слишком много голосовых подряд — подождите минуту');
+  hits.push(now);
+  sttHits.set(user.id, hits);
+  try {
+    return { text: await stt.recognize(buf) };
+  } catch (e) {
+    throw new HttpError(e.status || 502, e.message);
+  }
 });
 
 // ---------- личный кабинет: избранное, настройки, удаление аккаунта ----------

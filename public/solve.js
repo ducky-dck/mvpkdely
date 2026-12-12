@@ -153,7 +153,7 @@ function chatHtml(p) {
       ${c.pending ? `<div class="as-confirm"><b>${esc(c.pending.title)}</b>${c.pending.details ? `<p>${asFmt(c.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" data-pjok="1">Подтвердить</button><button type="button" class="btn secondary" data-pjok="0">Отмена</button></div></div>` : ''}
       ${PJ.busy ? asTypingHtml() : ''}</div>
     <div class="as-sugg">${!PJ.busy ? ['Что делать на текущем этапе?', 'Составь уведомление сотрудникам', 'Найди специалиста под этап'].map((x) => `<button type="button" data-pjs="${esc(x)}">${esc(x)}</button>`).join('') : ''}</div>
-    <form class="as-form" id="pjForm"><textarea id="pjInput" rows="1" maxlength="2000" placeholder="Спросите про проект или попросите что-то сделать"></textarea><button class="btn" type="submit" ${PJ.busy ? 'disabled' : ''} aria-label="Отправить">→</button></form>
+    ${composerHtml({ id: 'pjForm', placeholder: 'Спросите про проект, попросите что-то сделать или приложите документ', files: c.files || [], busy: PJ.busy })}
   </section>`;
 }
 
@@ -187,10 +187,11 @@ async function pjAct(fn) {
 }
 
 async function pjChat(text) {
-  if (PJ.busy || !text) return;
+  if (PJ.busy || (!text && !PJ.data.project.chat.files?.length)) return;
   PJ.busy = true;
   asTypingOn();
-  PJ.data.project.chat = { ...PJ.data.project.chat, pending: null, log: [...PJ.data.project.chat.log, { role: 'user', text }] };
+  const files = (PJ.data.project.chat.files || []).map((f) => f.name);
+  PJ.data.project.chat = { ...PJ.data.project.chat, files: [], pending: null, log: [...PJ.data.project.chat.log, { role: 'user', text: text || 'Прикрепил документы', ...(files.length ? { files } : {}) }] };
   drawSolution();
   try {
     const r = await api(`/solutions/${PJ.id}/chat`, { method: 'POST', body: { text } });
@@ -273,21 +274,18 @@ function wireSolution() {
   );
   root.querySelectorAll('[data-pjs]').forEach((b) => (b.onclick = () => pjChat(b.dataset.pjs)));
   root.querySelectorAll('[data-pick]').forEach((b) => (b.disabled = true)); // варианты в истории — только для чтения
-  const input = document.getElementById('pjInput');
-  if (input) {
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        document.getElementById('pjForm').requestSubmit();
-      }
-    });
-    document.getElementById('pjForm').onsubmit = (e) => {
-      e.preventDefault();
-      const t = input.value.trim();
-      input.value = '';
-      pjChat(t);
-    };
-  }
+  wireComposer(document.getElementById('pjForm'), {
+    onSend: pjChat,
+    filesUrl: `/solutions/${PJ.id}/files`,
+    onFiles: (data, draft) => {
+      PJ.data = data;
+      drawSolution();
+      const ta = document.querySelector('#pjForm textarea');
+      ta.value = draft;
+      ta.dispatchEvent(new Event('input'));
+      ta.focus();
+    },
+  });
 }
 
 routes.unshift([/^\/projects$/, viewSolutions], [/^\/project\/([\w-]+)$/, viewSolution]);

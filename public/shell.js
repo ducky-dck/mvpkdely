@@ -36,7 +36,7 @@ const NAV = [
   {
     items: [
       { id: 'cabinet', label: 'Обзор', href: '#/cabinet', icon: 'grid' },
-      { id: 'assistant', label: 'Помощник', href: '#', icon: 'sparkles', action: 'assistant' },
+      { id: 'assistant', label: 'Помощник', href: '#/assistant', icon: 'sparkles' },
       { id: 'projects', label: 'Проекты', href: '#/projects', icon: 'folder', only: 'business' },
       { id: 'business', label: 'Мой бизнес', href: '#/business', icon: 'rocket', only: 'business' },
       { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users', only: 'business' },
@@ -62,6 +62,7 @@ const NAV = [
 
 const TITLES = {
   projects: 'Проекты',
+  assistant: 'Помощник',
   project: 'Проект',
   report: 'Результат диагностики',
   onepager: 'Одностраничник',
@@ -149,7 +150,7 @@ function buildSidebar() {
       <div class="sb-menu" id="sbMenu" role="menu" hidden>
         <a role="menuitem" class="sb-menu-item" href="#/cabinet">${icon('home', 16)}Главная</a>
         ${u.role === 'executor' ? `<a role="menuitem" class="sb-menu-item" href="#/projects">${icon('folder', 16)}Мои проекты</a>` : ''}
-        <button role="menuitem" type="button" class="sb-menu-item" id="sbAssist">${icon('chat', 16)}Помощник</button>
+        <a role="menuitem" class="sb-menu-item" href="#/assistant">${icon('chat', 16)}Помощник</a>
         <a role="menuitem" class="sb-menu-item" href="#/favorites">${icon('star', 16)}Избранное</a>
         ${u.role === 'executor'
           ? `<a role="menuitem" class="sb-menu-item" href="#/resume">${icon('filecheck', 16)}Резюме</a>`
@@ -212,29 +213,11 @@ function buildSidebar() {
   };
   menu.onclick = (e) => e.stopPropagation();
   menu.querySelectorAll('a').forEach((a) => (a.onclick = () => closeMenus()));
-  document.getElementById('sbAssist').onclick = () => {
-    closeMenus();
-    if (typeof asMount === 'function') {
-      asMount();
-      asToggle(true);
-    }
-  };
   document.getElementById('sbLogout').onclick = () => {
     closeMenus();
     logout();
   };
 
-  // «Помощник» в боковом меню открывает чат поверх страницы
-  $sidebar.querySelectorAll('[data-action="assistant"]').forEach(
-    (a) =>
-      (a.onclick = (e) => {
-        e.preventDefault();
-        if (typeof asMount === 'function') {
-          asMount();
-          asToggle(!AS.open);
-        }
-      }),
-  );
   // на телефоне меню закрывается после перехода
   $sidebar.querySelectorAll('.sb-link').forEach((a) => a.addEventListener('click', closeMobileMenu));
 }
@@ -450,6 +433,8 @@ function shellAfterRoute(path) {
     return;
   }
   const id = activeNavId(path);
+  // на странице помощника заголовок не дублируем — раздел и так виден в боковом меню
+  document.body.classList.toggle('no-ah-title', id === 'assistant');
   $sidebar.querySelectorAll('.sb-link').forEach((a) => {
     const on = a.dataset.id === id;
     a.classList.toggle('active', on);

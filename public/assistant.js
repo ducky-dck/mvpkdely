@@ -1,9 +1,9 @@
 'use strict';
-// Чат-помощник: открывается пунктом «Помощник» в боковом меню, панель с перепиской справа.
+// Помощник — отдельная страница #/assistant (как ИИ-помощник у Шаттла): переписка, документы, голосовой ввод.
 // Действия, которые меняют данные, приходят карточкой «Подтвердить / Отмена».
 // Использует общие утилиты app.js: esc, api, toast, state, router.
 
-const AS = { open: false, data: null, busy: false, mounted: false };
+const AS = { data: null, busy: false, say: '' };
 
 const asFmt = (t) =>
   esc(t)
@@ -36,7 +36,8 @@ function asEntryHtml(m) {
       )
       .join('')}</div>`;
   if (m.role === 'project') return `<div class="as-msg act">${asFmt(m.text)} <a href="#/project/${esc(m.projectId)}">Открыть проект →</a></div>`;
-  return `<div class="as-msg ${m.role === 'user' ? 'me' : m.role === 'action' ? 'act' : 'ai'}">${asFmt(m.text)}</div>`;
+  const files = m.files?.length ? `<div class="ap-att">${m.files.map((n) => `<span class="ap-chip">${AP_ICON.file}${esc(n)}</span>`).join('')}</div>` : '';
+  return `<div class="as-msg ${m.role === 'user' ? 'me' : m.role === 'action' ? 'act' : 'ai'}">${asFmt(m.text)}${files}</div>`;
 }
 
 // Индикатор «печатает»: анимированные точки и подпись, которая меняется, пока ждём ответ (поиск цен бывает до минуты)
@@ -58,159 +59,343 @@ function asTypingOff() {
   AS.typingAt = 0;
 }
 
-function asMount() {
-  if (AS.mounted) return;
-  AS.mounted = true;
-  const root = document.createElement('div');
-  root.id = 'assistant';
-  root.innerHTML = `
-    <section class="as-panel" id="asPanel" role="dialog" aria-label="Помощник «К делу»" hidden>
-      <header class="as-head"><div><b>Помощник</b><small>Выполняю действия на сайте — с вашего подтверждения</small></div>
-        <button type="button" class="as-icon" id="asReset" title="Новый разговор" aria-label="Новый разговор">↺</button>
-        <button type="button" class="as-icon" id="asClose" title="Свернуть" aria-label="Свернуть">×</button></header>
-      <div class="as-log" id="asLog" aria-live="polite"></div>
-      <div class="as-sugg" id="asSugg"></div>
-      <form class="as-form" id="asForm"><textarea id="asInput" rows="1" maxlength="2000" placeholder="Напишите, что сделать"></textarea><button class="btn" type="submit" aria-label="Отправить">→</button></form>
-    </section>`;
-  document.body.appendChild(root);
-  document.getElementById('asClose').onclick = () => asToggle(false);
-  document.getElementById('asReset').onclick = async () => {
-    if (AS.busy) return;
-    AS.data = await api('/assistant/reset', { method: 'POST' });
-    asDraw();
+
+// ---------- иконки (линейные, как в остальном интерфейсе) ----------
+const apSvg = (d, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const AP_ICON = {
+  send: apSvg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>', 17),
+  clip: apSvg('<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>'),
+  mic: apSvg('<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>'),
+  stop: apSvg('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
+  file: apSvg('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>', 14),
+  user: apSvg('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>', 15),
+  reset: apSvg('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>', 15),
+  x: apSvg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 13),
+};
+const AP_ACCEPT = '.pdf,.docx,.xlsx,.pptx,.txt,.csv,.jpg,.jpeg,.png,.webp';
+const apSize = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`);
+
+// ---------- поле ввода: текст, документы, голос (общее для страницы помощника и чата проекта) ----------
+function composerHtml({ id, placeholder = 'Чем помочь сегодня?', files = [], busy = false }) {
+  const voice = state.config?.voice !== false && navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext);
+  return `<form class="ap-composer" id="${id}" novalidate>
+    ${files.length ? `<div class="ap-att">${files.map((f) => `<span class="ap-chip${f.status === 'text' ? '' : ' warn'}" title="${esc(f.note || 'текст прочитан')}">${AP_ICON.file}${esc(f.name)} <small>${apSize(f.size)}</small><button type="button" data-unfile="${esc(f.id)}" aria-label="Убрать ${esc(f.name)}">${AP_ICON.x}</button></span>`).join('')}</div>` : ''}
+    <textarea rows="1" maxlength="2000" placeholder="${esc(placeholder)}" ${busy ? 'disabled' : ''}></textarea>
+    <div class="ap-row">
+      <div class="ap-tools">
+        <button type="button" class="ap-tool" data-attach title="Прикрепить документ: PDF, Word, Excel, PowerPoint, TXT, фото" aria-label="Прикрепить документ">${AP_ICON.clip}</button>
+        <input type="file" hidden multiple accept="${AP_ACCEPT}">
+        ${voice ? `<button type="button" class="ap-tool" data-mic title="Сказать голосом" aria-label="Голосовой ввод">${AP_ICON.mic}</button>` : ''}
+        <span class="ap-hint">Enter — отправить, Shift+Enter — новая строка</span>
+      </div>
+      <button class="ap-send" type="submit" aria-label="Отправить" ${busy ? 'disabled' : ''}>${AP_ICON.send}</button>
+    </div>
+  </form>`;
+}
+
+// opts: { onSend(text), filesUrl, onFiles(response) }
+function wireComposer(form, opts) {
+  if (!form) return;
+  const ta = form.querySelector('textarea');
+  const hint = form.querySelector('.ap-hint');
+  const send = form.querySelector('.ap-send');
+  const grow = () => {
+    ta.style.height = 'auto';
+    ta.style.height = `${Math.min(ta.scrollHeight, 180)}px`;
+    send.disabled = AS.busy || (!ta.value.trim() && !form.querySelector('.ap-chip'));
   };
-  const input = document.getElementById('asInput');
-  input.addEventListener('input', () => {
-    input.style.height = 'auto';
-    input.style.height = `${Math.min(140, input.scrollHeight)}px`;
-  });
-  input.addEventListener('keydown', (e) => {
+  ta.addEventListener('input', grow);
+  ta.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      document.getElementById('asForm').requestSubmit();
+      form.requestSubmit();
     }
   });
-  document.getElementById('asForm').onsubmit = (e) => {
+  grow();
+  form.onsubmit = (e) => {
     e.preventDefault();
-    const t = input.value.trim();
-    if (!t) return;
-    input.value = '';
-    input.style.height = 'auto';
-    asSend(t);
+    if (AP_REC.on) return;
+    const t = ta.value.trim();
+    if (!t && !form.querySelector('.ap-chip')) return;
+    ta.value = '';
+    grow();
+    opts.onSend(t);
   };
-}
-
-async function asToggle(open) {
-  AS.open = open;
-  document.getElementById('asPanel').hidden = !open;
-  document.querySelectorAll('[data-action="assistant"]').forEach((a) => a.classList.toggle('active', open));
-  document.body.classList.toggle('as-open', open);
-  if (open) {
-    if (!AS.data) {
+  // документы
+  const input = form.querySelector('input[type=file]');
+  form.querySelector('[data-attach]').onclick = () => input.click();
+  input.onchange = async () => {
+    const list = [...input.files];
+    input.value = '';
+    for (const f of list) {
+      if (f.size > 10 * 1024 * 1024) {
+        toast(`«${f.name}» больше 10 МБ`, true);
+        continue;
+      }
+      hint.textContent = `Загружаю «${f.name}»…`;
       try {
-        AS.data = await api('/assistant');
+        const res = await fetch(`/api${opts.filesUrl}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(f.name) }, body: f, credentials: 'same-origin' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Не удалось загрузить файл');
+        opts.onFiles(data, ta.value);
       } catch (e) {
         toast(e.message, true);
-        return;
+        hint.textContent = 'Enter — отправить, Shift+Enter — новая строка';
       }
     }
-    asDraw();
-    if (matchMedia('(hover: hover)').matches) document.getElementById('asInput').focus();
+  };
+  form.querySelectorAll('[data-unfile]').forEach(
+    (b) =>
+      (b.onclick = async () => {
+        try {
+          const res = await fetch(`/api${opts.filesUrl}/${b.dataset.unfile}`, { method: 'DELETE', credentials: 'same-origin' });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Не удалось убрать файл');
+          opts.onFiles(data, ta.value);
+        } catch (e) {
+          toast(e.message, true);
+        }
+      }),
+  );
+  // голос
+  const mic = form.querySelector('[data-mic]');
+  if (mic) mic.onclick = () => (AP_REC.on ? apRecStop(form) : apRecStart(form));
+}
+
+// ---------- голосовой ввод: запись PCM 16 кГц в браузере → распознавание на сервере (SpeechKit) ----------
+const AP_REC = { on: false, max: 28 };
+async function apRecStart(form) {
+  const mic = form.querySelector('[data-mic]');
+  const hint = form.querySelector('.ap-hint');
+  try {
+    AP_REC.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  } catch {
+    toast('Нет доступа к микрофону — разрешите его в настройках браузера', true);
+    return;
+  }
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  AP_REC.ctx = new Ctx();
+  AP_REC.chunks = [];
+  const src = AP_REC.ctx.createMediaStreamSource(AP_REC.stream);
+  AP_REC.proc = AP_REC.ctx.createScriptProcessor(4096, 1, 1);
+  AP_REC.proc.onaudioprocess = (e) => AP_REC.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  src.connect(AP_REC.proc);
+  AP_REC.proc.connect(AP_REC.ctx.destination);
+  AP_REC.on = true;
+  AP_REC.started = Date.now();
+  mic.classList.add('rec');
+  mic.innerHTML = AP_ICON.stop;
+  mic.title = 'Закончить запись';
+  const tick = () => {
+    const sec = Math.floor((Date.now() - AP_REC.started) / 1000);
+    hint.innerHTML = `<span class="ap-rec-dot"></span> Запись ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} — говорите, затем нажмите ■`;
+    if (sec >= AP_REC.max) apRecStop(form);
+  };
+  tick();
+  AP_REC.timer = setInterval(tick, 500);
+}
+
+async function apRecStop(form) {
+  if (!AP_REC.on) return;
+  AP_REC.on = false;
+  clearInterval(AP_REC.timer);
+  const mic = form.querySelector('[data-mic]');
+  const hint = form.querySelector('.ap-hint');
+  const ta = form.querySelector('textarea');
+  AP_REC.proc.disconnect();
+  AP_REC.stream.getTracks().forEach((t) => t.stop());
+  const rate = AP_REC.ctx.sampleRate;
+  AP_REC.ctx.close();
+  mic.classList.remove('rec');
+  mic.innerHTML = AP_ICON.mic;
+  mic.title = 'Сказать голосом';
+  mic.disabled = true;
+  hint.textContent = 'Распознаю речь…';
+  // склеиваем и пересэмплируем в 16 кГц, 16 бит
+  const total = AP_REC.chunks.reduce((a, c) => a + c.length, 0);
+  const all = new Float32Array(total);
+  let off = 0;
+  for (const c of AP_REC.chunks) {
+    all.set(c, off);
+    off += c.length;
+  }
+  const ratio = rate / 16000;
+  const n = Math.floor(total / ratio);
+  const pcm = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio);
+    const b = Math.min(total, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    for (let j = a; j < b; j++) sum += all[j];
+    const v = Math.max(-1, Math.min(1, sum / Math.max(1, b - a)));
+    pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  try {
+    const res = await fetch('/api/assistant/stt', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: pcm.buffer, credentials: 'same-origin' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Не удалось распознать речь');
+    if (!data.text) toast('Речь не распознана — попробуйте говорить ближе к микрофону', true);
+    else {
+      ta.value = `${ta.value.trim() ? `${ta.value.trim()} ` : ''}${data.text}`;
+      ta.dispatchEvent(new Event('input'));
+      ta.focus();
+    }
+  } catch (e) {
+    toast(e.message, true);
+  }
+  mic.disabled = false;
+  hint.textContent = 'Enter — отправить, Shift+Enter — новая строка';
+}
+
+// ---------- страница помощника ----------
+const AP_LOGO = '<img src="/favicon.svg" alt="" width="15" height="15">';
+
+function apMsgHtml(m) {
+  if (m.role === 'variants' || m.role === 'project' || m.role === 'action') return `<div class="ap-wide">${asEntryHtml(m)}</div>`;
+  const me = m.role === 'user';
+  const files = m.files?.length ? `<div class="ap-att">${m.files.map((n) => `<span class="ap-chip">${AP_ICON.file}${esc(n)}</span>`).join('')}</div>` : '';
+  return `<div class="ap-msg${me ? ' me' : ''}"><div class="ap-ava">${me ? AP_ICON.user : AP_LOGO}</div><div class="ap-bubble">${asFmt(m.text)}${files}</div></div>`;
+}
+
+async function viewAssistant() {
+  document.title = 'Помощник — К делу';
+  try {
+    AS.data = await api('/assistant');
+  } catch (e) {
+    return render(`<div class="card empty"><h2>Помощник недоступен</h2><p>${esc(e.message)}</p></div>`);
+  }
+  apDraw();
+  if (AS.say) {
+    const t = AS.say;
+    AS.say = '';
+    apSend(t);
   }
 }
 
-function asDraw() {
-  const d = AS.data || { log: [], suggestions: [] };
-  const log = document.getElementById('asLog');
-  const hello = state.user?.role === 'executor'
-    ? 'Здравствуйте! Я помогу собрать резюме, найти стажировки и вакансии, откликнуться и ответить на приглашения. Просто напишите, что нужно.'
-    : 'Здравствуйте! Опишите задачу бизнеса одной фразой — например, «у меня 10 сотрудников, хочу оставить 5 и часть работы отдать ИИ». Я задам пару вопросов, найду цены, предложу варианты решения и составлю проект с календарным планом.';
-  log.innerHTML =
-    `<div class="as-msg ai">${esc(hello)}</div>` +
-    d.log.map(asEntryHtml).join('') +
-    (d.pending
-      ? `<div class="as-confirm"><b>${esc(d.pending.title)}</b>${d.pending.details ? `<p>${asFmt(d.pending.details)}</p>` : ''}
-          <div class="as-row"><button type="button" class="btn" id="asYes">Подтвердить</button><button type="button" class="btn secondary" id="asNo">Отмена</button></div></div>`
-      : '') +
-    (AS.busy ? asTypingHtml() : '') +
-    (d.enabled === false ? '<p class="as-note">Помощник сейчас недоступен — подскажу нужные разделы.</p>' : '');
-  log.scrollTop = log.scrollHeight;
-  const sugg = document.getElementById('asSugg');
-  sugg.innerHTML = !d.log.length && !AS.busy ? d.suggestions.map((s) => `<button type="button" data-s="${esc(s)}">${esc(s)}</button>`).join('') : '';
-  sugg.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => asSend(b.dataset.s)));
-  log.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => asSend(`Выбираю вариант ${b.dataset.pick}`)));
-  const yes = document.getElementById('asYes');
-  if (yes) {
-    yes.onclick = () => asConfirm(true);
-    document.getElementById('asNo').onclick = () => asConfirm(false);
+function apDraw() {
+  const d = AS.data || { log: [], suggestions: [], files: [] };
+  const exec = state.user?.role === 'executor';
+  const empty = !d.log.length && !AS.busy;
+  const composer = composerHtml({ id: 'apForm', placeholder: exec ? 'Например: найди оплачиваемые стажировки по маркетингу' : 'Опишите задачу бизнеса — можно голосом или приложить документы', files: d.files || [], busy: AS.busy });
+  if (empty) {
+    render(`<div class="ap-page ap-empty">
+      <div class="ap-hero">
+        <div class="ap-brand"><img src="/favicon.svg" alt="" width="40" height="40"><span>Помощник «К делу»</span></div>
+        <p class="ap-sub">${exec ? 'Соберу резюме, найду стажировки и вакансии, помогу откликнуться и ответить на приглашения.' : 'Опишите задачу одной фразой — например, «у меня 10 сотрудников, хочу оставить 5 и часть работы отдать ИИ». Задам пару вопросов, найду цены и предложу три варианта решения с планом.'}</p>
+        ${composer}
+        <div class="ap-chips">${(d.suggestions || []).map((x) => `<button type="button" class="ap-sugg" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+        ${d.enabled === false ? '<p class="ap-note">ИИ сейчас недоступен — подскажу нужные разделы.</p>' : ''}
+      </div>
+    </div>`);
+  } else {
+    render(`<div class="ap-page">
+      <div class="ap-top"><button type="button" class="btn small secondary" id="apReset">${AP_ICON.reset} Новый разговор</button></div>
+      <div class="ap-thread" id="apThread">
+        ${d.log.map(apMsgHtml).join('')}
+        ${d.pending ? `<div class="ap-wide"><div class="as-confirm"><b>${esc(d.pending.title)}</b>${d.pending.details ? `<p>${asFmt(d.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" id="apYes">Подтвердить</button><button type="button" class="btn secondary" id="apNo">Отмена</button></div></div></div>` : ''}
+        ${AS.busy ? `<div class="ap-msg"><div class="ap-ava">${AP_LOGO}</div>${asTypingHtml()}</div>` : ''}
+      </div>
+      <div class="ap-dock">${composer}</div>
+    </div>`);
+    const th = document.getElementById('apThread');
+    th.lastElementChild?.scrollIntoView({ block: 'end' });
+    document.getElementById('apReset').onclick = async () => {
+      if (AS.busy || !confirm('Начать новый разговор? Текущая переписка с помощником будет очищена.')) return;
+      AS.data = await api('/assistant/reset', { method: 'POST' });
+      apDraw();
+    };
+    const yes = document.getElementById('apYes');
+    if (yes) {
+      yes.onclick = () => apConfirm(true);
+      document.getElementById('apNo').onclick = () => apConfirm(false);
+    }
+    th.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => apSend(`Выбираю вариант ${b.dataset.pick}`)));
   }
-  document.querySelector('#asForm button').disabled = AS.busy;
+  document.querySelectorAll('.ap-sugg').forEach((b) => (b.onclick = () => apSend(b.dataset.s)));
+  wireComposer(document.getElementById('apForm'), {
+    onSend: apSend,
+    filesUrl: '/assistant/files',
+    onFiles: (data, draft) => {
+      AS.data = data;
+      apDraw();
+      const ta = document.querySelector('#apForm textarea');
+      ta.value = draft;
+      ta.dispatchEvent(new Event('input'));
+      ta.focus();
+    },
+  });
+  if (matchMedia('(hover: hover)').matches) document.querySelector('#apForm textarea')?.focus();
 }
 
-async function asAfter(r) {
+async function apAfter(r) {
   AS.data = r;
   AS.busy = false;
   asTypingOff();
-  asDraw();
-  if (r.navigate && location.hash !== r.navigate) location.hash = r.navigate;
-  else if (r.refresh && typeof router === 'function') router();
+  if (r.navigate && location.hash !== r.navigate) {
+    location.hash = r.navigate;
+    return;
+  }
+  apDraw();
 }
 
-async function asSend(text) {
+async function apSend(text) {
   if (AS.busy) return;
   AS.busy = true;
   asTypingOn();
-  AS.data = { ...(AS.data || { log: [] }), pending: null, log: [...(AS.data?.log || []), { role: 'user', text }] };
-  asDraw();
+  const files = (AS.data?.files || []).map((f) => f.name);
+  AS.data = { ...(AS.data || { log: [] }), files: [], pending: null, log: [...(AS.data?.log || []), { role: 'user', text: text || 'Прикрепил документы', ...(files.length ? { files } : {}) }] };
+  apDraw();
   try {
-    await asAfter(await api('/assistant/message', { method: 'POST', body: { text } }));
+    await apAfter(await api('/assistant/message', { method: 'POST', body: { text } }));
   } catch (e) {
     AS.busy = false;
     asTypingOff();
     toast(e.message, true);
     AS.data = await api('/assistant').catch(() => AS.data);
-    asDraw();
+    apDraw();
   }
 }
 
-async function asConfirm(ok) {
+async function apConfirm(ok) {
   if (AS.busy || !AS.data?.pending) return;
   const id = AS.data.pending.id;
   AS.busy = true;
   asTypingOn();
   AS.data = { ...AS.data, pending: null };
-  asDraw();
+  apDraw();
   try {
-    await asAfter(await api('/assistant/confirm', { method: 'POST', body: { id, ok } }));
+    await apAfter(await api('/assistant/confirm', { method: 'POST', body: { id, ok } }));
   } catch (e) {
     AS.busy = false;
     asTypingOff();
     toast(e.message, true);
     AS.data = await api('/assistant').catch(() => AS.data);
-    asDraw();
+    apDraw();
   }
 }
 
-// Показываем помощника в кабинете бизнеса и исполнителя; на лендинге и страницах входа — нет.
+// Совместимость: кнопки «Описать задачу помощнику» на других страницах ведут на страницу помощника
+function asToggle() {
+  location.hash = '#/assistant';
+  return Promise.resolve();
+}
+function asSend(text) {
+  AS.say = text;
+  if (location.hash !== '#/assistant') location.hash = '#/assistant';
+  else apSend(text);
+}
 function assistantSync() {
-  const section = (location.hash.replace(/^#\/?/, '').split('/')[0] || '').trim();
-  const show = Boolean(state.user) && ['executor', 'business'].includes(state.user.role) && !['', 'home', 'login', 'register', 'verify', 'forgot', 'reset'].includes(section);
-  if (show) asMount();
-  const root = document.getElementById('assistant');
-  if (root) root.hidden = !show;
-  if (!show && AS.open) asToggle(false);
-  // другой пользователь вошёл — переписку не показываем
   if (AS.userId !== state.user?.id) {
     AS.userId = state.user?.id;
     AS.data = null;
-    if (AS.open) asToggle(true);
   }
 }
-window.addEventListener('hashchange', () => setTimeout(assistantSync, 0));
-// кнопки «Описать задачу помощнику» на страницах: открыть панель и, если задано, отправить фразу
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-open-assistant]');
   if (!b) return;
   e.preventDefault();
-  asToggle(true).then(() => b.dataset.say && asSend(b.dataset.say));
+  if (b.dataset.say) asSend(b.dataset.say);
+  else location.hash = '#/assistant';
 });
+
+routes.unshift([/^\/assistant$/, viewAssistant]);
