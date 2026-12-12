@@ -39,6 +39,25 @@ function asEntryHtml(m) {
   return `<div class="as-msg ${m.role === 'user' ? 'me' : m.role === 'action' ? 'act' : 'ai'}">${asFmt(m.text)}</div>`;
 }
 
+// Индикатор «печатает»: анимированные точки и подпись, которая меняется, пока ждём ответ (поиск цен бывает до минуты)
+const AS_TYPING = [
+  [0, 'Помощник печатает'],
+  [6, 'Думаю над ответом'],
+  [14, 'Ищу цены и считаю варианты — это бывает до минуты'],
+  [45, 'Почти готово, ещё немного'],
+];
+const asTypingText = () => AS_TYPING.filter(([s]) => (Date.now() - (AS.typingAt || Date.now())) / 1000 >= s).pop()[1];
+const asTypingHtml = () => `<div class="as-msg ai as-typing" role="status"><span class="as-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="as-typing-text">${asTypingText()}</span></div>`;
+function asTypingOn() {
+  AS.typingAt = Date.now();
+  clearInterval(AS.typingTimer);
+  AS.typingTimer = setInterval(() => document.querySelectorAll('.as-typing-text').forEach((el) => (el.textContent = asTypingText())), 1000);
+}
+function asTypingOff() {
+  clearInterval(AS.typingTimer);
+  AS.typingAt = 0;
+}
+
 function asMount() {
   if (AS.mounted) return;
   AS.mounted = true;
@@ -113,7 +132,7 @@ function asDraw() {
       ? `<div class="as-confirm"><b>${esc(d.pending.title)}</b>${d.pending.details ? `<p>${asFmt(d.pending.details)}</p>` : ''}
           <div class="as-row"><button type="button" class="btn" id="asYes">Подтвердить</button><button type="button" class="btn secondary" id="asNo">Отмена</button></div></div>`
       : '') +
-    (AS.busy ? '<div class="as-msg ai as-typing"><span class="loader"></span> Помощник думает…</div>' : '') +
+    (AS.busy ? asTypingHtml() : '') +
     (d.enabled === false ? '<p class="as-note">Помощник сейчас недоступен — подскажу нужные разделы.</p>' : '');
   log.scrollTop = log.scrollHeight;
   const sugg = document.getElementById('asSugg');
@@ -131,6 +150,7 @@ function asDraw() {
 async function asAfter(r) {
   AS.data = r;
   AS.busy = false;
+  asTypingOff();
   asDraw();
   if (r.navigate && location.hash !== r.navigate) location.hash = r.navigate;
   else if (r.refresh && typeof router === 'function') router();
@@ -139,12 +159,14 @@ async function asAfter(r) {
 async function asSend(text) {
   if (AS.busy) return;
   AS.busy = true;
+  asTypingOn();
   AS.data = { ...(AS.data || { log: [] }), pending: null, log: [...(AS.data?.log || []), { role: 'user', text }] };
   asDraw();
   try {
     await asAfter(await api('/assistant/message', { method: 'POST', body: { text } }));
   } catch (e) {
     AS.busy = false;
+    asTypingOff();
     toast(e.message, true);
     AS.data = await api('/assistant').catch(() => AS.data);
     asDraw();
@@ -155,12 +177,14 @@ async function asConfirm(ok) {
   if (AS.busy || !AS.data?.pending) return;
   const id = AS.data.pending.id;
   AS.busy = true;
+  asTypingOn();
   AS.data = { ...AS.data, pending: null };
   asDraw();
   try {
     await asAfter(await api('/assistant/confirm', { method: 'POST', body: { id, ok } }));
   } catch (e) {
     AS.busy = false;
+    asTypingOff();
     toast(e.message, true);
     AS.data = await api('/assistant').catch(() => AS.data);
     asDraw();

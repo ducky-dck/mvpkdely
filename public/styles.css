@@ -1133,3 +1133,12 @@ body.as-open .as-fab { display: none; }
 .pj-log { max-height: 480px; overflow: auto; display: grid; gap: .5rem; align-content: start; padding-right: .2rem; }
 .pj-chat .as-form { position: static; }
 @media (max-width: 960px) { .pjv-cols { grid-template-columns: 1fr; } .pj-side { position: static; } .pj-nums, .pj-opts { grid-template-columns: 1fr; } }
+
+/* --- индикатор «печатает» --- */
+.as-typing { display: inline-flex; align-items: center; gap: .55rem; color: var(--muted); }
+.as-dots { display: inline-flex; gap: 4px; padding: 2px 0; }
+.as-dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .35; animation: as-dot 1.2s infinite ease-in-out; }
+.as-dots i:nth-child(2) { animation-delay: .15s; }
+.as-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes as-dot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .as-dots i { animation: none; opacity: .7; } }

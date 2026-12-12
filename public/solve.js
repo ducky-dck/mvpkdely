@@ -151,7 +151,7 @@ function chatHtml(p) {
   return `<section class="card pj-chat"><h2>Чат проекта</h2>
     <div class="pj-log" id="pjLog">${c.log.map(asEntryHtml).join('')}
       ${c.pending ? `<div class="as-confirm"><b>${esc(c.pending.title)}</b>${c.pending.details ? `<p>${asFmt(c.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" data-pjok="1">Подтвердить</button><button type="button" class="btn secondary" data-pjok="0">Отмена</button></div></div>` : ''}
-      ${PJ.busy ? '<div class="as-msg ai as-typing"><span class="loader"></span> Помощник думает…</div>' : ''}</div>
+      ${PJ.busy ? asTypingHtml() : ''}</div>
     <div class="as-sugg">${!PJ.busy ? ['Что делать на текущем этапе?', 'Составь уведомление сотрудникам', 'Найди специалиста под этап'].map((x) => `<button type="button" data-pjs="${esc(x)}">${esc(x)}</button>`).join('') : ''}</div>
     <form class="as-form" id="pjForm"><textarea id="pjInput" rows="1" maxlength="2000" placeholder="Спросите про проект или попросите что-то сделать"></textarea><button class="btn" type="submit" ${PJ.busy ? 'disabled' : ''} aria-label="Отправить">→</button></form>
   </section>`;
@@ -189,14 +189,17 @@ async function pjAct(fn) {
 async function pjChat(text) {
   if (PJ.busy || !text) return;
   PJ.busy = true;
+  asTypingOn();
   PJ.data.project.chat = { ...PJ.data.project.chat, pending: null, log: [...PJ.data.project.chat.log, { role: 'user', text }] };
   drawSolution();
   try {
     const r = await api(`/solutions/${PJ.id}/chat`, { method: 'POST', body: { text } });
     PJ.busy = false;
+    asTypingOff();
     PJ.data = r;
   } catch (e) {
     PJ.busy = false;
+    asTypingOff();
     toast(e.message, true);
     PJ.data = await api(`/solutions/${PJ.id}`).catch(() => PJ.data);
   }
@@ -255,6 +258,7 @@ function wireSolution() {
         const id = PJ.data.project.chat.pending?.id;
         if (!id) return;
         PJ.busy = true;
+        asTypingOn();
         PJ.data.project.chat.pending = null;
         drawSolution();
         try {
@@ -263,6 +267,7 @@ function wireSolution() {
           toast(e.message, true);
         }
         PJ.busy = false;
+        asTypingOff();
         drawSolution();
       }),
   );
