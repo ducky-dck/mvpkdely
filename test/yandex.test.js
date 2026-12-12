@@ -66,3 +66,14 @@ test('ошибка API не раскрывает ключ', async () => {
   mockFetch(() => ({ status: 401, json: { error: 'Unauthorized' } }));
   await assert.rejects(yandex.chat([{ role: 'user', content: 'x' }]), (e) => /401/.test(e.message) && !e.message.includes('test-key-not-real'));
 });
+
+test('вызов функции, написанный моделью текстом, распознаётся и не показывается пользователю', async () => {
+  mockFetch(() => ({ choices: [{ message: { role: 'assistant', content: 'Возьму допущение: 40 000 ₽.\n\nСейчас найду тарифы.\n\nfunction {"find_prices":{"platform":"Salebot"}}\nfunction {"find_prices":{"platform":"amoCRM"}}' }, finish_reason: 'stop' }] }));
+  const r = await yandex.chatWithFunctions([{ role: 'user', content: 'x' }], [{ name: 'find_prices', description: 'd', parameters: { type: 'object', properties: {} } }]);
+  assert.deepStrictEqual(r.message.function_call, { name: 'find_prices', arguments: { platform: 'Salebot' } });
+  assert.strictEqual(r.message.content, 'Возьму допущение: 40 000 ₽.\n\nСейчас найду тарифы.');
+  // незнакомые функции и обычный JSON — не вызовы
+  mockFetch(() => ({ choices: [{ message: { content: 'Итог: {"rm_rf": {}} и {"a": 1}' } }] }));
+  const r2 = await yandex.chatWithFunctions([{ role: 'user', content: 'x' }], [{ name: 'find_prices', description: 'd', parameters: { type: 'object', properties: {} } }]);
+  assert.strictEqual(r2.message.function_call, undefined);
+});
