@@ -122,7 +122,7 @@ const HOW_STEPS = [
     title: 'Опишите задачу',
     sub: 'Обычный чат вместо технического задания.',
     text: 'Расскажите своими словами, что хотите упростить, или заполните короткую анкету и приложите документы. Помощник задаст пару вопросов и составит описание проекта: проблему, задачи, KPI, бюджет и срок.',
-    cta: ['Описать задачу', '#/diagnostic'],
+    cta: ['Описать задачу', '#/assistant/new'],
     art: `<div class="slide-art chat-art" aria-hidden="true">
       <p class="b ai">Какую работу хотите упростить?</p>
       <p class="b me">Заявки из мессенджеров теряются</p>
@@ -145,7 +145,7 @@ const HOW_STEPS = [
     title: 'Внедрите под ключ',
     sub: 'Пилот с KPI и приёмкой результата.',
     text: 'Если нужна регулярная работа в ваших системах, платформа подберёт исполнителя под проект. Деньги лежат в эскроу, а работу принимают по KPI из описания проекта.',
-    cta: ['Описать задачу', '#/diagnostic'],
+    cta: ['Описать задачу', '#/assistant/new'],
     art: `<div class="slide-art kpi-art k3" aria-hidden="true">
       <div class="k head"><span>KPI пилота</span><span>было</span><span>цель</span></div>
       <div class="k"><span>Потерянные заявки</span><span>5</span><span class="ok">0</span></div>
@@ -158,7 +158,7 @@ const HOW_STEPS = [
 async function viewHome() {
   const examples = [
     ['Найти стажёра', 'Опишите, кто нужен, — помощник составит стажировку и покажет подходящие резюме.', '#/hire'],
-    ['Заказать внедрение', 'Сформулируйте задачу, выберите исполнителя и согласуйте измеримый результат пилота.', '#/diagnostic'],
+    ['Заказать внедрение', 'Сформулируйте задачу, выберите исполнителя и согласуйте измеримый результат пилота.', '#/assistant/new'],
   ];
   render(`
   <section class="hero2">
@@ -167,9 +167,10 @@ async function viewHome() {
       <h1>Автоматизируйте рутинные задачи</h1>
       <p class="lead">Опишите задачу в чате — помощник составит проект, подберёт исполнителя для внедрения или стажёра в команду.</p>
       <div class="row">
-        <a class="btn lg" href="#/diagnostic">Описать задачу</a>
+        <a class="btn lg" href="#/assistant/new">Описать задачу</a>
         <a class="btn ghost" href="#/hire">Найти стажёра →</a>
       </div>
+      <a class="calc-link" href="#/calc">Посчитать потери за 1 минуту →</a>
     </div>
     <div class="how2" id="how">
       <p class="eyebrow">Как это работает</p>
@@ -222,7 +223,7 @@ async function viewHome() {
     <span class="shine-glow" aria-hidden="true"></span>
     <h2 id="ctaTitle">Начните с одной задачи</h2>
     <p>Разберём, где ИИ может помочь, и предложим первый шаг.</p>
-    <a class="cta-btn" href="#/diagnostic">Пройти диагностику
+    <a class="cta-btn" href="#/assistant/new">Описать задачу помощнику
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
   </section>
   <p class="small muted commission">Для бизнеса бесплатно. Комиссия ${Math.round(state.config.commissionRate * 100)}% удерживается из эскроу только после приёмки пилота по KPI.</p>`);
@@ -231,9 +232,9 @@ async function viewHome() {
 }
 
 const HOME_FLOW = [
-  ['Диагностика', '#/diagnostic'],
+  ['Помощник', '#/assistant/new'],
   ['Подбор исполнителя', '#/executors'],
-  ['Пилот с KPI', '#/pilot/pl-hist-3'],
+  ['Пилот с KPI', '#/calc'],
   ['Приёмка результата', '#/pilots'],
 ];
 
@@ -413,7 +414,7 @@ async function viewDiagnosticChat(id) {
             s = await api(`/diagnostics/${id}`);
           } catch {
             // диагностику сбросили или удалили — предлагаем начать заново
-            render(`<div class="card empty"><h2>Диагностика не найдена</h2><p>Возможно, данные были сброшены.</p><a class="btn sun" href="#/diagnostic">Начать новую диагностику</a></div>`);
+            render(`<div class="card empty"><h2>Диагностика не найдена</h2><p>Возможно, данные были сброшены.</p><a class="btn sun" href="#/assistant/new">Начать новую диагностику</a></div>`);
             return;
           }
         }
@@ -571,7 +572,7 @@ async function viewExecutors() {
         : '<div class="empty">Исполнители появятся в каталоге после регистрации и проверки платформой. Пока опишите задачу в диагностике — мы подберём исполнителя, когда он появится.</div>';
   };
   render(`
-  <div class="row"><h1 style="margin:0">Исполнители</h1><span class="spacer"></span><a class="btn sun" href="#/diagnostic">Подобрать под мою задачу</a></div>
+  <div class="row"><h1 style="margin:0">Исполнители</h1><span class="spacer"></span><a class="btn sun" href="#/assistant/new">Подобрать под мою задачу</a></div>
   <p class="muted">Студии, компании и самозанятые, которые внедряют ИИ в малом бизнесе. Рейтинг формируется только по принятым пилотам.</p>
   <div class="field"><input id="q" type="search" placeholder="Поиск: чат-бот, 1С, Сочи, прогноз спроса…" aria-label="Поиск исполнителей"></div>
   <div class="row" style="margin-bottom:1rem">${tags.map((t) => `<button class="tag link-btn" style="text-decoration:none" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
@@ -708,7 +709,7 @@ function statusBadge(p) {
 async function viewPilots() {
   const list = await api('/pilots');
   render(`
-  <div class="row"><h1 style="margin:0">Пилоты</h1><span class="spacer"></span><a class="btn sun" href="#/diagnostic">Новый пилот через диагностику</a></div>
+  <div class="row"><h1 style="margin:0">Пилоты</h1><span class="spacer"></span><a class="btn sun" href="#/assistant/new">Описать задачу помощнику</a></div>
   <div class="grid grid-2 section" style="margin-top:1rem">
   ${list
     .map(

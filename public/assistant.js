@@ -277,6 +277,8 @@ async function viewAssistant(id) {
   AS.seen = AS.data.log.length; // история при открытии страницы — без анимации
   AS.seenPending = AS.data.pending?.id || null;
   apDraw();
+  const ask = sessionStorage.getItem('kdAsk'); // готовый текст задачи из калькулятора потерь (#/calc) — в поле ввода
+  if (ask) { sessionStorage.removeItem('kdAsk'); const ta = document.querySelector('#apForm textarea'); if (ta && !ta.value) { ta.value = ask; ta.dispatchEvent(new Event('input')); ta.focus(); } }
   if (AS.say) {
     const t = AS.say;
     AS.say = '';
