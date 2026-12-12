@@ -1,5 +1,5 @@
 'use strict';
-// Чат-помощник: кнопка в правом нижнем углу кабинета и панель с перепиской.
+// Чат-помощник: открывается пунктом «Помощник» в боковом меню, панель с перепиской справа.
 // Действия, которые меняют данные, приходят карточкой «Подтвердить / Отмена».
 // Использует общие утилиты app.js: esc, api, toast, state, router.
 
@@ -16,10 +16,6 @@ function asMount() {
   const root = document.createElement('div');
   root.id = 'assistant';
   root.innerHTML = `
-    <button type="button" class="as-fab" id="asFab" aria-expanded="false" aria-controls="asPanel">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.1 7.6L3 21l1.9-5.7A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/></svg>
-      <span>Помощник</span>
-    </button>
     <section class="as-panel" id="asPanel" role="dialog" aria-label="Помощник «К делу»" hidden>
       <header class="as-head"><div><b>Помощник</b><small>Выполняю действия на сайте — с вашего подтверждения</small></div>
         <button type="button" class="as-icon" id="asReset" title="Новый разговор" aria-label="Новый разговор">↺</button>
@@ -29,7 +25,6 @@ function asMount() {
       <form class="as-form" id="asForm"><textarea id="asInput" rows="1" maxlength="2000" placeholder="Напишите, что сделать"></textarea><button class="btn" type="submit" aria-label="Отправить">→</button></form>
     </section>`;
   document.body.appendChild(root);
-  document.getElementById('asFab').onclick = () => asToggle(true);
   document.getElementById('asClose').onclick = () => asToggle(false);
   document.getElementById('asReset').onclick = async () => {
     if (AS.busy) return;
@@ -60,7 +55,7 @@ function asMount() {
 async function asToggle(open) {
   AS.open = open;
   document.getElementById('asPanel').hidden = !open;
-  document.getElementById('asFab').setAttribute('aria-expanded', String(open));
+  document.querySelectorAll('[data-action="assistant"]').forEach((a) => a.classList.toggle('active', open));
   document.body.classList.toggle('as-open', open);
   if (open) {
     if (!AS.data) {
@@ -81,7 +76,7 @@ function asDraw() {
   const log = document.getElementById('asLog');
   const hello = state.user?.role === 'executor'
     ? 'Здравствуйте! Я помогу собрать резюме, найти стажировки и вакансии, откликнуться и ответить на приглашения. Просто напишите, что нужно.'
-    : 'Здравствуйте! Я помогу составить вакансию, подобрать и пригласить специалистов, заполнить анкету бизнеса и разобраться с пилотами и агентами. Просто напишите, что нужно.';
+    : 'Здравствуйте! Я помогу с вашим бизнесом: описать задачу в диагностике, подобрать исполнителя и запустить пилот, составить вакансию или стажировку, найти и пригласить кандидатов. Просто напишите, что нужно.';
   log.innerHTML =
     `<div class="as-msg ai">${esc(hello)}</div>` +
     d.log.map((m) => `<div class="as-msg ${m.role === 'user' ? 'me' : m.role === 'action' ? 'act' : 'ai'}">${asFmt(m.text)}</div>`).join('') +
@@ -145,7 +140,7 @@ async function asConfirm(ok) {
 // Показываем помощника в кабинете бизнеса и исполнителя; на лендинге и страницах входа — нет.
 function assistantSync() {
   const section = (location.hash.replace(/^#\/?/, '').split('/')[0] || '').trim();
-  const show = Boolean(state.user) && ['executor', 'business'].includes(state.user.role) && !['', 'home', 'login', 'register', 'verify', 'forgot', 'reset', 'diagnostic'].includes(section);
+  const show = Boolean(state.user) && ['executor', 'business'].includes(state.user.role) && !['', 'home', 'login', 'register', 'verify', 'forgot', 'reset'].includes(section);
   if (show) asMount();
   const root = document.getElementById('assistant');
   if (root) root.hidden = !show;

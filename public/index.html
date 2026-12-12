@@ -12,7 +12,7 @@
   <script>
     // свёрнутое боковое меню — до первой отрисовки, чтобы не моргало
     try {
-      if (localStorage.getItem('kd-sidebar') === 'collapsed') document.documentElement.classList.add('sb-collapsed');
+      localStorage.removeItem('kd-sidebar'); // меню больше не сворачивается
     } catch (e) {}
   </script>
 </head>
@@ -42,7 +42,7 @@
     <main id="app" class="container" tabindex="-1"></main>
 
     <footer class="footer no-print">
-      <span><img src="/logo.svg" alt="К делу" width="58" height="26">© К делу, 2026</span>
+      <span><img src="/logo.svg" alt="К делу" width="58" height="26">© К делу, 2026 · <a href="/offer.html">Оферта</a> · <a href="/privacy.html">Конфиденциальность</a></span>
     </footer>
   </div>
 
@@ -50,13 +50,13 @@
   <script src="/reconcile.js"></script>
   <script src="/app.js"></script>
   <script src="/setup.js"></script>
-  <script src="/compare-view.js"></script>
   <script src="/pilot-tools.js"></script>
   <script src="/regions.js"></script>
   <script src="/auth.js"></script>
   <script src="/resume.js"></script>
   <script src="/talent.js"></script>
   <script src="/assistant.js"></script>
+  <script src="/qr.js"></script>
   <script src="/account.js"></script>
   <script src="/projects.js"></script>
   <script src="/shell.js"></script>

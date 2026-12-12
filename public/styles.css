@@ -1029,3 +1029,20 @@ body.as-open .as-fab { display: none; }
 .pc-okv { display: flex; flex-direction: column; gap: .35rem; margin-top: .6rem; }
 .pc-okv button { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: .45rem .7rem; font: inherit; font-size: .85rem; cursor: pointer; }
 .pc-okv button:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+/* помощник открывается из бокового меню: панель справа во всю высоту */
+.as-panel { top: 12px; bottom: 12px; right: 12px; height: auto; }
+
+/* --- кабинет бизнеса --- */
+.bz-title { margin: 0 0 .3rem; }
+.bz-list { margin: .3rem 0 .8rem; padding-left: 1.1rem; }
+.bz-list li { margin: .2rem 0; }
+
+/* --- двухфакторная защита --- */
+.st-2fa { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.st-qr svg { display: block; width: 196px; height: 196px; border: 1px solid var(--line); border-radius: 12px; }
+.st-steps { margin: 0 0 .8rem; padding-left: 1.2rem; display: grid; gap: .5rem; font-size: .92rem; }
+.st-key { display: inline-block; margin: .3rem 0; padding: .35rem .6rem; border-radius: 8px; background: #f1f4f6; font-size: .95rem; letter-spacing: .05em; word-break: break-all; }
+.st-code { max-width: 160px; font-size: 1.2rem !important; letter-spacing: .3em; text-align: center; }
+.st-on { color: var(--ok); }
+@media (max-width: 640px) { .st-2fa { grid-template-columns: 1fr; } .st-qr svg { margin: 0 auto; } }

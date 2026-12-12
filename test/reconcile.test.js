@@ -2,7 +2,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {compare,csv,letter}=require('../public/reconcile');
-const {suggestColumns}=require('../lib/columns');
 const table='Артикул;Количество;Цена\n';
 const line=table+'A;1;10';
 
@@ -49,14 +48,4 @@ test('сверка: полный пакет из 5000 строк, длинные
   const doc=table+Array.from({length:5000},(_,i)=>i+';3;0,10').join('\n');
   assert.equal(compare(doc,doc).actual,150000);
   assert.throws(()=>compare(doc+'\n5000;1;1',line),/5 000/);
-});
-test('ИИ: из подсказки используем только корректные уникальные индексы столбцов',async()=>{
-  const columns=['Номенклатурный код','Шт. в рейсе','По договору'];
-  const model={isEnabled:()=>true, chatJson:async messages=>{
-    assert.equal(messages[1].content,JSON.stringify(columns));
-    return {code:0,qty:1,price:2,name:0,total:7,untrusted:'не показывать'};
-  }};
-  assert.deepEqual(await suggestColumns(columns,model),{code:0,qty:1,price:2});
-  await assert.rejects(suggestColumns(['a','b','c\nd'],model),{status:400});
-  await assert.rejects(suggestColumns(columns,{isEnabled:()=>false}),{status:409});
 });

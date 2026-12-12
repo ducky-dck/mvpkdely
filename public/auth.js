@@ -43,7 +43,7 @@ function authShell(title, inner) {
       ${inner}
     </section>
     <footer class="authx-foot">
-      <span>© К делу, 2026</span>
+      <span>© К делу, 2026 · <a href="/offer.html">Оферта</a> · <a href="/privacy.html">Конфиденциальность</a></span>
     </footer>
   </div>`;
 }
@@ -282,7 +282,7 @@ function viewAuth(mode) {
         ${isLogin ? passField('password', 'current-password', 'Введите пароль', canReset ? 'forgot' : '') : passField('password', 'new-password', 'Придумайте пароль', 'rules').replace('>Новый пароль<', '>Пароль<')}
         ${isLogin ? '' : `
         <label class="check"><input type="checkbox" id="consent" name="consent">
-          <span>Согласен на обработку персональных данных (152-ФЗ): имя, почта и компания нужны для кабинета, хранятся на сервере платформы и не передаются третьим лицам.</span></label>`}
+          <span>Принимаю <a href="/offer.html" target="_blank" rel="noopener">оферту</a> и даю согласие на обработку персональных данных по <a href="/privacy.html" target="_blank" rel="noopener">политике конфиденциальности</a> (152-ФЗ).</span></label>`}
         <p class="form-error" id="authError" role="alert" hidden></p>
         <button class="btn authx-submit auth-submit" type="submit">${isLogin ? 'Войти' : 'Зарегистрироваться'}</button>
       </form>
@@ -313,7 +313,7 @@ function viewAuth(mode) {
     busy(btn, true, isLogin ? 'Входим…' : 'Создаём кабинет…');
     try {
       const body = isLogin
-        ? { email: f.email, password: f.password }
+        ? { email: f.email, password: f.password, ...(f.totpCode ? { totpCode: f.totpCode } : {}) }
         : { name: f.name, company: f.company, ...region.value(), email: f.email, password: f.password, role: f.role, ...(f.role === 'executor' ? { birthDate: f.birthDate } : {}), consent: true };
       const r = await api(isLogin ? '/auth/login' : '/auth/register', { method: 'POST', body });
       if (r.needVerify) return goVerify(r.email);
@@ -321,6 +321,11 @@ function viewAuth(mode) {
     } catch (err) {
       busy(btn, false);
       if (err.data?.needVerify) return goVerify(err.data.email);
+      if (err.data?.needTotp && !document.getElementById('totpCode')) {
+        form.querySelector('.auth-submit').insertAdjacentHTML('beforebegin', `<div class="field" id="totpField"><label for="totpCode">Код из приложения-аутентификатора</label><input id="totpCode" name="totpCode" class="authx-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div>`);
+        document.getElementById('totpCode').focus();
+        return fail('Включена двухфакторная защита — введите 6 цифр из приложения', 'totpCode');
+      }
       fail(err.message);
     }
   };
@@ -436,8 +441,13 @@ function viewReset() {
     const btn = form.querySelector('.auth-submit');
     busy(btn, true, 'Сохраняем…');
     try {
-      const { user } = await api('/auth/reset', { method: 'POST', body: { email, code, password } });
-      afterSignIn(user, 'Пароль изменён');
+      const r = await api('/auth/reset', { method: 'POST', body: { email, code, password } });
+      if (r.needLogin) {
+        toast('Пароль изменён. Войдите с новым паролем и кодом из приложения');
+        location.hash = '#/login';
+        return;
+      }
+      afterSignIn(r.user, 'Пароль изменён');
     } catch (err) {
       busy(btn, false);
       fail(err.message);
@@ -448,47 +458,16 @@ function viewReset() {
 async function viewCabinet() {
   // у исполнителя свой кабинет: резюме, вакансии и стажировки, приглашения
   if (state.user?.role === 'executor' && typeof viewExecutorHome === 'function') return viewExecutorHome();
-  let data;
+  if (state.user?.role === 'business' && typeof viewBusinessHome === 'function') return viewBusinessHome();
   try {
-    data = await api('/me/overview');
+    const { user } = await api('/me/overview');
+    state.user = user;
+    drawAuthLink();
   } catch {
     state.user = null;
     drawAuthLink();
     location.hash = '#/login';
-    return;
   }
-  const { user, diagnostics, pilots } = data;
-  state.user = user;
-  drawAuthLink();
-  const isBiz = user.role === 'business';
-  const diagList = diagnostics.length
-    ? `<ul class="list">${diagnostics
-        .map((d) => `<li><a href="#/${d.hypothesis ? 'report' : 'diagnostic'}/${esc(d.id)}"><b>${esc(d.company)}</b></a>
-          <span class="small muted">${esc(date(d.createdAt))} · ${d.hypothesis ? esc(d.hypothesis) : `в процессе: ${d.answered} ответов`}</span></li>`)
-        .join('')}</ul>`
-    : `<p class="muted">Пока нет диагностик. Первая займёт около 5 минут.</p>`;
-  const pilotList = pilots.length
-    ? `<ul class="list">${pilots
-        .map((p) => `<li><a href="#/pilot/${esc(p.id)}"><b>${esc(p.title)}</b></a>
-          <span class="small muted">${esc(p.executor?.name || '')} · ${rub(p.amount)} · <span class="badge st-${esc(p.status)}">${esc(p.statusLabel)}</span></span></li>`)
-        .join('')}</ul>`
-    : `<p class="muted">Пилотов пока нет — они появятся после диагностики и выбора исполнителя.</p>`;
-
-  const active = pilots.filter((p) => ['created', 'paid_escrow', 'in_progress', 'submitted', 'disputed'].includes(p.status));
-  const escrow = pilots.reduce((sum, p) => sum + (Number(p.escrowBalance) || 0), 0);
-  const accepted = pilots.filter((p) => p.status === 'accepted').length;
-  const h = new Date().getHours();
-  const hello = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
-  const plural = (n, a, b, c) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c}`;
-  const waiting = pilots.filter((p) => ['created', 'submitted', 'disputed'].includes(p.status)).length;
-  const chips = [
-    active.length ? `<a class="chip blue" href="#/pilots">${plural(active.length, 'пилот', 'пилота', 'пилотов')} в работе</a>` : '',
-    waiting ? `<a class="chip red" href="#/pilots">${plural(waiting, 'пилот ждёт', 'пилота ждут', 'пилотов ждут')} вашего действия</a>` : '',
-    diagnostics.length ? `<a class="chip amber" href="#/diagnostic">${plural(diagnostics.length, 'диагностика', 'диагностики', 'диагностик')}</a>` : '',
-  ].filter(Boolean);
-  render(`
-  `);
-
 }
 
 // Выход — из меню профиля в боковой панели (shell.js)

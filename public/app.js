@@ -97,7 +97,7 @@ async function router() {
   if (section === '' || section === 'home') sessionStorage.removeItem('kdNext'); // ушёл на главную — цель забыта
   if (typeof shellBeforeRoute === 'function' && shellBeforeRoute(path)) return; // кабинет перенаправил
   document.querySelectorAll('[data-nav]').forEach((a) => {
-    const map = { setup: 'diagnostic', compare: 'compare', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots', register: 'login' };
+    const map = { setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots', register: 'login' };
     a.classList.toggle('active', a.dataset.nav === (map[section] || section));
   });
   for (const [re, view] of routes) {
@@ -119,46 +119,45 @@ async function router() {
 // ---------- главная (лендинг по макету) ----------
 const HOW_STEPS = [
   {
-    title: 'Пройдите опрос',
-    sub: '6–8 вопросов о рутинной операции.',
-    text: 'Выберите одну операцию, которую команда делает вручную. Диагност спросит, сколько времени она занимает и где случаются ошибки, и соберёт гипотезу «автоматизируем X, экономим Y» с черновыми KPI. Техническое задание не нужно.',
-    cta: ['Пройти опрос', '#/diagnostic'],
+    title: 'Опишите задачу',
+    sub: 'Обычный чат вместо технического задания.',
+    text: 'Расскажите своими словами, что хотите упростить, или заполните короткую анкету и приложите документы. Помощник задаст пару вопросов и составит описание проекта: проблему, задачи, KPI, бюджет и срок.',
+    cta: ['Описать задачу', '#/diagnostic'],
     art: `<div class="slide-art chat-art" aria-hidden="true">
       <p class="b ai">Какую работу хотите упростить?</p>
-      <p class="b me">Сверку накладных поставщиков</p>
-      <p class="b ai">Сколько часов в неделю на это уходит?</p>
-      <p class="b me">≈40 часов на 4 точки</p>
+      <p class="b me">Заявки из мессенджеров теряются</p>
+      <p class="b ai">Сколько заявок в месяц и сколько теряется?</p>
+      <p class="b me">≈40, теряем 5</p>
     </div>`,
   },
   {
-    title: 'Сверьте накладную',
-    sub: 'Готовый инструмент — результат сразу.',
-    text: 'Для типовой задачи исполнитель не нужен. Загрузите заказ и накладную в CSV или вставьте строки из Excel: сверка найдёт расхождения по артикулам и подготовит письмо поставщику. Файлы обрабатываются в браузере.',
-    cta: ['Сверить накладную', '#/compare'],
-    art: `<div class="slide-art rec-art" aria-hidden="true">
-      <div class="r"><span>Плёнка пищевая 300 м</span><em class="bad">+480 ₽</em><small>цена 420 → 460 ₽</small></div>
-      <div class="r"><span>Пакет крафт, уп. 100 шт.</span><em class="bad">−2 уп.</em><small>заказано 30, привезли 28</small></div>
-      <div class="r"><span>Сахар 10 кг</span><em class="warn">нет</em><small>нет в накладной</small></div>
-      <div class="r"><span>Доставка</span><em class="warn">+1 500 ₽</em><small>строки нет в заказе</small></div>
+    title: 'Найдите специалиста',
+    sub: 'Стажёры и сотрудники под вашу задачу.',
+    text: 'Опишите, кто нужен, — помощник составит стажировку или вакансию и сразу покажет подходящие резюме с процентом совпадения. Контакты кандидата откроются, когда он примет приглашение.',
+    cta: ['Найти стажёра', '#/hire'],
+    art: `<div class="slide-art chat-art" aria-hidden="true">
+      <p class="b me">Нужен студент на соцсети и отзывы</p>
+      <p class="b ai">Стажёр по SMM · 8 недель · оплачиваемая</p>
+      <p class="b ai">Подходят 4 кандидата, лучший — 92%</p>
     </div>`,
   },
   {
     title: 'Внедрите под ключ',
-    sub: 'Пилот с KPI и приёмкой по эталону.',
-    text: 'Если нужна регулярная работа в ваших системах, платформа подберёт исполнителя. Деньги лежат в эскроу, а работу принимают на ваших эталонных данных: размеченные примеры, часть скрыта от исполнителя до финала.',
-    cta: ['Смотреть пример пилота', '#/pilot/pl-hist-3'],
+    sub: 'Пилот с KPI и приёмкой результата.',
+    text: 'Если нужна регулярная работа в ваших системах, платформа подберёт исполнителя под проект. Деньги лежат в эскроу, а работу принимают по KPI из описания проекта.',
+    cta: ['Описать задачу', '#/diagnostic'],
     art: `<div class="slide-art kpi-art k3" aria-hidden="true">
       <div class="k head"><span>KPI пилота</span><span>было</span><span>цель</span></div>
-      <div class="k"><span>Время на накладную</span><span>6 мин</span><span class="ok">1 мин</span></div>
-      <div class="k"><span>Ошибки ввода</span><span>4%</span><span class="ok">1%</span></div>
-      <div class="k"><span>Без ручной правки</span><span>—</span><span class="ok">70%</span></div>
+      <div class="k"><span>Потерянные заявки</span><span>5</span><span class="ok">0</span></div>
+      <div class="k"><span>Ответ клиенту</span><span>2 ч</span><span class="ok">5 мин</span></div>
+      <div class="k"><span>Заявки в CRM</span><span>—</span><span class="ok">100%</span></div>
     </div>`,
   },
 ];
 
 async function viewHome() {
   const examples = [
-    ['Сверить накладную', 'Загрузите две таблицы и получите список расхождений и письмо поставщику.', '#/compare'],
+    ['Найти стажёра', 'Опишите, кто нужен, — помощник составит стажировку и покажет подходящие резюме.', '#/hire'],
     ['Заказать внедрение', 'Сформулируйте задачу, выберите исполнителя и согласуйте измеримый результат пилота.', '#/diagnostic'],
   ];
   render(`
@@ -166,10 +165,10 @@ async function viewHome() {
     <div class="hero2-text">
       <p class="eyebrow">Платформа для действующего бизнеса</p>
       <h1>Автоматизируйте рутинные задачи</h1>
-      <p class="lead">Ответьте на 6–8 вопросов о работе компании. Подберём готовый инструмент или исполнителя для внедрения и покажем, какие данные понадобятся для проверки.</p>
+      <p class="lead">Опишите задачу в чате — помощник составит проект, подберёт исполнителя для внедрения или стажёра в команду.</p>
       <div class="row">
-        <a class="btn lg" href="#/diagnostic">Пройти опрос</a>
-        <a class="btn ghost" href="#/compare">Сверить накладную →</a>
+        <a class="btn lg" href="#/diagnostic">Описать задачу</a>
+        <a class="btn ghost" href="#/hire">Найти стажёра →</a>
       </div>
     </div>
     <div class="how2" id="how">
@@ -480,7 +479,7 @@ async function viewReport(id) {
     <div><p class="eyebrow">Шаг 2 из 2</p><h3>Подготовьте примеры для проверки</h3>
       <p class="small muted">Уточните источник, правила работы и результат, который примет сотрудник.</p></div>
     <span class="spacer"></span><a class="btn" href="#/setup/report/${id}">Подготовить данные</a>
-    ${Setup.detect(r,s.business,s.answers) === 'documents' ? `<a class="btn secondary" href="#/compare/${id}">Сверить заказ и накладную</a>` : ''}
+    
   </div>
   <div class="hypothesis">${esc(r.hypothesis)}</div>
 
@@ -567,7 +566,9 @@ async function viewExecutors() {
     const shown = list.filter((e) => !f || [e.name, e.city, e.about, ...e.tags].join(' ').toLowerCase().includes(f));
     document.getElementById('execList').innerHTML = shown.length
       ? shown.map((e) => execCard(e, `<div>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>`)).join('')
-      : '<div class="empty">Никого не нашли — попробуйте другой запрос</div>';
+      : list.length
+        ? '<div class="empty">Никого не нашли — попробуйте другой запрос</div>'
+        : '<div class="empty">Исполнители появятся в каталоге после регистрации и проверки платформой. Пока опишите задачу в диагностике — мы подберём исполнителя, когда он появится.</div>';
   };
   render(`
   <div class="row"><h1 style="margin:0">Исполнители</h1><span class="spacer"></span><a class="btn sun" href="#/diagnostic">Подобрать под мою задачу</a></div>

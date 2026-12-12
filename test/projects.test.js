@@ -8,6 +8,7 @@ const fs = require('fs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kdelu-projects-'));
 process.env.DATA_FILE = path.join(tmp, 'db.json');
 process.env.AI_MODE = 'demo';
+process.env.DEMO_DATA = '1'; // нужны исполнители и кейсы из сидов
 process.env.TRUST_PROXY = '1';
 
 const projects = require('../lib/projects');

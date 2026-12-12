@@ -36,9 +36,9 @@ const NAV = [
   {
     items: [
       { id: 'cabinet', label: 'Обзор', href: '#/cabinet', icon: 'grid' },
+      { id: 'assistant', label: 'Помощник', href: '#', icon: 'sparkles', action: 'assistant' },
       { id: 'diagnostic', label: 'Диагностика', href: '#/diagnostic', icon: 'chat', only: 'business' },
-      { id: 'compare', label: 'Сверка поставки', href: '#/compare', icon: 'compare', only: 'business' },
-      { id: 'pilots', label: 'Пилоты', href: '#/pilots', icon: 'rocket', only: 'business' },
+      { id: 'business', label: 'Мой бизнес', href: '#/business', icon: 'rocket', only: 'business' },
       { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users', only: 'business' },
     ],
   },
@@ -68,6 +68,7 @@ const TITLES = {
   executors: 'Исполнители',
   executor: 'Исполнитель',
   pilots: 'Пилоты',
+  business: 'Мой бизнес',
   pilot: 'Пилот',
   resume: 'Моё резюме',
   openings: 'Вакансии и стажировки',
@@ -78,7 +79,6 @@ const TITLES = {
   settings: 'Настройки',
   cases: 'Учебник кейсов',
   home: 'Главная страница',
-  compare: 'Сверка поставки',
   setup: 'Подготовка данных',
 };
 
@@ -91,7 +91,7 @@ function activeNavId(path) {
   const parts = path.split('/').filter(Boolean);
   const [a, b] = parts;
   if (!a) return 'cabinet';
-  return { setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' }[a] || a;
+  return { setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'business', pilots: 'business' }[a] || a;
 }
 
 function firstName(u) {
@@ -118,7 +118,7 @@ function buildSidebar() {
     const items = g.items
       .filter(forRole)
       .map(
-        (it) => `<a class="sb-link" href="${it.href}" data-id="${it.id}" data-label="${esc(it.label.toLowerCase())}" title="${esc(it.label)}">
+        (it) => `<a class="sb-link" href="${it.href}" data-id="${it.id}"${it.action ? ` data-action="${it.action}" role="button"` : ''} data-label="${esc(it.label.toLowerCase())}" title="${esc(it.label)}">
           <span class="sb-ico">${icon(it.icon)}</span><span class="sb-text">${esc(it.label)}</span></a>`,
       )
       .join('');
@@ -136,10 +136,6 @@ function buildSidebar() {
         <img class="sb-logo-full" src="/logo.svg" alt="К делу" width="78" height="35">
         <img class="sb-logo-mark" src="/favicon.svg" alt="К делу" width="26" height="26">
       </a>
-      ${u?.role === 'executor'
-        ? `<a class="sb-round" href="#/resume" title="Моё резюме" aria-label="Моё резюме">${icon('compose', 17)}</a>`
-        : `<a class="sb-round" href="#/diagnostic" title="Новая диагностика" aria-label="Новая диагностика">${icon('compose', 17)}</a>`}
-      <button type="button" class="sb-round" id="sbToggle" title="Свернуть меню" aria-label="Свернуть меню">${icon('panel', 17)}</button>
     </div>
     <label class="sb-search">
       ${icon('search', 16)}
@@ -181,15 +177,6 @@ function buildSidebar() {
     };
   });
 
-  // свернуть меню до иконок
-  document.getElementById('sbToggle').onclick = () => {
-    if (window.matchMedia('(max-width: 900px)').matches) return closeMobileMenu();
-    const on = !document.documentElement.classList.contains('sb-collapsed');
-    document.documentElement.classList.toggle('sb-collapsed', on);
-    try {
-      localStorage.setItem('kd-sidebar', on ? 'collapsed' : 'open');
-    } catch {}
-  };
 
   // поиск по разделам
   const search = document.getElementById('sbSearch');
@@ -235,6 +222,17 @@ function buildSidebar() {
     logout();
   };
 
+  // «Помощник» в боковом меню открывает чат поверх страницы
+  $sidebar.querySelectorAll('[data-action="assistant"]').forEach(
+    (a) =>
+      (a.onclick = (e) => {
+        e.preventDefault();
+        if (typeof asMount === 'function') {
+          asMount();
+          asToggle(!AS.open);
+        }
+      }),
+  );
   // на телефоне меню закрывается после перехода
   $sidebar.querySelectorAll('.sb-link').forEach((a) => a.addEventListener('click', closeMobileMenu));
 }
@@ -417,7 +415,7 @@ function applyShell() {
 
 // Хук роутера app.js: вошедшего с главной ведём в кабинет (лендинг — по «Главная страница»).
 // Разделы по ролям: бизнес-инструменты исполнителю не нужны, а резюме и отклики — бизнесу.
-const BUSINESS_ONLY = new Set(['diagnostic', 'report', 'onepager', 'match', 'setup', 'compare', 'pilots', 'pilot', 'executors', 'executor', 'agents', 'hire']);
+const BUSINESS_ONLY = new Set(['business', 'diagnostic', 'report', 'onepager', 'match', 'setup', 'pilots', 'pilot', 'executors', 'executor', 'agents', 'hire']);
 const EXECUTOR_ONLY = new Set(['resume', 'openings', 'invitations', 'projects']);
 
 function shellBeforeRoute(path) {
@@ -471,7 +469,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && state.user) {
     e.preventDefault();
     if (window.matchMedia('(max-width: 900px)').matches) openMobileMenu();
-    if (document.documentElement.classList.contains('sb-collapsed')) document.getElementById('sbToggle')?.click();
+    document.documentElement.classList.remove('sb-collapsed');
     document.getElementById('sbSearch')?.focus();
   }
   if (e.key === 'Escape') {

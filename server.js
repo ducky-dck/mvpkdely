@@ -20,6 +20,7 @@ const resumeImport = require('./lib/resume-import');
 const assistant = require('./lib/assistant');
 const projects = require('./lib/projects');
 const okved = require('./lib/okved');
+const totp = require('./lib/totp');
 const mailer = require('./lib/mailer');
 const { codeMail } = require('./lib/mail-templates');
 
@@ -141,13 +142,6 @@ route('GET', /^\/api\/stats$/, async () => {
   };
 });
 
-// В запросе для сопоставления нет документов, только массив названий полей.
-route('POST', /^\/api\/documents\/columns$/, async (req) => {
-  const body = await readBody(req);
-  return require('./lib/columns').suggestColumns(body?.columns, require('./lib/gigachat'));
-});
-
-// --- AI-диагност ---
 route('POST', /^\/api\/diagnostics$/, async (req) => {
   const body = await readBody(req);
   const db = store.get();
@@ -449,6 +443,10 @@ route('POST', /^\/api\/auth\/reset$/, async (req, _p, res) => {
   auth.noteSuccess(req);
   auth.resetPassword(db, user, body.password);
   if (user.pendingVerification) auth.confirmEmail(user); // код из письма подтверждает и почту
+  if (user.totpEnabled) {
+    store.save();
+    return { reset: true, needLogin: true }; // письмо не заменяет второй фактор — вход с кодом из приложения
+  }
   return signIn(req, res, db, user);
 });
 
@@ -975,6 +973,56 @@ route('POST', /^\/api\/me\/password$/, async (req, _m, res) => {
     throw new HttpError(400, e.message);
   }
   return signIn(req, res, db, user); // новая сессия на этом устройстве, остальные закрыты
+});
+
+// Двухфакторная защита: приложение-аутентификатор (TOTP)
+route('GET', /^\/api\/me\/2fa$/, async (req) => {
+  const db = store.get();
+  const user = meFrom(db, req);
+  return { enabled: Boolean(user.totpEnabled), setupAt: user.totpSetupAt || null };
+});
+
+route('POST', /^\/api\/me\/2fa\/setup$/, async (req) => {
+  const db = store.get();
+  const user = meFrom(db, req);
+  if (user.totpEnabled) throw new HttpError(400, 'Защита уже включена — сначала отключите её');
+  const secret = totp.generateSecret();
+  user.totpPendingSecret = secret; // активируется только после подтверждения кодом
+  store.save();
+  return { secret, otpauth: totp.keyUri(user.email, 'К делу', secret) };
+});
+
+route('POST', /^\/api\/me\/2fa\/verify$/, async (req) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  const user = meFrom(db, req);
+  if (!user.totpPendingSecret) throw new HttpError(400, 'Сначала нажмите «Подключить приложение»');
+  const step = totp.verify(body.code, user.totpPendingSecret);
+  if (step === null) {
+    auth.noteFail(req);
+    throw new HttpError(400, 'Неверный код. Проверьте, что время на телефоне выставлено автоматически');
+  }
+  auth.noteSuccess(req);
+  Object.assign(user, { totpSecret: user.totpPendingSecret, totpEnabled: true, totpSetupAt: new Date().toISOString(), totpLastStep: step });
+  delete user.totpPendingSecret;
+  store.save();
+  return { enabled: true, user: auth.publicUser(user) };
+});
+
+route('POST', /^\/api\/me\/2fa\/disable$/, async (req) => {
+  auth.checkRate(req);
+  const body = await readBody(req);
+  const db = store.get();
+  const user = meFrom(db, req);
+  if (!auth.verifyPassword(String(body.password ?? ''), user.passwordHash)) {
+    auth.noteFail(req);
+    throw new HttpError(400, 'Пароль указан неверно');
+  }
+  auth.noteSuccess(req);
+  for (const k of ['totpSecret', 'totpEnabled', 'totpSetupAt', 'totpLastStep', 'totpPendingSecret']) delete user[k];
+  store.save();
+  return { enabled: false, user: auth.publicUser(user) };
 });
 
 // Удаление аккаунта со всеми данными (152-ФЗ): резюме, файлы, анкета, вакансии, переписка

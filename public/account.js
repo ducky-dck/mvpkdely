@@ -93,6 +93,7 @@ async function viewSettings() {
         <p class="muted small">После смены пароля вход на других устройствах сбросится.</p>
       </form>
     </section>
+    <section class="card" id="st2fa"><h2>Безопасность</h2><div id="st2faBody"><p class="muted small">Загружаю…</p></div></section>
     <section class="card st-danger"><h2>Удалить аккаунт</h2>
       <p class="muted small">Удалим аккаунт и все ваши данные: ${isExec ? 'резюме, загруженные документы, отклики и приглашения' : 'анкету компании, вакансии, приглашения'}, избранное и переписку с помощником. Отменить нельзя.</p>
       <form id="stDelete" class="tl-row" novalidate><input name="password" type="password" autocomplete="current-password" placeholder="Пароль для подтверждения" style="max-width:280px"><button class="btn danger-btn" type="submit">Удалить аккаунт</button></form>
@@ -145,6 +146,7 @@ async function viewSettings() {
       toast(err.message, true);
     }
   };
+  drawTwoFactor();
   document.getElementById('stDelete').onsubmit = async (e) => {
     e.preventDefault();
     const password = new FormData(e.target).get('password');
@@ -153,6 +155,59 @@ async function viewSettings() {
     try {
       await api('/me/delete', { method: 'POST', body: { password } });
       location.href = '/';
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
+}
+
+// ---------- двухфакторная защита ----------
+async function drawTwoFactor() {
+  const box = document.getElementById('st2faBody');
+  if (!box) return;
+  const st = await api('/me/2fa');
+  if (st.enabled) {
+    box.innerHTML = `<p><b class="st-on">Двухфакторная защита включена</b>${st.setupAt ? ` <span class="muted small">с ${esc(new Date(st.setupAt).toLocaleDateString('ru-RU'))}</span>` : ''}</p>
+      <p class="muted small">При входе после пароля сайт спрашивает код из приложения-аутентификатора.</p>
+      <form id="st2faOff" class="tl-row" novalidate><input name="password" type="password" autocomplete="current-password" placeholder="Пароль для отключения" style="max-width:260px"><button class="btn secondary" type="submit">Отключить</button></form>`;
+    document.getElementById('st2faOff').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api('/me/2fa/disable', { method: 'POST', body: { password: new FormData(e.target).get('password') } });
+        toast('Двухфакторная защита отключена');
+        drawTwoFactor();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    return;
+  }
+  box.innerHTML = `<p class="muted small">Подключите приложение-аутентификатор (Яндекс Ключ, Google Authenticator, Microsoft Authenticator и др.): при входе после пароля нужно будет ввести одноразовый код из приложения. Так аккаунт не откроют, даже если узнают пароль.</p>
+    <button class="btn" type="button" id="st2faStart">Подключить приложение</button>`;
+  document.getElementById('st2faStart').onclick = async () => {
+    try {
+      const r = await api('/me/2fa/setup', { method: 'POST' });
+      box.innerHTML = `<div class="st-2fa">
+        <div class="st-qr">${window.KD_QR ? KD_QR.svg(r.otpauth, { ecl: 'M', px: 4 }) : ''}</div>
+        <div><ol class="st-steps">
+          <li>Откройте приложение-аутентификатор и отсканируйте QR-код.</li>
+          <li>Если сканировать неудобно — добавьте аккаунт вручную по ключу:<br><code class="st-key">${esc(r.secret.replace(/(.{4})/g, '$1 ').trim())}</code><br><a href="${esc(r.otpauth)}">Открыть в приложении на этом устройстве</a></li>
+          <li>Введите 6 цифр, которые показывает приложение.</li>
+        </ol>
+        <form id="st2faVerify" class="tl-row" novalidate><input name="code" class="st-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><button class="btn" type="submit">Включить защиту</button></form></div>
+      </div>`;
+      const form = document.getElementById('st2faVerify');
+      form.code.focus();
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          await api('/me/2fa/verify', { method: 'POST', body: { code: form.code.value } });
+          toast('Двухфакторная защита включена');
+          drawTwoFactor();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      };
     } catch (err) {
       toast(err.message, true);
     }

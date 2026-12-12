@@ -9,6 +9,7 @@ const fs = require('fs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iqarium-'));
 process.env.DATA_FILE = path.join(tmp, 'db.json');
 process.env.AI_MODE = 'demo';
+process.env.DEMO_DATA = '1'; // нужны исполнители и кейсы из сидов
 process.env.COMMISSION_RATE = '0.12';
 
 const diagnostic = require('../lib/diagnostic');

@@ -216,8 +216,7 @@ const Setup = (() => {
         goal: same ? session?.answers?.find(a => a.topic === 'критерий успеха')?.answer.slice(0,400) : '',
         result: task.output,
       };
-      const action = key === 'documents' ? '<a class="btn" href="#/compare'+(diagnosticId && same ? '/'+diagnosticId : '')+'">Сверить таблицы</a>' :
-        '';
+      const action = '';
       document.getElementById('requirements').innerHTML = `
         <div class="card soft"><h2>Что подготовить для пробы</h2>
           <p>${esc(task.data)}</p><p>${esc(task.fields)}</p>
