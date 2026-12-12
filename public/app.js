@@ -65,11 +65,20 @@ const routes = [
   [/^\/pilot\/([\w-]+)$/, viewPilot],
 ];
 
+const PUBLIC_SECTIONS = new Set(['', 'home', 'login', 'register']);
+
 async function router() {
   const path = location.hash.replace(/^#/, '') || '/';
   const section = path.split('/')[1] || '';
   document.body.classList.toggle('is-landing', section === '' || section === 'home');
   document.body.classList.toggle('is-authpage', section === 'login' || section === 'register');
+  // без входа открыты только лендинг, вход и регистрация; остальное — после входа
+  if (!state.user && !PUBLIC_SECTIONS.has(section)) {
+    sessionStorage.setItem('kdNext', path);
+    location.replace('#/register');
+    return;
+  }
+  if (section === '' || section === 'home') sessionStorage.removeItem('kdNext'); // ушёл на главную — цель забыта
   if (typeof shellBeforeRoute === 'function' && shellBeforeRoute(path)) return; // кабинет перенаправил
   document.querySelectorAll('[data-nav]').forEach((a) => {
     const map = { setup: 'diagnostic', compare: 'agents', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots', register: 'login' };

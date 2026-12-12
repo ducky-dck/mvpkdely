@@ -570,13 +570,11 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
 .authx-alt { margin: 1.6rem 0 .5rem; text-align: center; color: var(--muted); font-size: .95rem; }
 .authx-alt a { color: #1b5683; font-weight: 700; text-decoration: none; }
 .authx-alt a:hover { text-decoration: underline; }
-.authx-skip { margin: 0; text-align: center; font-size: .85rem; }
-.authx-skip a { color: var(--muted); }
-.authx-skip a:hover { color: var(--ink); }
+.authx-lead { margin: -1rem 0 1.5rem; text-align: center; color: var(--muted); font-size: .92rem; line-height: 1.45; }
 .authx-foot { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 max(0px, calc((100% - 1248px) / 2)) 14px; }
 .authx-foot span, .authx-foot a { color: #fff; font-size: .9rem; text-shadow: 0 1px 6px rgba(14, 70, 120, .35); }
 .authx-foot a:hover { color: #fff; text-decoration: underline; }
-.authx-logo, .authx-link, .authx-roles label, .pass-toggle, .authx-submit, .authx-alt a, .authx-skip a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.authx-logo, .authx-link, .authx-roles label, .pass-toggle, .authx-submit, .authx-alt a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
 @media (max-width: 760px) {
   .authx { padding: 0 .75rem; }

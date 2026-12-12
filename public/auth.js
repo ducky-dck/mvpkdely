@@ -1,7 +1,7 @@
 'use strict';
 // «К делу» — вход, регистрация и кабинет. Сессия — HttpOnly-cookie, ставит сервер.
-// Демо-сценарий работает и без входа; вошедшему пользователю диагностики и пилоты
-// записываются в кабинет.
+// Без входа открыты только лендинг, вход и регистрация (см. router в app.js);
+// после входа пользователь попадает в раздел, куда шёл.
 
 state.user = null;
 
@@ -46,6 +46,7 @@ function viewAuth(mode) {
 
     <section class="authx-card" aria-labelledby="authTitle">
       <h1 id="authTitle">${isLogin ? 'Вход в кабинет' : 'Регистрация'}</h1>
+      ${sessionStorage.getItem('kdNext') ? `<p class="authx-lead">${isLogin ? 'Войдите' : 'Создайте кабинет'}, чтобы продолжить — нужный раздел откроется сразу после этого.</p>` : ''}
       <form id="authForm" class="auth-form" novalidate>
         ${isLogin ? '' : `
         <fieldset class="authx-roles">
@@ -73,7 +74,6 @@ function viewAuth(mode) {
       <p class="authx-alt">${isLogin
         ? 'Нет аккаунта? <a href="#/register">Зарегистрироваться</a>'
         : 'Уже есть аккаунт? <a href="#/login">Войти</a>'}</p>
-      <p class="authx-skip"><a href="#/diagnostic">Пройти диагностику без входа</a></p>
     </section>
 
     <footer class="authx-foot">
@@ -118,7 +118,9 @@ function viewAuth(mode) {
       state.user = user;
       drawAuthLink();
       toast(isLogin ? `Здравствуйте, ${user.name}!` : 'Кабинет создан');
-      location.hash = '#/cabinet';
+      const next = sessionStorage.getItem('kdNext');
+      sessionStorage.removeItem('kdNext');
+      location.hash = next ? `#${next}` : '#/cabinet';
     } catch (err) {
       busy(btn, false);
       fail(err.message);
