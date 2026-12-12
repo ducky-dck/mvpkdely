@@ -17,7 +17,7 @@ function asEntryHtml(m) {
     return `<div class="as-vars">${m.items
       .map(
         (v) => `<article class="as-var">
-        <header><span class="as-var-n">${v.n}</span><b>${esc(v.title)}</b></header>
+        <header><span class="as-var-n">${v.n}</span><div>${v.kindLabel ? `<small class="as-var-kind">${esc(v.kindLabel)}</small>` : ''}<b>${esc(v.title)}</b></div></header>
         <p>${esc(v.approach || '')}</p>
         ${v.aiTakes?.length ? `<p class="as-var-ai">ИИ забирает: ${esc(v.aiTakes.join(', '))}</p>` : ''}
         <dl class="as-var-nums">
@@ -29,7 +29,7 @@ function asEntryHtml(m) {
         ${v.e.staffBefore && v.e.cut ? `<p class="as-var-ai">Штат: ${v.e.staffBefore} → ${v.e.staffAfter ?? v.e.staffBefore}</p>` : ''}
         ${v.e.freedHours ? `<p class="as-var-ai">Высвобождается ≈${v.e.freedHours} ч в месяц</p>` : ''}
         ${v.services?.length ? `<ul class="as-var-svc">${v.services.map((x) => `<li>${esc(x.name)}${x.plan ? `, ${esc(x.plan)}` : ''}${x.monthly ? ` — ${asRub(x.monthly)}/мес` : x.oneTime ? ` — ${asRub(x.oneTime)} разово` : ' — цена уточняется'}${x.priceNote ? ` <small>(${esc(x.priceNote)})</small>` : ''}${x.source ? ` <a href="${esc(x.source)}" target="_blank" rel="noopener nofollow">источник</a>` : ''}</li>`).join('')}</ul>` : ''}
-        ${v.specialists?.length ? `<p class="as-var-ai">Нужен человек: ${esc(v.specialists.join(', '))} — подберём на платформе</p>` : ''}
+        ${v.specialists?.length ? `<p class="as-var-ai">Нужен человек: ${esc(v.specialists.join(', '))}. ${v.platform ? (v.platform.candidates || v.platform.executors ? `На «К делу» уже есть: резюме — ${v.platform.candidates}, исполнителей — ${v.platform.executors}` : 'Подходящих пока нет — опубликуем вакансию на «К делу»') : 'Подберём на «К делу»'}</p>` : ''}
         ${v.e.assumptions?.length ? `<p class="as-var-note">${esc(v.e.assumptions.join('. '))}</p>` : ''}
         <button type="button" class="btn small" data-pick="${v.n}">Выбрать вариант ${v.n}</button>
       </article>`,

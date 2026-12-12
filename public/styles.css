@@ -1142,3 +1142,6 @@ body.as-open .as-fab { display: none; }
 .as-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes as-dot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .as-dots i { animation: none; opacity: .7; } }
+
+.as-var header div { display: grid; }
+.as-var-kind { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent, #1f6feb); }

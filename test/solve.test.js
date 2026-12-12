@@ -84,14 +84,15 @@ test('API: фраза → варианты → проект с планом, р�
 
     assistant._setChatImpl(script([
       { name: 'find_prices', arguments: { platform: 'amoCRM' } },
-      { name: 'propose_solutions', arguments: { request: 'у меня 10 сотрудников, оставить 5', summary: 'Штат 10 → 5: заявки принимает ИИ', staff_before: 10, avg_salary_rub: 60000, salary_known: false, variants: [VARIANT, { ...VARIANT, title: 'Готовый сервис — настроите сами', setup_rub: 0, stages: VARIANT.stages.map((s) => ({ ...s, specialist_role: undefined })) }] } },
+      { name: 'propose_solutions', arguments: { request: 'у меня 10 сотрудников, оставить 5', summary: 'Штат 10 → 5: заявки принимает ИИ', staff_before: 10, avg_salary_rub: 60000, salary_known: false, variants: [{ ...VARIANT, kind: 'hire' }, { ...VARIANT, kind: 'ready', title: 'Готовый сервис — настроите сами', setup_rub: 0, stages: VARIANT.stages.map((st) => ({ ...st, specialist_role: undefined })) }, { ...VARIANT, kind: 'alternative', title: 'Голосовой робот', services: [{ name: 'Zvonobot', monthly_rub: 3000, source_url: 'https://zvonobot.ru/prices' }], stages: VARIANT.stages.map((st) => ({ ...st, specialist_role: undefined })) }] } },
       'Вот два варианта. Какой выбираете?',
-      { name: 'create_project', arguments: { variant: 1 } },
+      { name: 'create_project', arguments: { variant: 2 } }, // вариант с исполнителем
     ]));
     let r = await call('POST', '/assistant/message', { text: 'У меня 10 сотрудников, нужно сократить до 5 и заменить ИИ' });
     assert.strictEqual(r.status, 200, JSON.stringify(r.data));
     const cards = r.data.log.find((m) => m.role === 'variants');
-    assert.strictEqual(cards.items.length, 2);
+    assert.strictEqual(cards.items.length, 3);
+    assert.deepStrictEqual(cards.items.map((c) => c.kind), ['ready', 'hire', 'alternative'], 'порядок: готовое → исполнитель → другой подход');
     assert.ok(cards.items[0].e.savingsMonthly > 0);
 
     r = await call('POST', '/assistant/message', { text: 'Первый' });
@@ -174,7 +175,7 @@ test('цены без ссылки сайт ищет сам и пересчит�
 
 test('если модель обещает варианты текстом, сайт один раз просит вызвать функции', async () => {
   const seen = [];
-  const replies = ['Какие задачи?', 'Какая зарплата?', 'Давайте рассмотрим варианты автоматизации.', { name: 'propose_solutions', arguments: { summary: 'x', staff_before: 4, avg_salary_rub: 50000, variants: [{ title: 'A', approach: 'a', stages: [{ title: 's', days: 2 }] }] } }, 'Вот варианты. Какой выбираете?'];
+  const replies = ['Какие задачи?', 'Какая зарплата?', 'Давайте рассмотрим варианты автоматизации.', { name: 'propose_solutions', arguments: { summary: 'x', staff_before: 4, avg_salary_rub: 50000, variants: [{ kind: 'ready', title: 'A', approach: 'a', services: [{ name: 'Salebot', monthly_rub: 1 }], stages: [{ title: 's', days: 2 }] }, { kind: 'hire', title: 'B', approach: 'b', stages: [{ title: 's', days: 2, specialist_role: 'интегратор' }] }, { kind: 'alternative', title: 'C', approach: 'c', services: [{ name: 'Zvonobot', monthly_rub: 1 }], stages: [{ title: 's', days: 2 }] }] } }, 'Вот варианты. Какой выбираете?'];
   assistant._setChatImpl(async (messages) => {
     seen.push(messages[messages.length - 1]);
     const r = replies.shift();
@@ -204,4 +205,34 @@ test('экономия без сокращения — по высвобожде
   assert.strictEqual(e.savingsMonthly, e.freedMonthly - 1250);
   const v2 = plans.normalizeVariant({ title: 'Бот', approach: 'a', staff_after: 0, stages: [{ title: 's', days: 2 }] });
   assert.strictEqual(plans.economics(v2, { staffBefore: 10, staffAfter: 5, salary: 40000 }).staffAfter, 5);
+});
+
+
+test('одинаковые варианты на одном сервисе не показываются, модель переделывает', async () => {
+  const same = (t) => ({ title: t, approach: 'бот', services: [{ name: 'Salebot', monthly_rub: 2999 }], stages: [{ title: 's', days: 2 }] });
+  const replies = [
+    { name: 'propose_solutions', arguments: { summary: 'x', staff_before: 4, staff_after: 2, avg_salary_rub: 40000, variants: [same('Сам'), same('Со специалистом'), same('Под ключ')] } },
+    { name: 'propose_solutions', arguments: { summary: 'x', staff_before: 4, staff_after: 2, avg_salary_rub: 40000, variants: [{ ...same('Сам'), kind: 'ready' }, { kind: 'hire', title: 'Исполнитель', approach: 'a', stages: [{ title: 'Настройка', days: 3, specialist_role: 'интегратор' }] }, { kind: 'alternative', title: 'Голосовой робот', approach: 'b', services: [{ name: 'Zvonobot', monthly_rub: 3000 }], stages: [{ title: 's', days: 2 }] }] } },
+    'Вот три варианта.',
+  ];
+  let seenError = null;
+  assistant._setChatImpl(async (messages) => {
+    const last = messages[messages.length - 1];
+    if (last.role === 'function' && /не показаны/.test(last.content)) seenError = last.content;
+    const r = replies.shift();
+    return { message: typeof r === 'string' ? { role: 'assistant', content: r } : { role: 'assistant', content: '', function_call: r } };
+  });
+  try {
+    const db = { users: [], projects: [], resumes: [], executors: [], cases: [] };
+    const user = { id: 'u2', role: 'business' };
+    const s = assistant.stateOf(db, user);
+    await assistant.handleMessage({ db, user, s, state: s, newId: (p) => `${p}-1`, out: {} }, 'покажите варианты');
+    assert.match(seenError, /нет варианта kind/);
+    const cards = s.log.filter((m) => m.role === 'variants');
+    assert.strictEqual(cards.length, 1, 'показан только исправленный набор');
+    assert.deepStrictEqual(cards[0].items.map((c) => c.kind), ['ready', 'hire', 'alternative']);
+    assert.ok(cards[0].items[1].platform, 'для варианта с исполнителем проверен подбор на платформе');
+  } finally {
+    assistant._setChatImpl(null);
+  }
 });
