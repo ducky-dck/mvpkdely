@@ -32,10 +32,10 @@ const NAV = [
   {
     items: [
       { id: 'cabinet', label: 'Обзор', href: '#/cabinet', icon: 'grid' },
-      { id: 'diagnostic', label: 'ИИ-диагностика', href: '#/diagnostic', icon: 'chat' },
-      { id: 'compare', label: 'Сверка поставки', href: '#/compare', icon: 'compare' },
-      { id: 'pilots', label: 'Пилоты', href: '#/pilots', icon: 'rocket' },
-      { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users' },
+      { id: 'diagnostic', label: 'ИИ-диагностика', href: '#/diagnostic', icon: 'chat', only: 'business' },
+      { id: 'compare', label: 'Сверка поставки', href: '#/compare', icon: 'compare', only: 'business' },
+      { id: 'pilots', label: 'Пилоты', href: '#/pilots', icon: 'rocket', only: 'business' },
+      { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users', only: 'business' },
     ],
   },
   {
@@ -57,6 +57,7 @@ const NAV = [
   {
     id: 'agents',
     title: 'Агенты',
+    only: 'business',
     items: [
       { id: 'agents', label: 'Все агенты', href: '#/agents', icon: 'sparkles' },
       { id: 'accountant', label: 'Помощник бухгалтера', href: '#/agents/accountant', icon: 'calc' },
@@ -66,7 +67,6 @@ const NAV = [
     id: 'demo',
     title: 'Проект',
     items: [
-      { id: 'example', label: 'Пример пилота', href: '#/pilot/pl-hist-3', icon: 'filecheck' },
       { id: 'home', label: 'Главная страница', href: '#/home', icon: 'home' },
       { id: 'about', label: 'О проекте', href: '/about.html', icon: 'info' },
     ],
@@ -101,7 +101,6 @@ function activeNavId(path) {
   const parts = path.split('/').filter(Boolean);
   const [a, b] = parts;
   if (!a) return 'cabinet';
-  if (a === 'pilot' && b === 'pl-hist-3') return 'example';
   if (a === 'agents') return b === 'accountant' ? 'accountant' : 'agents';
   return { setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' }[a] || a;
 }
@@ -120,8 +119,10 @@ function folded(id) {
 
 function buildSidebar() {
   const u = state.user;
-  const groups = NAV.filter((g) => !g.only || g.only === u?.role).map((g) => {
+  const forRole = (x) => !x.only || x.only === u?.role;
+  const groups = NAV.filter(forRole).map((g) => {
     const items = g.items
+      .filter(forRole)
       .map(
         (it) => `<a class="sb-link" href="${it.href}" data-id="${it.id}" data-label="${esc(it.label.toLowerCase())}" title="${esc(it.label)}">
           <span class="sb-ico">${icon(it.icon)}</span><span class="sb-text">${esc(it.label)}</span></a>`,
@@ -141,7 +142,9 @@ function buildSidebar() {
         <img class="sb-logo-full" src="/logo.svg" alt="К делу" width="78" height="35">
         <img class="sb-logo-mark" src="/favicon.svg" alt="К делу" width="26" height="26">
       </a>
-      <a class="sb-round" href="#/diagnostic" title="Новая диагностика" aria-label="Новая диагностика">${icon('compose', 17)}</a>
+      ${u?.role === 'executor'
+        ? `<a class="sb-round" href="#/resume" title="Моё резюме" aria-label="Моё резюме">${icon('compose', 17)}</a>`
+        : `<a class="sb-round" href="#/diagnostic" title="Новая диагностика" aria-label="Новая диагностика">${icon('compose', 17)}</a>`}
       <button type="button" class="sb-round" id="sbToggle" title="Свернуть меню" aria-label="Свернуть меню">${icon('panel', 17)}</button>
     </div>
     <label class="sb-search">
@@ -154,7 +157,6 @@ function buildSidebar() {
       <div class="sb-menu" id="sbMenu" role="menu" hidden>
         <a role="menuitem" class="sb-menu-item" href="#/home">${icon('home', 16)}Главная страница</a>
         <a role="menuitem" class="sb-menu-item" href="/about.html">${icon('info', 16)}О проекте</a>
-        <button role="menuitem" type="button" class="sb-menu-item" id="sbReset">${icon('refresh', 16)}Сбросить данные</button>
         <p class="sb-menu-note" id="sbAiMode"></p>
         <div class="sb-menu-sep"></div>
         <button role="menuitem" type="button" class="sb-menu-item danger" id="sbLogout">${icon('logout', 16)}Выйти</button>
@@ -221,10 +223,6 @@ function buildSidebar() {
   };
   menu.onclick = (e) => e.stopPropagation();
   menu.querySelectorAll('a').forEach((a) => (a.onclick = () => closeMenus()));
-  document.getElementById('sbReset').onclick = () => {
-    closeMenus();
-    document.getElementById('resetBtn').click();
-  };
   document.getElementById('sbLogout').onclick = () => {
     closeMenus();
     logout();
@@ -420,8 +418,18 @@ function applyShell() {
 }
 
 // Хук роутера app.js: вошедшего с главной ведём в кабинет (лендинг — по «Главная страница»).
+// Разделы по ролям: бизнес-инструменты исполнителю не нужны, а резюме и отклики — бизнесу.
+const BUSINESS_ONLY = new Set(['diagnostic', 'report', 'onepager', 'match', 'setup', 'compare', 'pilots', 'pilot', 'executors', 'executor', 'agents', 'hire']);
+const EXECUTOR_ONLY = new Set(['resume', 'openings', 'invitations']);
+
 function shellBeforeRoute(path) {
   if (state.user && (path === '/' || path === '')) {
+    location.replace('#/cabinet');
+    return true;
+  }
+  const section = path.split('/')[1] || '';
+  const role = state.user?.role;
+  if ((role === 'executor' && BUSINESS_ONLY.has(section)) || (role === 'business' && EXECUTOR_ONLY.has(section))) {
     location.replace('#/cabinet');
     return true;
   }

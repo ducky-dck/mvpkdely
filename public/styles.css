@@ -902,3 +902,15 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
 .rs-imp-result span { padding: .2rem .55rem; border-radius: 999px; background: #fff; font-size: .82rem; }
 .rs-imp-result small { flex-basis: 100%; color: #1d5c37; }
 .cv-ok { font-style: normal; font-size: .78rem; color: #1d5c37; margin-left: .3rem; }
+.tl-hello { margin: 0; font-size: 1.05rem; }
+.tl-home { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.tl-stat { display: grid; gap: .15rem; padding: 1.1rem 1.2rem; border-radius: 18px; background: #f1f4f6; color: var(--ink); text-decoration: none; }
+.tl-stat:hover { background: var(--accent-soft); }
+.tl-stat span { color: var(--muted); font-size: .9rem; }
+.tl-stat b { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+.tl-stat small { color: var(--muted); }
+.tl-stat.hot { background: var(--accent); }
+.tl-mini { display: block; color: var(--ink); text-decoration: none; }
+.tl-mini:hover { border-color: var(--accent); }
+.tl-cta h3 { margin: 0 0 .3rem; }
+@media (max-width: 700px) { .tl-home { grid-template-columns: 1fr; } }

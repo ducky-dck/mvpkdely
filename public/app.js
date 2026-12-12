@@ -877,7 +877,8 @@ async function init() {
   badge.textContent = state.config.aiMode === 'gigachat' ? `GigaChat · ${state.config.model}` : '';
   badge.hidden = state.config.aiMode !== 'gigachat';
   badge.classList.toggle('live', state.config.aiMode === 'gigachat');
-  document.getElementById('resetBtn').onclick = async () => {
+  const resetBtn = document.getElementById('resetBtn'); // в рабочей версии кнопки сброса нет
+  if (resetBtn) resetBtn.onclick = async () => {
     if (!confirm('Сбросить все данные к исходным сидам?')) return;
     await api('/reset', { method: 'POST' });
     Setup.clear();

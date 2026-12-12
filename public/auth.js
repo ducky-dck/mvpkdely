@@ -447,6 +447,8 @@ function viewReset() {
 }
 
 async function viewCabinet() {
+  // у исполнителя свой кабинет: резюме, вакансии и стажировки, приглашения
+  if (state.user?.role === 'executor' && typeof viewExecutorHome === 'function') return viewExecutorHome();
   let data;
   try {
     data = await api('/me/overview');

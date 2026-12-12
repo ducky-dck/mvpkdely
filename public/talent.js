@@ -47,8 +47,7 @@ function candidateHtml(c, openingId) {
     : `<button type="button" class="btn" data-invite="${esc(c.resumeId)}" data-opening="${esc(openingId || '')}">Пригласить</button>`;
   return `<article class="tl-cand">
     <header>${c.score !== undefined ? matchBadge(c.score) : ''}<div><h4>${esc(c.name)}${c.demo ? ' <small class="tl-demo">демо</small>' : ''}</h4>
-      <p>${esc([c.position, c.age, c.region, c.relocate ? 'готов(а) к переезду' : ''].filter(Boolean).join(' · '))}</p></div>
-      ${c.rating !== undefined ? `<span class="tl-rating" title="Рейтинг резюме">${c.rating}<small>/100</small></span>` : ''}</header>
+      <p>${esc([c.position, c.age, c.region, c.relocate ? 'готов(а) к переезду' : ''].filter(Boolean).join(' · '))}</p></div></header>
     ${c.why ? `<p class="tl-ai">${esc(c.why)}</p>` : ''}
     ${reasonList(c.reasons, c.gaps)}
     ${c.about ? `<p class="tl-about">${esc(c.about)}</p>` : ''}
@@ -364,7 +363,7 @@ async function viewInvitations() {
   <div class="tl-page">
     <section><h2>Приглашения от бизнеса</h2>
       <p class="muted small">Когда вы принимаете приглашение, бизнес видит ваши контакты, а вы — его.</p>
-      <div class="tl-ops">${incoming.length ? incoming.map(item).join('') : '<p class="muted">Пока приглашений нет. Чем выше рейтинг резюме, тем чаще вы в подборках. <a href="#/resume">Улучшить резюме →</a></p>'}</div></section>
+      <div class="tl-ops">${incoming.length ? incoming.map(item).join('') : '<p class="muted">Пока приглашений нет. Чем полнее резюме и больше подтверждённых достижений, тем чаще вы в подборках. <a href="#/resume">Дополнить резюме →</a></p>'}</div></section>
     <section><h2>Мои отклики</h2><div class="tl-ops">${mine.length ? mine.map(item).join('') : '<p class="muted">Откликайтесь в разделе <a href="#/openings">«Вакансии и стажировки»</a>.</p>'}</div></section>
   </div>`);
   const act = (sel, action) =>
@@ -385,3 +384,30 @@ async function viewInvitations() {
 }
 
 routes.unshift([/^\/hire$/, viewHire], [/^\/openings$/, viewOpenings], [/^\/invitations$/, viewInvitations]);
+
+// ================= кабинет исполнителя =================
+async function viewExecutorHome() {
+  const [res, feed, inv] = await Promise.all([api('/resume'), api('/talent/openings'), api('/talent/invitations')]);
+  const c = res.completeness;
+  const name = state.user?.name?.split(/\s+/)[0] || '';
+  const good = feed.openings.filter((o) => o.score >= 45);
+  const fresh = inv.invitations.filter((i) => i.from === 'business' && i.status === 'sent');
+  const top = [...feed.openings].sort((a, b) => b.score - a.score).slice(0, 3);
+  const kind = feed.young ? 'стажировок и вакансий' : 'вакансий и стажировок';
+  render(`
+  <div class="tl-page">
+    <p class="tl-hello">Здравствуйте${name ? `, ${esc(name)}` : ''}! ${feed.resumeReady
+      ? 'Резюме участвует в подборе: бизнес видит его без контактов и может пригласить вас.'
+      : 'Заполните резюме — тогда помощник начнёт подбирать вам стажировки и вакансии, а бизнес сможет вас пригласить.'}</p>
+    <div class="tl-home">
+      <a class="tl-stat" href="#/resume"><span>Резюме</span><b>${c.percent}%</b><small>${c.count} из ${c.total} блоков</small></a>
+      <a class="tl-stat" href="#/openings"><span>Подходят вам</span><b>${good.length}</b><small>${kind}</small></a>
+      <a class="tl-stat${fresh.length ? ' hot' : ''}" href="#/invitations"><span>Приглашения</span><b>${fresh.length}</b><small>${fresh.length ? 'ждут ответа' : 'новых нет'}</small></a>
+    </div>
+    ${feed.resumeReady ? '' : `<section class="card tl-cta"><h3>Быстрый старт</h3><p class="muted">Загрузите старое резюме, дипломы и сертификаты — помощник сам разложит их по блокам.</p>
+      <div class="tl-row"><a class="btn" href="#/resume">Заполнить резюме</a></div></section>`}
+    <section><h2>Лучшие совпадения</h2>
+      <div class="tl-ops">${top.length ? top.map((o) => `<a class="tl-card tl-mini" href="#/openings"><header>${matchBadge(o.score)}<div><h3>${esc(o.title)}</h3><p>${esc(o.company)} · ${esc(openingMeta(o).slice(0, 3).join(' · '))}</p></div></header></a>`).join('') : '<p class="muted">Пока нет открытых стажировок и вакансий. Как только бизнес их опубликует, они появятся здесь.</p>'}</div>
+    </section>
+  </div>`);
+}

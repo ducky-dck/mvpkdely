@@ -1,5 +1,5 @@
 'use strict';
-// Конструктор резюме исполнителя: 11 блоков-аккордеонов, полнота, рейтинг с подсказками,
+// Конструктор резюме исполнителя: 11 блоков-аккордеонов, полнота (рейтинг резюме — только для системы, на экран не выводится),
 // «О себе» в диалоге с ИИ-помощником, подсказки навыков, видимость резюме для бизнеса.
 // Использует общие утилиты app.js: esc, api, render, toast, busy, routes.
 
@@ -35,7 +35,7 @@ const BLOCK_HINT = {
   format: 'Укажите, как хотите работать. До 25 лет мы в первую очередь предлагаем оплачиваемые стажировки.',
   experience: 'Подработка, практика, стажировка, волонтёрство — всё считается опытом.',
   cases: 'Кейс-чемпионаты и хакатоны хорошо показывают, как вы решаете задачи.',
-  achievements: 'Дипломы, сертификаты, награды. Приложите документ или фото — подтверждённые достижения весят в рейтинге больше. Файлы загружаются в разделе «Документы» вверху.',
+  achievements: 'Дипломы, сертификаты, награды. Приложите документ или фото — подтверждённые достижения заметнее для бизнеса. Файлы загружаются в разделе «Документы» вверху.',
   languages: 'Укажите хотя бы родной язык.',
 };
 
@@ -165,9 +165,8 @@ async function viewResume() {
 }
 
 function drawResume() {
-  const { resume: r, blocks, completeness: c, rating, profile } = RS.data;
+  const { resume: r, blocks, completeness: c, profile } = RS.data;
   const nextId = blocks.find((b) => !c.filled.includes(b.id))?.id || blocks[0].id;
-  const tips = rating.tips.map((t) => `<li><span>+${t.plus}</span>${esc(t.text)}</li>`).join('');
   render(`
   <div class="rs-page">
     <section class="rs-head card">
@@ -210,13 +209,6 @@ function drawResume() {
       </ol>
 
       <aside class="rs-side">
-        <section class="card rs-rating">
-          <div class="rs-score"><b>${rating.score}</b><span>/ 100</span></div>
-          <h3>Рейтинг резюме</h3>
-          <p class="muted small">Сравниваем ${rating.group === 'young' ? 'с молодыми специалистами до 25 лет' : 'с опытными специалистами'}. Чем выше рейтинг, тем выше вы в подборках для бизнеса.</p>
-          ${tips ? `<ul class="rs-tips">${tips}</ul>` : '<p class="small">Отличное резюме — так держать.</p>'}
-          <details class="rs-break"><summary>Из чего складывается</summary>${rating.breakdown.map((b) => `<div class="rs-bar"><span>${esc(b.title)}</span><b>${b.points} / ${b.max}</b><i style="--w:${Math.round((b.points / b.max) * 100)}%"></i></div>`).join('')}</details>
-        </section>
         <section class="card rs-vis">
           <h3>Кто видит резюме</h3>
           <label class="rs-switch"><input type="checkbox" id="visPublic"${r.visibility.public ? ' checked' : ''}><span>Показывать резюме всем бизнесам</span></label>

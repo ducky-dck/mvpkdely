@@ -132,3 +132,13 @@ test('API: загрузка PDF и Word, разбор, отмена, удале�
     assert.strictEqual(data.resume.files.length, 1);
   });
 });
+
+test('поправки к разбору: чемпионаты — в свой блок, тип по названию, единственный документ — источник', () => {
+  let n = 0;
+  const newId = (p) => `${p}-${String(++n).padStart(4, '0')}`;
+  const r = resume.blank({ id: 'u2', name: 'Анна', email: '' }, newId);
+  r.files = [{ id: 'file-0009', name: 'cv.pdf', status: 'text' }];
+  imp.merge(r, { achievements: [{ type: 'other', title: 'Призёр олимпиады «Я — профессионал»', year: 2025 }, { type: 'other', title: 'Changellenge Cup — полуфинал', year: 2025 }] }, {}, [{ fileId: 'file-0009' }], newId);
+  assert.deepStrictEqual(r.achievements.map((a) => [a.type, a.fileId]), [['olympiad', 'file-0009']]);
+  assert.deepStrictEqual(r.cases.map((c) => [c.title, c.place]), [['Changellenge Cup', 'полуфинал']]);
+});

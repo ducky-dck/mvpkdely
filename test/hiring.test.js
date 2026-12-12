@@ -9,6 +9,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kdelu-hiring-'));
 process.env.DATA_FILE = path.join(tmp, 'db.json');
 process.env.AI_MODE = 'demo';
 process.env.TRUST_PROXY = '1';
+process.env.DEMO_DATA = '1'; // подбору нужны демо-кандидаты
 
 const hiring = require('../lib/hiring');
 const talent = require('../lib/talent');

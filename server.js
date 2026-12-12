@@ -618,12 +618,13 @@ const userFilesDir = (userId) => path.join(FILES_DIR, userId.replace(/[^\w-]/g, 
 const filePath = (userId, f) => path.join(userFilesDir(userId), `${f.id}.${f.kind}`);
 
 route('POST', /^\/api\/resume\/files$/, async (req) => {
+  // тело читаем до проверок: если ответить раньше, соединение рвётся и nginx отдаёт 502
+  const buf = await readRaw(req, MAX_FILE);
   const db = store.get();
   const user = executorFrom(db, req);
   const r = resume.getOrCreate(db, user, store.newId);
   r.files = r.files || [];
   if (r.files.length >= MAX_FILES) throw new HttpError(400, `Можно загрузить не больше ${MAX_FILES} файлов — удалите лишние`);
-  const buf = await readRaw(req, MAX_FILE);
   if (!buf.length) throw new HttpError(400, 'Пустой файл');
   let name = 'документ';
   try {
