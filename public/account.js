@@ -61,22 +61,7 @@ async function viewFavorites() {
 // ---------- мои проекты ----------
 async function viewProjects() {
   if (state.user?.role === 'executor') return viewInvitations(); // отклики и приглашения
-  const [hire, ov] = await Promise.all([api('/hire'), api('/me/overview')]);
-  const count = (o) => hire.inbox.filter((i) => i.openingId === o.id).length;
-  render(`<div class="tl-page">
-    <section class="card"><h2>Вакансии и стажировки</h2>
-      ${hire.openings.length ? `<div class="tl-list">${hire.openings.map((o) => `<div class="tl-op">
-        <div><h4>${esc(o.title)}</h4><p class="muted small">${esc(openingMeta(o).join(' · '))} · откликов и приглашений: ${count(o)}</p></div>
-        <span class="tl-st ${o.status}">${o.status === 'published' ? 'Опубликована' : o.status === 'draft' ? 'Черновик' : 'Закрыта'}</span>
-      </div>`).join('')}</div>` : '<p class="muted">Пока нет. Опишите, кто вам нужен, в разделе <a href="#/hire">«Подбор специалистов»</a>.</p>'}
-    </section>
-    <section class="card"><h2>Пилоты</h2>
-      ${ov.pilots.length ? `<ul class="list">${ov.pilots.map((p) => `<li><a href="#/pilot/${esc(p.id)}"><b>${esc(p.title)}</b></a> <span class="small muted">${esc(p.executor?.name || '')} · ${rub(p.amount)} · ${esc(p.statusLabel || '')}</span></li>`).join('')}</ul>` : '<p class="muted">Пилотов пока нет. Начните с <a href="#/diagnostic">диагностики</a>.</p>'}
-    </section>
-    <section class="card"><h2>Диагностики</h2>
-      ${ov.diagnostics.length ? `<ul class="list">${ov.diagnostics.map((d) => `<li><a href="#/${d.hypothesis ? 'report' : 'diagnostic'}/${esc(d.id)}"><b>${esc(d.company)}</b></a> <span class="small muted">${esc(d.hypothesis || 'не завершена')}</span></li>`).join('')}</ul>` : '<p class="muted">Диагностик пока нет.</p>'}
-    </section>
-  </div>`);
+  return viewProjectsList(); // у бизнеса — раздел «Проекты»
 }
 
 // ---------- настройки ----------

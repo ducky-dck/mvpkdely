@@ -145,7 +145,7 @@ async function asConfirm(ok) {
 // Показываем помощника в кабинете бизнеса и исполнителя; на лендинге и страницах входа — нет.
 function assistantSync() {
   const section = (location.hash.replace(/^#\/?/, '').split('/')[0] || '').trim();
-  const show = Boolean(state.user) && ['executor', 'business'].includes(state.user.role) && !['', 'home', 'login', 'register', 'verify', 'forgot', 'reset'].includes(section);
+  const show = Boolean(state.user) && ['executor', 'business'].includes(state.user.role) && !['', 'home', 'login', 'register', 'verify', 'forgot', 'reset', 'diagnostic'].includes(section);
   if (show) asMount();
   const root = document.getElementById('assistant');
   if (root) root.hidden = !show;

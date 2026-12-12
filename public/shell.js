@@ -37,6 +37,7 @@ const NAV = [
     items: [
       { id: 'cabinet', label: 'Обзор', href: '#/cabinet', icon: 'grid' },
       { id: 'diagnostic', label: 'Диагностика', href: '#/diagnostic', icon: 'chat', only: 'business' },
+      { id: 'projects', label: 'Проекты', href: '#/projects', icon: 'folder', only: 'business' },
       { id: 'compare', label: 'Сверка поставки', href: '#/compare', icon: 'compare', only: 'business' },
       { id: 'pilots', label: 'Пилоты', href: '#/pilots', icon: 'rocket', only: 'business' },
       { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users', only: 'business' },
@@ -58,14 +59,6 @@ const NAV = [
     only: 'business',
     items: [{ id: 'hire', label: 'Подбор специалистов', href: '#/hire', icon: 'users' }],
   },
-  {
-    id: 'demo',
-    title: 'Проект',
-    items: [
-      { id: 'home', label: 'Главная страница', href: '#/home', icon: 'home' },
-      { id: 'about', label: 'О проекте', href: '/about.html', icon: 'info' },
-    ],
-  },
 ];
 
 const TITLES = {
@@ -82,7 +75,8 @@ const TITLES = {
   invitations: 'Приглашения',
   hire: 'Подбор специалистов',
   favorites: 'Избранное',
-  projects: 'Мои проекты',
+  projects: 'Проекты',
+  project: 'Проект',
   settings: 'Настройки',
   cases: 'Учебник кейсов',
   home: 'Главная страница',
@@ -99,7 +93,7 @@ function activeNavId(path) {
   const parts = path.split('/').filter(Boolean);
   const [a, b] = parts;
   if (!a) return 'cabinet';
-  return { setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' }[a] || a;
+  return { project: 'projects', setup: 'diagnostic', report: 'diagnostic', onepager: 'diagnostic', match: 'executors', executor: 'executors', pilot: 'pilots' }[a] || a;
 }
 
 function firstName(u) {
@@ -425,7 +419,7 @@ function applyShell() {
 
 // Хук роутера app.js: вошедшего с главной ведём в кабинет (лендинг — по «Главная страница»).
 // Разделы по ролям: бизнес-инструменты исполнителю не нужны, а резюме и отклики — бизнесу.
-const BUSINESS_ONLY = new Set(['diagnostic', 'report', 'onepager', 'match', 'setup', 'compare', 'pilots', 'pilot', 'executors', 'executor', 'agents', 'hire']);
+const BUSINESS_ONLY = new Set(['project', 'diagnostic', 'report', 'onepager', 'match', 'setup', 'compare', 'pilots', 'pilot', 'executors', 'executor', 'agents', 'hire']);
 const EXECUTOR_ONLY = new Set(['resume', 'openings', 'invitations']);
 
 function shellBeforeRoute(path) {

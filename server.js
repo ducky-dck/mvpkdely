@@ -18,6 +18,7 @@ const youth = require('./lib/youth');
 const docs = require('./lib/docs');
 const resumeImport = require('./lib/resume-import');
 const assistant = require('./lib/assistant');
+const projects = require('./lib/projects');
 const mailer = require('./lib/mailer');
 const { codeMail } = require('./lib/mail-templates');
 
@@ -530,7 +531,7 @@ route('POST', /^\/api\/resume\/ai\/skills$/, async (req) => {
 const FILES_DIR = path.join(path.dirname(config.dataFile), 'files');
 const MAX_FILE = 10 * 1024 * 1024;
 const MAX_FILES = 10;
-const FILE_MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', txt: 'text/plain; charset=utf-8', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const FILE_MIME = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', txt: 'text/plain; charset=utf-8', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 function readRaw(req, limit) {
   return new Promise((resolve, reject) => {
@@ -646,6 +647,182 @@ route('POST', /^\/api\/resume\/import\/undo$/, async (req) => {
   resumeImport.undo(r);
   store.save();
   return resume.view(r, user);
+});
+
+// ---------- проекты бизнеса и диагностика в виде чата ----------
+function ownerFrom(db, req) {
+  const user = auth.userFromRequest(db, req);
+  if (!user) throw new HttpError(401, 'Войдите в кабинет');
+  if (user.role !== 'business') throw new HttpError(403, 'Проекты и диагностика — для бизнеса');
+  projects.ensure(db);
+  return user;
+}
+const readUserFile = (user) => (f) => {
+  const p = filePath(user.id, f);
+  return fs.existsSync(p) ? docs.extract(fs.readFileSync(p), f.name).text : '';
+};
+function chatFor(db, user) {
+  return projects.chatOf(db, user) || projects.newChat(db, user, store.newId);
+}
+function myProject(db, user, id) {
+  const p = db.projects.find((x) => x.id === id && x.ownerId === user.id);
+  if (!p) throw new HttpError(404, 'Проект не найден');
+  return p;
+}
+
+route('GET', /^\/api\/project-chat$/, async (req) => {
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const c = chatFor(db, user);
+  store.save();
+  return projects.publicChat(c);
+});
+
+route('POST', /^\/api\/project-chat\/new$/, async (req) => {
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const c = projects.newChat(db, user, store.newId);
+  store.save();
+  return projects.publicChat(c);
+});
+
+// Документы любого формата: текст читаем из PDF, Word, Excel, PowerPoint, TXT/CSV; остальное — просто прикладываем
+route('POST', /^\/api\/project-chat\/files$/, async (req) => {
+  const buf = await readRaw(req, MAX_FILE);
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const c = chatFor(db, user);
+  if (c.files.length >= MAX_FILES) throw new HttpError(400, `Не больше ${MAX_FILES} файлов в одном разговоре`);
+  if (!buf.length) throw new HttpError(400, 'Пустой файл');
+  let name = 'документ';
+  try {
+    name = decodeURIComponent(String(req.headers['x-file-name'] || 'документ')).replace(/[\\/\r\n]/g, ' ').slice(0, 120);
+  } catch {
+    /* оставляем «документ» */
+  }
+  const ex = docs.extract(buf, name);
+  const kind = FILE_MIME[ex.kind] ? ex.kind : 'bin';
+  const f = {
+    id: store.newId('file'),
+    name,
+    kind,
+    size: buf.length,
+    status: ex.text ? 'text' : 'stored',
+    note: ex.text ? '' : ex.image ? 'фото сохранено, текст с изображений пока не читаем' : ex.error || 'файл сохранён, содержимое не читаем',
+    uploadedAt: new Date().toISOString(),
+  };
+  fs.mkdirSync(userFilesDir(user.id), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(filePath(user.id, f), buf, { mode: 0o600 });
+  c.files.push(f);
+  store.save();
+  return projects.publicChat(c);
+});
+
+route('DELETE', /^\/api\/project-chat\/files\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const c = chatFor(db, user);
+  const f = c.files.find((x) => x.id === id && !x.sent);
+  if (!f) throw new HttpError(404, 'Файл не найден или уже отправлен');
+  fs.rmSync(filePath(user.id, f), { force: true });
+  c.files = c.files.filter((x) => x.id !== id);
+  store.save();
+  return projects.publicChat(c);
+});
+
+route('POST', /^\/api\/project-chat\/message$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const c = chatFor(db, user);
+  await projects.chatTurn(db, user, c, body.text, store.newId, readUserFile(user));
+  store.save();
+  return projects.publicChat(c);
+});
+
+// Анкета вместо свободного описания
+route('POST', /^\/api\/projects\/form$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const p = await projects.fromForm(db, user, body, store.newId);
+  const c = chatFor(db, user);
+  c.log.push({ role: 'user', text: 'Заполнил анкету' });
+  c.log.push({ role: 'assistant', text: 'Спасибо! Составил карточку проекта по анкете — проверьте её и дополните цифры.' });
+  c.log.push({ role: 'project', projectId: p.id, title: p.title });
+  c.projectId = c.projectId || p.id;
+  store.save();
+  return { project: p, chat: projects.publicChat(c) };
+});
+
+route('GET', /^\/api\/projects$/, async (req) => {
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  return { projects: db.projects.filter((p) => p.ownerId === user.id).reverse(), statuses: projects.STATUS, industries: projects.INDUSTRIES, tags: projects.TAGS };
+});
+
+// Проект вручную
+route('POST', /^\/api\/projects$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const p = projects.create(db, user, body, store.newId, { source: 'manual' });
+  store.save();
+  return { project: p };
+});
+
+route('GET', /^\/api\/projects\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const p = myProject(db, user, id);
+  return { project: p, statuses: projects.STATUS, industries: projects.INDUSTRIES, tags: projects.TAGS, pilot: p.pilotId ? pilotView(db, db.pilots.find((x) => x.id === p.pilotId) || {}) : null };
+});
+
+route('PUT', /^\/api\/projects\/([\w-]+)$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const p = projects.update(myProject(db, user, id), body);
+  if (!p.title) throw new HttpError(400, 'Укажите название проекта');
+  store.save();
+  return { project: p };
+});
+
+route('DELETE', /^\/api\/projects\/([\w-]+)$/, async (req, [id]) => {
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  myProject(db, user, id);
+  db.projects = db.projects.filter((x) => x.id !== id);
+  store.save();
+  return { deleted: true };
+});
+
+route('GET', /^\/api\/projects\/([\w-]+)\/match$/, async (req, [id]) => {
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const p = myProject(db, user, id);
+  return { matches: projects.matchExecutors(db, p).map((m) => ({ ...m, executor: executorView(db, m.executor) })) };
+});
+
+// Пилот из проекта: исполнитель, бюджет, срок и KPI — из карточки
+route('POST', /^\/api\/projects\/([\w-]+)\/pilot$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = ownerFrom(db, req);
+  const p = myProject(db, user, id);
+  if (p.pilotId) throw new HttpError(409, 'По проекту уже запущен пилот');
+  const executor = db.executors.find((e) => e.id === body.executorId);
+  const kpis = p.kpis.filter((k) => k.baseline !== null && k.target !== null).map((k) => ({ name: k.name, unit: k.unit, baseline: k.baseline, target: k.target }));
+  if (!kpis.length) throw new HttpError(400, 'Добавьте в проект хотя бы один KPI с числами «сейчас» и «цель»');
+  const pilot = pilots.createPilot(db, store.newId, { diagnostic: null, executor, amount: p.budget, durationDays: p.durationDays || 30, kpis, title: p.title });
+  pilot.ownerId = user.id;
+  pilot.clientName = p.company || user.company || 'Компания';
+  pilot.projectId = p.id;
+  p.pilotId = pilot.id;
+  p.status = 'pilot';
+  p.updatedAt = new Date().toISOString();
+  store.save();
+  return { pilot: pilotView(db, pilot) };
 });
 
 // ---------- помощник: чат с GigaChat, который выполняет действия на сайте ----------
@@ -808,6 +985,8 @@ route('POST', /^\/api\/me\/delete$/, async (req, _m, res) => {
   db.invitations = (db.invitations || []).filter((i) => i.businessId !== user.id && !myResumes.has(i.resumeId) && !myOpenings.has(i.openingId));
   db.favorites = (db.favorites || []).filter((f) => f.userId !== user.id && !myResumes.has(f.id) && !myOpenings.has(f.id));
   db.assistantChats = (db.assistantChats || []).filter((c) => c.userId !== user.id);
+  db.projects = (db.projects || []).filter((p) => p.ownerId !== user.id);
+  db.projectChats = (db.projectChats || []).filter((c) => c.userId !== user.id);
   if (/^usr-[\w-]+$/.test(user.id)) fs.rmSync(userFilesDir(user.id), { recursive: true, force: true });
   store.save();
   res.setHeader('Set-Cookie', auth.clearCookie(req));
