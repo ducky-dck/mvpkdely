@@ -43,7 +43,7 @@ function authShell(title, inner) {
       ${inner}
     </section>
     <footer class="authx-foot">
-      <span>© К делу, 2026 · <a href="/offer.html">Оферта</a> · <a href="/privacy.html">Конфиденциальность</a></span>
+      <span>© К делу, 2026 · <a href="/offer.html">Оферта</a> · <a href="/privacy.html">Политика ПД</a> · <a href="/consent.html">Согласие на обработку ПД</a></span>
     </footer>
   </div>`;
 }
@@ -281,8 +281,10 @@ function viewAuth(mode) {
         <div class="field"><label for="email">Почта</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="name@example.com"></div>
         ${isLogin ? passField('password', 'current-password', 'Введите пароль', canReset ? 'forgot' : '') : passField('password', 'new-password', 'Придумайте пароль', 'rules').replace('>Новый пароль<', '>Пароль<')}
         ${isLogin ? '' : `
+        <label class="check"><input type="checkbox" id="offer" name="offer">
+          <span>Принимаю <a href="/offer.html" target="_blank" rel="noopener">оферту</a> и ознакомлен(а) с <a href="/privacy.html" target="_blank" rel="noopener">политикой обработки персональных данных</a>.</span></label>
         <label class="check"><input type="checkbox" id="consent" name="consent">
-          <span>Принимаю <a href="/offer.html" target="_blank" rel="noopener">оферту</a> и даю согласие на обработку персональных данных по <a href="/privacy.html" target="_blank" rel="noopener">политике конфиденциальности</a> (152-ФЗ).</span></label>`}
+          <span>Даю <a href="/consent.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a> (152-ФЗ).</span></label>`}
         <p class="form-error" id="authError" role="alert" hidden></p>
         <button class="btn authx-submit auth-submit" type="submit">${isLogin ? 'Войти' : 'Зарегистрироваться'}</button>
       </form>
@@ -308,13 +310,14 @@ function viewAuth(mode) {
     if (!isLogin && !region.value()) return fail('Выберите регион из подсказок', 'region');
     if (!/^\S+@\S+\.\S{2,}$/.test(String(f.email || '').trim())) return fail('Проверьте адрес почты', 'email');
     if (!f.password) return fail('Введите пароль', 'password');
+    if (!isLogin && !document.getElementById('offer').checked) return fail('Нужно принять оферту', 'offer');
     if (!isLogin && !document.getElementById('consent').checked) return fail('Нужно согласие на обработку персональных данных', 'consent');
     const btn = form.querySelector('.auth-submit');
     busy(btn, true, isLogin ? 'Входим…' : 'Создаём кабинет…');
     try {
       const body = isLogin
         ? { email: f.email, password: f.password, ...(f.totpCode ? { totpCode: f.totpCode } : {}) }
-        : { name: f.name, company: f.company, ...region.value(), email: f.email, password: f.password, role: f.role, ...(f.role === 'executor' ? { birthDate: f.birthDate } : {}), consent: true };
+        : { name: f.name, company: f.company, ...region.value(), email: f.email, password: f.password, role: f.role, ...(f.role === 'executor' ? { birthDate: f.birthDate } : {}), consent: true, offer: true };
       const r = await api(isLogin ? '/auth/login' : '/auth/register', { method: 'POST', body });
       if (r.needVerify) return goVerify(r.email);
       afterSignIn(r.user, isLogin ? `Здравствуйте, ${r.user.name}!` : 'Кабинет создан');

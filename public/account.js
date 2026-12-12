@@ -94,6 +94,14 @@ async function viewSettings() {
       </form>
     </section>
     <section class="card" id="st2fa"><h2>Безопасность</h2><div id="st2faBody"><p class="muted small">Загружаю…</p></div></section>
+    <section class="card"><h2>Документы и согласия</h2>
+      <ul class="st-docs">
+        <li><a href="/offer.html" target="_blank" rel="noopener">Оферта</a>${user.offerAt ? ` <span class="muted small">принята ${esc(fmtDateTime(user.offerAt))}</span>` : ''}</li>
+        <li><a href="/privacy.html" target="_blank" rel="noopener">Политика обработки персональных данных</a></li>
+        <li><a href="/consent.html" target="_blank" rel="noopener">Согласие на обработку персональных данных</a>${user.consentAt ? ` <span class="muted small">дано ${esc(fmtDateTime(user.consentAt))}</span>` : ''}</li>
+      </ul>
+      <p class="muted small">Отозвать согласие можно удалением аккаунта ниже — данные удаляются сразу.</p>
+    </section>
     <section class="card st-danger"><h2>Удалить аккаунт</h2>
       <p class="muted small">Удалим аккаунт и все ваши данные: ${isExec ? 'резюме, загруженные документы, отклики и приглашения' : 'анкету компании, вакансии, приглашения'}, избранное и переписку с помощником. Отменить нельзя.</p>
       <form id="stDelete" class="tl-row" novalidate><input name="password" type="password" autocomplete="current-password" placeholder="Пароль для подтверждения" style="max-width:280px"><button class="btn danger-btn" type="submit">Удалить аккаунт</button></form>
@@ -160,6 +168,8 @@ async function viewSettings() {
     }
   };
 }
+
+const fmtDateTime = (iso) => new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 // ---------- двухфакторная защита ----------
 async function drawTwoFactor() {

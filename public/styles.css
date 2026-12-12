@@ -1046,3 +1046,6 @@ body.as-open .as-fab { display: none; }
 .st-code { max-width: 160px; font-size: 1.2rem !important; letter-spacing: .3em; text-align: center; }
 .st-on { color: var(--ok); }
 @media (max-width: 640px) { .st-2fa { grid-template-columns: 1fr; } .st-qr svg { margin: 0 auto; } }
+
+/* --- документы в настройках --- */
+.st-docs { margin: .2rem 0 .6rem; padding-left: 1.1rem; display: grid; gap: .35rem; }

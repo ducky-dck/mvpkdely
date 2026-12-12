@@ -144,6 +144,7 @@ function buildSidebar() {
     </label>
     <nav class="sb-nav" id="sbNav">${groups}<p class="sb-empty" hidden>Ничего не нашлось</p></nav>
     <div class="sb-foot">
+      <p class="sb-legal"><a href="/offer.html" target="_blank" rel="noopener">Оферта</a> · <a href="/privacy.html" target="_blank" rel="noopener">Политика ПД</a> · <a href="/consent.html" target="_blank" rel="noopener">Согласие</a></p>
       <div class="sb-menu" id="sbMenu" role="menu" hidden>
         <a role="menuitem" class="sb-menu-item" href="#/cabinet">${icon('home', 16)}Главная</a>
         ${u.role === 'executor' ? `<a role="menuitem" class="sb-menu-item" href="#/projects">${icon('folder', 16)}Мои проекты</a>` : ''}
