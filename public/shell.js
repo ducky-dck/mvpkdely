@@ -148,10 +148,7 @@ function buildSidebar() {
     <div class="sb-foot">
       <p class="sb-legal"><a href="/offer.html" target="_blank" rel="noopener">Оферта</a> · <a href="/privacy.html" target="_blank" rel="noopener">Политика ПД</a> · <a href="/consent.html" target="_blank" rel="noopener">Согласие</a></p>
       <div class="sb-menu" id="sbMenu" role="menu" hidden>
-        <a role="menuitem" class="sb-menu-item" href="#/cabinet">${icon('home', 16)}Главная</a>
         ${u.role === 'executor' ? `<a role="menuitem" class="sb-menu-item" href="#/projects">${icon('folder', 16)}Мои проекты</a>` : ''}
-        <a role="menuitem" class="sb-menu-item" href="#/assistant">${icon('chat', 16)}Помощник</a>
-        <a role="menuitem" class="sb-menu-item" href="#/favorites">${icon('star', 16)}Избранное</a>
         ${u.role === 'executor'
           ? `<a role="menuitem" class="sb-menu-item" href="#/resume">${icon('filecheck', 16)}Резюме</a>`
           : `<a role="menuitem" class="sb-menu-item" href="#/hire">${icon('filecheck', 16)}Анкета компании</a>`}
