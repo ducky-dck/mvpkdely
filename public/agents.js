@@ -1,5 +1,5 @@
 'use strict';
-// Агенты: экран «Мои агенты», маркетплейс, куратор пилота, агент масштабирования, помощник бухгалтера.
+// Агенты: экран «Агенты» (этапы, подписки, инструменты), куратор пилота, агент масштабирования, помощник бухгалтера.
 // Использует общие утилиты из app.js (esc, rub, api, render, toast, busy, routes).
 
 const sourceBadge = (src) =>
@@ -7,68 +7,79 @@ const sourceBadge = (src) =>
     ? '<span class="badge ok" title="Текст сформулирован GigaChat">GigaChat</span>'
     : '<span class="badge warn" title="GigaChat недоступен или не настроен — агент ответил по правилам">офлайн-режим</span>';
 
-function agentCard(a, extra = '') {
-  const list = (arr) => (arr || []).map((x) => `<li>${esc(x)}</li>`).join('');
-  return `<div class="card agent-card">
-    <div class="row"><b>${esc(a.name)}</b><span class="spacer"></span>
-      ${a.kind === 'market' ? `<span class="badge">${a.priceMonth ? `${rub(a.priceMonth)}/мес` : 'бесплатно'}</span>` : a.connected ? '<span class="badge ok">активен</span>' : ''}
-    </div>
-    <div class="small muted">${a.kind === 'market' ? `Автор: ${esc(a.executorName || '')}` : 'Агент платформы «К делу»'}</div>
-    <p class="small" style="margin:.4rem 0">${esc(a.role)}</p>
-    <details class="small"><summary>Шаблон агента: что видит, что умеет, KPI</summary>
-      <b>Видит</b><ul class="clean">${list(a.sees)}</ul>
-      <b>Умеет</b><ul class="clean">${list(a.can)}</ul>
-      <b>Оценивается по KPI</b><ul class="clean">${list(a.kpi)}</ul>
-      <b>Решает человек:</b> ${esc(a.human || '')}
-      ${a.ai ? `<p class="muted" style="margin-top:.4rem">${esc(a.ai)}</p>` : ''}
-    </details>
-    ${extra}
-  </div>`;
-}
+// Страница «Агенты» по макету «ЛИСТ АГЕНТЫ.svg»: этапы списком, агенты по подписке, инструменты.
+const ARROW = '<svg class="ag-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const STAGE_TEXT = {
+  diagnostic: ['Помогает найти, что стоит автоматизировать, и описать задачу.', 'Пройти диагностику', '#/diagnostic'],
+  pilot: ['Следит за сроками и метриками тестового запуска.', 'Открыть пилоты', '#/pilots'],
+  scaling: ['Считает эффект пилота и предлагает, что внедрить дальше.', 'Принятые пилоты', '#/pilots'],
+};
+
+// Короткие описания агентов исполнителей для карточек; для новых агентов — их собственное описание.
+const MARKET_BLURB = {
+  'mkt-autoorder': 'Готовит заказ по прогнозу спроса. Управляющий подтверждает.',
+  'mkt-invoice': 'Сверяет накладные с заказом и готовит претензии. Управляющий подтверждает.',
+  'mkt-admin': 'Отвечает в WhatsApp и Telegram, записывает клиентов в CRM.',
+  'mkt-reviews': 'Готовит ответы для карт и соцсетей. Публикация после подтверждения.',
+};
 
 async function viewAgents() {
   const data = await api('/agents');
-  const byStage = (stage) => data.builtin.filter((a) => a.stage === stage);
-  const stageLinks = {
-    'agent-diagnost': `<a class="btn secondary" href="#/diagnostic">Пройти диагностику</a>`,
-    'agent-curator': `<a class="btn secondary" href="#/pilots">Открыть пилоты (${data.stats.activePilots} в работе)</a>`,
-    'agent-scaling': `<a class="btn secondary" href="#/pilots">Принятые пилоты: ${data.stats.acceptedPilots}</a>`,
-    'agent-accountant': `<a class="btn sun" href="#/agents/accountant">Открыть помощника бухгалтера</a>`,
-  };
-  const card = (a) => agentCard(a, `<div class="row">${stageLinks[a.id] || ''}</div>`);
+  const stages = ['diagnostic', 'pilot', 'scaling'].map((id, i) => {
+    const [text, link, href] = STAGE_TEXT[id];
+    const name = data.stages.find((x) => x.id === id)?.name || '';
+    return `<li class="ag-stage${i === 0 ? ' is-first' : ''}">
+      <span class="ag-num" aria-hidden="true">${i + 1}</span>
+      <div class="ag-stage-body"><h3>${esc(name)}</h3><p>${esc(text)}</p></div>
+      <a class="ag-link" href="${href}">${esc(link)}${ARROW}</a>
+    </li>`;
+  });
+
+  const market = data.market
+    .map(
+      (a) => `<article class="ag-card">
+      <h3>${esc(a.name)}</h3>
+      <div class="ag-author">${esc(a.executorName || '')}</div>
+      <p class="ag-text">${esc(MARKET_BLURB[a.id] || a.role || '')}</p>
+      <div class="ag-foot">
+        ${
+          a.connected
+            ? `<span class="ag-on">Подключён</span><button type="button" class="ag-link ag-btn" data-disconnect="${a.id}">Отключить</button>`
+            : `<button type="button" class="ag-link ag-btn" data-connect="${a.id}">Подключить${ARROW}</button>`
+        }
+        <span class="ag-price">${rub(a.priceMonth)}/мес</span>
+      </div>
+    </article>`
+    )
+    .join('');
+
   render(`
-  <div class="row"><h1 style="margin:0">Мои агенты</h1></div>
-  <p class="muted">Агенты сопровождают бизнес на каждой стадии. Агент — это шаблон: роль, данные, которые он видит, что умеет, по какому KPI его оценивают и где решение остаётся за человеком.</p>
+  <div class="ag-page">
+    <h1 class="ag-title">Агенты</h1>
+    <ol class="ag-stages" aria-label="Этапы">${stages.join('')}</ol>
 
-  <div class="stage-flow" aria-label="Стадии">
-    ${['diagnostic', 'pilot', 'scaling']
-      .map((st, i) => `<div class="stage-col"><div class="stage-head"><span class="stage-num">${i + 1}</span>${esc(data.stages.find((s) => s.id === st).name)}</div>${byStage(st).map(card).join('')}</div>`)
-      .join('')}
-  </div>
+    <section class="ag-section" aria-labelledby="agSub">
+      <h2 id="agSub">По подписке</h2>
+      <div class="ag-grid ag-grid-3">${market || '<p class="muted">Исполнители ещё не опубликовали агентов.</p>'}</div>
+    </section>
 
-  <section class="section">
-    <h2>Готовые инструменты</h2>
-    <div class="card row"><div><h3>Сверка поставки</h3><p class="small">Сопоставляет заказ с накладной и готовит письмо по спорным позициям.</p></div>
-      <span class="spacer"></span><a class="btn" href="#/compare">Открыть сверку</a></div>
-    <div class="grid grid-2" style="margin-top:1rem">${byStage('function').map(card).join('')}</div>
-  </section>
-
-  <section class="section">
-    <h2>Маркетплейс агентов исполнителей</h2>
-    <p class="muted small">Исполнители публикуют своих агентов как продукт по подписке.</p>
-    <div class="grid grid-2" id="market">${data.market
-      .map((a) =>
-        agentCard(
-          a,
-          `<div class="row">${
-            a.connected
-              ? `<span class="badge ok">подключён</span><button class="btn ghost" data-disconnect="${a.id}">Отключить</button>`
-              : `<button class="btn" data-connect="${a.id}">Подключить за ${rub(a.priceMonth)}/мес</button>`
-          }<a class="btn ghost" href="#/executor/${a.executorId}">Исполнитель</a></div>`
-        )
-      )
-      .join('')}</div>
-  </section>`);
+    <section class="ag-section" aria-labelledby="agTools">
+      <h2 id="agTools">Инструменты</h2>
+      <div class="ag-grid ag-grid-2">
+        <article class="ag-card ag-tool">
+          <h3>Сверка поставки</h3>
+          <p class="ag-text">Сравнивает заказ с накладной и находит расхождения.</p>
+          <a class="ag-link" href="#/compare">Открыть сверку${ARROW}</a>
+        </article>
+        <article class="ag-card ag-tool">
+          <h3>Помощник бухгалтера</h3>
+          <p class="ag-text">Разбирает выписки и готовит черновики отчётов.</p>
+          <a class="ag-link" href="#/agents/accountant">Открыть помощника${ARROW}</a>
+        </article>
+      </div>
+    </section>
+  </div>`);
   document.querySelectorAll('[data-connect],[data-disconnect]').forEach(
     (b) =>
       (b.onclick = async () => {
@@ -90,7 +101,7 @@ async function viewAgents() {
 
 async function viewAccountant() {
   render(`
-  <a class="btn ghost" href="#/agents">← Мои агенты</a>
+  <a class="btn ghost" href="#/agents">← Агенты</a>
   <div class="row"><h1 style="margin:0">Помощник бухгалтера</h1></div>
   <p class="muted">Разносит банковскую выписку по статьям, считает налог УСН, напоминает о сроках и готовит черновики платёжек и отчётов.</p>
   <div class="banner warn-banner">Черновик. Проверьте и подпишите — агент ничего не отправляет ни в банк, ни в налоговую.</div>

@@ -245,6 +245,44 @@ details summary { cursor: pointer; font-weight: 600; padding: .3rem 0; }
 .stage-num { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--sun); display: grid; place-items: center; font-size: .85rem; }
 .stage-col + .stage-col .stage-head::before { content: "→"; color: var(--muted); margin-right: .2rem; }
 .agent-card details { margin: .2rem 0 .6rem; }
+
+/* --- страница «Агенты» по макету «ЛИСТ АГЕНТЫ.svg» --- */
+.ag-page { --ag-card: #f1f4f6; --ag-line: #eff1f3; }
+.ag-title { font-size: clamp(2.2rem, 4.2vw, 3rem); font-weight: 800; letter-spacing: -.015em; margin: .2rem 0 1.4rem; }
+.ag-stages { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ag-line); }
+.ag-stage { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 1.25rem; padding: 1.05rem 0; border-bottom: 2px solid var(--ag-line); }
+.ag-num { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ag-card); font-size: .8rem; font-weight: 700; }
+.ag-stage.is-first .ag-num { background: var(--accent); }
+.ag-stage h3 { margin: 0 0 .15rem; font-size: 1.1rem; font-weight: 700; }
+.ag-stage p { margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.4; }
+.ag-link { display: inline-flex; align-items: center; gap: .55rem; padding: .4rem 0; border: 0; background: none; font: inherit; font-size: .92rem; font-weight: 700; color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.ag-arrow { flex: none; color: var(--muted); transition: transform .15s; }
+.ag-link:hover .ag-arrow { transform: translateX(3px); color: var(--ink); }
+.ag-link:focus-visible { outline: 3px solid rgba(134, 200, 255, .75); outline-offset: 2px; border-radius: 6px; }
+.ag-section { margin-top: 2.6rem; }
+.ag-section h2 { font-size: 1.55rem; font-weight: 700; margin: 0 0 1.1rem; }
+.ag-grid { display: grid; gap: 1.5rem; }
+.ag-grid-3 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.ag-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ag-card { display: flex; flex-direction: column; padding: 1.5rem 1.5rem 1.25rem; background: var(--ag-card); border-radius: 18px; }
+.ag-card h3 { margin: 0 0 .3rem; font-size: 1.25rem; font-weight: 700; }
+.ag-tool h3 { font-size: 1.4rem; margin-bottom: .5rem; }
+.ag-author { color: var(--muted); font-size: .92rem; margin-bottom: .9rem; }
+.ag-text { margin: 0 0 1.1rem; color: var(--muted); font-size: .92rem; line-height: 1.5; }
+.ag-tool .ag-link { margin-top: auto; align-self: flex-start; }
+.ag-foot { margin-top: auto; display: flex; align-items: center; gap: .9rem; }
+.ag-price { margin-left: auto; font-weight: 700; font-size: .95rem; white-space: nowrap; }
+.ag-on { font-size: .85rem; font-weight: 700; color: var(--ok); }
+.ag-on + .ag-btn { font-weight: 600; color: var(--muted); }
+.ag-btn:disabled { opacity: .6; cursor: default; }
+@media (max-width: 760px) {
+  .ag-title { margin-bottom: 1rem; }
+  .ag-stage { grid-template-columns: 34px 1fr; gap: .4rem 1rem; padding: .95rem 0; }
+  .ag-stage .ag-link { grid-column: 2; justify-self: start; }
+  .ag-grid-2 { grid-template-columns: 1fr; }
+  .ag-grid { gap: 1rem; }
+  .ag-section { margin-top: 2rem; }
+}
 .agent-panel { border-left: 4px solid var(--accent); }
 .warn-banner { background: #fdf0d3; color: #8a5a00; }
 .draft { border-style: dashed; }
@@ -512,6 +550,12 @@ body.is-landing #app.container { padding-bottom: 1.2rem; }
 }
 
 /* --- «переливание» синих фонов: цвет и блики меняются на месте, картинка не сдвигается --- */
+/* для фона входа: переливание только яркостью, цвет как на макете */
+@keyframes kd-iridesce-soft {
+  0% { filter: saturate(1) brightness(1); }
+  50% { filter: saturate(1.1) brightness(1.05); }
+  100% { filter: saturate(1.04) brightness(.98); }
+}
 @keyframes kd-iridesce {
   0% { filter: saturate(1) brightness(1) hue-rotate(0deg); }
   50% { filter: saturate(1.28) brightness(1.08) hue-rotate(-12deg); }
@@ -530,11 +574,10 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
 .authx-bg { position: fixed; inset: 0; z-index: -2; overflow: hidden; }
 .authx-bg::before {
   content: ""; position: absolute; inset: 0; z-index: -2;
-  background: url(/img/band-bg.jpg) center / cover no-repeat;
-  background-image: image-set(url(/img/band-bg.webp) type("image/webp"), url(/img/band-bg.jpg) type("image/jpeg"));
-  animation: kd-iridesce 12s ease-in-out infinite alternate; will-change: filter;
+  background: url(/img/auth-bg.jpg) center top / cover no-repeat;
+  background-image: image-set(url(/img/auth-bg.webp) type("image/webp"), url(/img/auth-bg.jpg) type("image/jpeg"));
+  animation: kd-iridesce-soft 12s ease-in-out infinite alternate; will-change: filter;
 }
-.authx-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.82) 0%, rgba(255,255,255,0) 100%); }
 .authx-top { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 18px max(0px, calc((100% - 1248px) / 2)) 0 max(0px, calc((100% - 1248px) / 2 - 78px)); }
 .authx-logo img { display: block; height: 66px; width: auto; }
 .authx-link, .authx-foot a { color: var(--muted); font-size: .95rem; text-decoration: none; padding: .6rem 0; }
@@ -598,7 +641,7 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
   .authx-link { font-size: .85rem; }
   .authx-card { margin: 1.4rem auto 1.6rem; padding: 1.8rem 1.2rem 1.5rem; border-radius: 20px; }
   .authx-card h1 { font-size: 1.75rem; margin-bottom: 1.3rem; }
-  .authx-bg::before { background-image: url(/img/band-bg.jpg); background-image: image-set(url(/img/band-bg-sm.webp) type("image/webp"), url(/img/band-bg.jpg) type("image/jpeg")); }
+  .authx-bg::before { background-image: url(/img/auth-bg.jpg); background-image: image-set(url(/img/auth-bg-sm.webp) type("image/webp"), url(/img/auth-bg.jpg) type("image/jpeg")); }
   .authx-foot { padding: 0 .25rem max(12px, env(safe-area-inset-bottom)); }
   .authx-foot span, .authx-foot a { font-size: .8rem; }
 }

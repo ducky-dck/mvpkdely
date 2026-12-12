@@ -42,7 +42,7 @@ const NAV = [
     id: 'agents',
     title: 'Агенты',
     items: [
-      { id: 'agents', label: 'Мои агенты', href: '#/agents', icon: 'sparkles' },
+      { id: 'agents', label: 'Все агенты', href: '#/agents', icon: 'sparkles' },
       { id: 'accountant', label: 'Помощник бухгалтера', href: '#/agents/accountant', icon: 'calc' },
     ],
   },
@@ -66,7 +66,7 @@ const TITLES = {
   executor: 'Исполнитель',
   pilots: 'Пилоты',
   pilot: 'Пилот',
-  agents: 'Мои агенты',
+  agents: 'Агенты',
   home: 'Главная страница',
   compare: 'Сверка поставки',
   setup: 'Подготовка данных',

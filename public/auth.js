@@ -484,7 +484,7 @@ async function viewCabinet() {
     <div class="card soft section">
       <div class="row"><div><h3 style="margin:0">Агенты</h3>
         <p class="muted small" style="margin:.3rem 0 0">Куратор пилота, агент масштабирования и помощник бухгалтера работают с данными вашего кабинета.</p></div>
-        <span class="spacer"></span><a class="btn secondary" href="#/agents">Мои агенты</a></div>
+        <span class="spacer"></span><a class="btn secondary" href="#/agents">Агенты</a></div>
     </div>` : `
     <div class="how section">
       <p class="eyebrow">Как начать получать пилоты</p>
