@@ -1289,3 +1289,20 @@ html[data-theme="dark"] .calc-chip input:checked + span { border-color: var(--br
   .calc-kpi .k > span:first-child { grid-column: 1 / -1; font-weight: 600; }
   .calc-kpi .head > span:first-child { display: none; }
 }
+
+/* «Зачем это спрашиваем» — пояснение под вопросом помощника бизнесу (lib/why.js) */
+.as-why { margin: 8px 0 0; border-top: 1px dashed var(--line-2); font-size: 14px; line-height: 1.5; }
+.as-why summary { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 0; cursor: pointer; color: var(--muted); font-weight: 600; list-style: none; -webkit-tap-highlight-color: transparent; }
+.as-why summary::-webkit-details-marker { display: none; }
+.as-why summary::before { content: "?"; flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--ink); font-size: 12px; font-weight: 700; }
+.as-why summary::after { content: ""; width: 6px; height: 6px; margin-left: 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translateY(-2px); transition: transform .15s; }
+.as-why[open] summary::after { transform: rotate(-135deg) translate(-1px, -1px); }
+.as-why summary:hover { color: var(--ink); }
+.as-why summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.as-why p { margin: 0 0 6px; color: var(--ink); overflow-wrap: anywhere; }
+@media (pointer: coarse) { .as-why summary { min-height: 44px; } }
+
+/* «Подтверждено платформой» — кейс, принятый заказчиком по KPI (lib/verified-case.js) */
+.vc-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e3f4e8; color: #1d5c37; font-size: .78rem; font-weight: 700; font-style: normal; white-space: nowrap; }
+.vc-kpi { font-size: .82rem; color: var(--muted, #5b6470); }
+.vc-link { font-size: .82rem; }

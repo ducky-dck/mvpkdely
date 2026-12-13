@@ -388,3 +388,9 @@ html[data-theme="dark"] .badge.st-disputed { background: rgba(255, 123, 114, .15
   html[data-theme="dark"] .cv-item p { color: #3a434c; }
   html[data-theme="dark"] .cv-ok { color: #1d5c37; }
 }
+
+/* «Зачем это спрашиваем» (styles.css, конец файла) */
+html[data-theme="dark"] .as-why summary::before { background: rgba(110, 168, 254, .2); color: var(--brand-2); }
+
+/* «Подтверждено платформой» (styles.css, конец файла) */
+html[data-theme="dark"] .vc-badge { background: rgba(63, 185, 80, .16); color: #3fb950; }

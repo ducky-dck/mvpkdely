@@ -15,9 +15,11 @@ const resumeAi = require('./lib/resume-ai');
 const hiring = require('./lib/hiring');
 const talent = require('./lib/talent');
 const youth = require('./lib/youth');
+const roles = require('./lib/roles');
 const docs = require('./lib/docs');
 const resumeImport = require('./lib/resume-import');
 const assistant = require('./lib/assistant');
+require('./lib/verified-case').setSave(() => store.save()); // ИИ дописывает текст предложения после ответа бизнесу
 const projects = require('./lib/projects');
 const okved = require('./lib/okved');
 const totp = require('./lib/totp');
@@ -918,6 +920,7 @@ const assistantReply = (ctx) => ({ ...assistant.publicState(ctx.s, ctx.user.role
 route('GET', /^\/api\/assistant$/, async (req) => {
   const db = store.get();
   const ctx = assistantCtx(db, req);
+  if (ctx.s.unread) ctx.s.unread = false; // чат открыт — отметка «новое сообщение» снимается
   store.save();
   return assistantReply(ctx);
 });
@@ -1241,7 +1244,8 @@ const FAV_KIND = { executor: 'opening', business: 'resume' };
 route('GET', /^\/api\/favorites$/, async (req) => {
   const db = store.get();
   const user = meFrom(db, req);
-  const mine = db.favorites.filter((f) => f.userId === user.id);
+  // у каждой роли своё избранное: вакансии исполнителя не попадают к бизнесу и наоборот
+  const mine = db.favorites.filter((f) => f.userId === user.id && f.kind === FAV_KIND[user.role]);
   if (user.role === 'executor') {
     const r = resume.getOrCreate(db, user, store.newId);
     const ids = new Set(mine.map((f) => f.id));
@@ -1272,6 +1276,18 @@ route('POST', /^\/api\/favorites$/, async (req) => {
   if (body.on !== false) db.favorites.push({ userId: user.id, kind, id, at: new Date().toISOString() });
   store.save();
   return { id, on: body.on !== false };
+});
+
+// Переключение роли внутри одного аккаунта: «Я бизнес» ⇄ «Я исполнитель».
+// Данные обеих ролей остаются и не смешиваются; доступ сервер везде проверяет по текущей роли.
+// Первый вход в роль исполнителя — с датой рождения (с 16 лет), бизнеса — с названием компании (необязательно).
+route('POST', /^\/api\/me\/role$/, async (req) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = meFrom(db, req);
+  const r = roles.switchRole(user, body, { checkBirthDate: youth.checkBirthDate });
+  if (r.changed) store.save();
+  return { user: auth.publicUser(user), changed: r.changed, first: r.first };
 });
 
 // Настройки: имя, компания, регион, дата рождения (исполнителю)
@@ -1376,7 +1392,8 @@ route('POST', /^\/api\/me\/delete$/, async (req, _m, res) => {
   db.invitations = (db.invitations || []).filter((i) => i.businessId !== user.id && !myResumes.has(i.resumeId) && !myOpenings.has(i.openingId));
   db.favorites = (db.favorites || []).filter((f) => f.userId !== user.id && !myResumes.has(f.id) && !myOpenings.has(f.id));
   db.assistantChats = (db.assistantChats || []).filter((c) => c.userId !== user.id);
-  db.projects = (db.projects || []).filter((p) => p.ownerId !== user.id);
+  db.verifiedOffers = (db.verifiedOffers || []).filter((o) => o.userId !== user.id);
+  db.projects =(db.projects || []).filter((p) => p.ownerId !== user.id);
   db.projectChats = (db.projectChats || []).filter((c) => c.userId !== user.id);
   if (/^usr-[\w-]+$/.test(user.id)) fs.rmSync(userFilesDir(user.id), { recursive: true, force: true });
   store.save();
@@ -1539,6 +1556,9 @@ route('POST', /^\/api\/talent\/invitations\/([\w-]+)\/(accept|decline)$/, async 
   store.save();
   return { ok: true };
 });
+
+// ---------- кейс-чемпионат: конкурс прототипов (lib/contests.js, docs/contest.md) ----------
+require('./lib/contests-routes').register({ route, readBody, HttpError });
 
 route('POST', /^\/api\/reset$/, async () => {
   // сброс данных — только в режиме разработки с демо-данными; на рабочем сайте его нет

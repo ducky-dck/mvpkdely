@@ -64,6 +64,78 @@ async function viewProjects() {
 }
 
 // ---------- настройки ----------
+// ---------- роль: «Я бизнес» ⇄ «Я исполнитель» в одном аккаунте ----------
+const ROLE_INFO = {
+  business: { label: 'Бизнес', to: 'бизнес', data: 'проекты, анкета компании, вакансии и пилоты' },
+  executor: { label: 'Исполнитель', to: 'исполнителя', data: 'резюме, отклики и приглашения' },
+};
+const otherRole = (r) => (r === 'business' ? 'executor' : 'business');
+
+// Переключает роль на сервере и перестраивает кабинет: меню, помощник и главная — новой роли.
+async function kdSwitchRole(role, extra = {}) {
+  const r = await api('/me/role', { method: 'POST', body: { role, confirm: true, ...extra } });
+  state.user = r.user;
+  if (typeof AS !== 'undefined') Object.assign(AS, { data: null, chatId: null }); // у каждой роли свои чаты помощника
+  if (typeof shell !== 'undefined') shell.built = false;
+  // пока грузится кабинет новой роли, не показываем страницу прежней роли под новым меню
+  render(`<div class="card empty"><p class="muted">Переключаем на роль «${esc(r.user.roleLabel)}»…</p></div>`);
+  drawAuthLink(); // оболочка (shell.js) перестраивает боковое меню под новую роль
+  toast(`Теперь вы в роли «${r.user.roleLabel}»`);
+  if (location.hash === '#/cabinet') router();
+  else location.hash = '#/cabinet';
+  return r;
+}
+
+function confirmSwitch(role) {
+  const cur = ROLE_INFO[state.user?.role];
+  return confirm(`Переключиться на роль «${ROLE_INFO[role].label}»?
+
+Данные роли «${cur?.label || ''}» (${cur?.data || ''}) сохранятся — вернуться можно в любой момент в Настройках.`);
+}
+
+function roleSection(user) {
+  const to = otherRole(user.role);
+  const first = !(user.roles || []).includes(to);
+  const now = new Date();
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const ask =
+    first && to === 'executor'
+      ? `<label>Дата рождения<input name="birthDate" type="date" required value="${esc(user.birthDate || '')}" max="${iso(new Date(now.getFullYear() - 16, now.getMonth(), now.getDate()))}" min="${iso(new Date(now.getFullYear() - 100, now.getMonth(), now.getDate()))}" autocomplete="bday"></label>
+         <p class="muted small tl-wide">Нужна исполнителям — с 16 лет. До 25 лет вы — молодой специалист: подберём стажировки и вакансии для начала карьеры.</p>`
+      : first && to === 'business'
+        ? `<label>Компания <span class="muted small">(необязательно)</span><input name="company" maxlength="120" value="${esc(user.company || '')}" autocomplete="organization"></label>`
+        : '';
+  return `<section class="card st-role" id="stRole"><h2>Роль</h2>
+      <p class="st-role-now">Сейчас вы — <b>${esc(ROLE_INFO[user.role]?.label || '')}</b>${(user.roles || []).length > 1 ? ' <span class="muted small">· в аккаунте открыты обе роли</span>' : ''}</p>
+      <p class="muted small">Один аккаунт — две роли. Данные каждой роли хранятся отдельно и не пропадают: пока вы в роли «${esc(ROLE_INFO[to].label)}», ${esc(ROLE_INFO[user.role]?.data || '')} остаются на месте. Чаты помощника у каждой роли свои.</p>
+      <form id="stRoleForm" class="tl-form" novalidate>
+        ${ask ? `<div class="tl-grid">${ask}</div>` : ''}
+        <div class="tl-row"><button class="btn secondary" type="submit">Переключиться на ${esc(ROLE_INFO[to].to)}</button></div>
+      </form>
+      ${user.roleSwitchedAt ? `<p class="muted small">Последнее переключение: ${esc(fmtDateTime(user.roleSwitchedAt))}</p>` : ''}
+    </section>`;
+}
+
+function wireRoleSection(user) {
+  const form = document.getElementById('stRoleForm');
+  if (!form) return;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const to = otherRole(user.role);
+    const f = Object.fromEntries(new FormData(form));
+    if ('birthDate' in f && !f.birthDate) return toast('Укажите дату рождения', true);
+    if (!confirmSwitch(to)) return;
+    const btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try {
+      await kdSwitchRole(to, f);
+    } catch (err) {
+      btn.disabled = false;
+      toast(err.message, true);
+    }
+  };
+}
+
 async function viewSettings() {
   const { user } = await api('/auth/me');
   if (!user) return (location.hash = '#/login');
@@ -83,6 +155,7 @@ async function viewSettings() {
         <div class="tl-row"><button class="btn" type="submit">Сохранить</button></div>
       </form>
     </section>
+    ${roleSection(user)}
     <section class="card"><h2>Оформление</h2>
       <div class="st-theme" role="radiogroup" aria-label="Тема">
         ${[['light', 'Светлая'], ['dark', 'Тёмная'], ['system', 'Как в системе']].map(([v, l]) => `<label class="st-theme-opt"><input type="radio" name="theme" value="${v}" ${kdTheme() === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
@@ -103,7 +176,7 @@ async function viewSettings() {
       <div id="st2faBody"><p class="muted small">Загружаю…</p></div>
     </section>
     <section class="card st-danger"><h2>Удалить аккаунт</h2>
-      <p class="muted small">Удалим аккаунт и все ваши данные: ${isExec ? 'резюме, загруженные документы, отклики и приглашения' : 'анкету компании, вакансии, приглашения'}, избранное и переписку с помощником. Отменить нельзя.</p>
+      <p class="muted small">Удалим аккаунт и все ваши данные${(user.roles || []).length > 1 ? ' обеих ролей' : ''}: ${(user.roles || [user.role]).map((r) => (r === 'executor' ? 'резюме, загруженные документы, отклики и приглашения' : 'проекты, анкету компании, вакансии, приглашения')).join('; ')}, избранное и переписку с помощником. Отменить нельзя.</p>
       <form id="stDelete" class="tl-row" novalidate><input name="password" type="password" autocomplete="current-password" placeholder="Пароль для подтверждения" style="max-width:280px"><button class="btn danger-btn" type="submit">Удалить аккаунт</button></form>
     </section>
   </div>`);
@@ -155,6 +228,17 @@ async function viewSettings() {
     }
   };
   drawTwoFactor();
+  wireRoleSection(user);
+  if (location.hash === '#/settings' && sessionStorage.getItem('kdRoleFocus')) {
+    sessionStorage.removeItem('kdRoleFocus');
+    // после отрисовки роутер фокусирует #app — переводим фокус к блоку «Роль» уже после него
+    setTimeout(() => {
+      const box = document.getElementById('stRole');
+      if (!box) return;
+      box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      box.querySelector('input, button')?.focus({ preventScroll: true });
+    }, 0);
+  }
   document.querySelectorAll('input[name=theme]').forEach((r) => (r.onchange = () => kdSetTheme(r.value)));
   const del = document.getElementById('stPhotoDel');
   if (del)

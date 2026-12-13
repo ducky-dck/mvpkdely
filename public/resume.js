@@ -73,7 +73,17 @@ function listEntry(blockId, e = {}, i) {
       return `<div class="rs-f${type === 'area' ? ' rs-wide' : ''}"><label for="${id}">${esc(label)}</label>${input}</div>`;
     })
     .join('');
-  return `<div class="rs-entry" data-i="${i}">${fields}<button type="button" class="rs-del" data-del aria-label="Удалить запись">Удалить</button></div>`;
+  // id достижения сохраняем: по нему сервер оставляет пометку «Подтверждено платформой» после правки
+  const keep = blockId === 'achievements' && e.id ? `<input type="hidden" data-k="id" value="${esc(e.id)}">` : '';
+  const badge = blockId === 'achievements' && e.verified === 'platform' ? `<div class="rs-f rs-wide">${verifiedBadge(e)}</div>` : '';
+  return `<div class="rs-entry" data-i="${i}">${badge}${fields}${keep}<button type="button" class="rs-del" data-del aria-label="Удалить запись">Удалить</button></div>`;
+}
+
+// «Подтверждено платформой»: результат принят заказчиком по KPI (lib/verified-case.js)
+const vcNum = (n) => String(n).replace('.', ',');
+function verifiedBadge(a) {
+  const kpis = (a.kpis || []).map((k) => `${esc(k.name)}: ${vcNum(k.baseline)} → ${vcNum(k.actual)}${k.unit ? ` ${esc(k.unit)}` : ''} (цель ${vcNum(k.target)})`).join('; ');
+  return `<span class="vc-badge" title="Результат принят заказчиком по KPI на платформе">✓ Подтверждено платформой</span>${kpis ? ` <span class="vc-kpi">${kpis}</span>` : ''}${a.link ? ` <a class="vc-link" href="${esc(a.link)}">кейс на платформе</a>` : ''}`;
 }
 
 function blockForm(id, r, profile) {
@@ -540,7 +550,7 @@ async function viewResumePreview() {
     </header>
     ${sec('О себе', r.about ? `<p>${esc(r.about).replace(/\n/g, '<br>')}</p>` : '')}
     ${sec('Опыт', items(r.experience, (e) => `<div class="cv-item"><b>${esc(e.role)}</b>${e.company ? `, ${esc(e.company)}` : ''}<span>${esc(per(e))}</span>${e.text ? `<p>${esc(e.text)}</p>` : ''}</div>`))}
-    ${sec('Достижения', items(r.achievements, (a) => `<div class="cv-item"><b>${esc(a.title)}</b>${a.issuer ? `, ${esc(a.issuer)}` : ''}${a.fileId ? ' <em class="cv-ok">подтверждено документом</em>' : ''}<span>${esc(a.year || '')}</span></div>`))}
+    ${sec('Достижения', items(r.achievements, (a) => `<div class="cv-item"><b>${esc(a.title)}</b>${a.issuer ? `, ${esc(a.issuer)}` : ''}${a.verified === 'platform' ? '' : a.fileId ? ' <em class="cv-ok">подтверждено документом</em>' : ''}<span>${esc(a.year || '')}</span>${a.verified === 'platform' ? `<p>${verifiedBadge(a)}</p>` : ''}</div>`))}
     ${sec('Кейс-чемпионаты и хакатоны', items(r.cases, (c) => `<div class="cv-item"><b>${esc(c.title)}</b>${c.place ? ` — ${esc(c.place)}` : ''}<span>${esc(c.year || '')}</span>${c.result ? `<p>${esc(c.result)}</p>` : ''}</div>`))}
     ${sec('Образование', items(r.education, (e) => `<div class="cv-item"><b>${esc(e.institution)}</b>${e.faculty ? `, ${esc(e.faculty)}` : ''}<span>${esc([label('degree', e.degree), e.yearEnd].filter(Boolean).join(', '))}</span></div>`))}
     ${sec('Курсы', items(r.courses, (e) => `<div class="cv-item"><b>${esc(e.title)}</b>${e.org ? `, ${esc(e.org)}` : ''}<span>${esc(e.year || '')}</span></div>`))}

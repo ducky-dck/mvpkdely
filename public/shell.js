@@ -53,13 +53,17 @@ const NAV = [
       { id: 'resume', label: 'Моё резюме', href: '#/resume', icon: 'filecheck' },
       { id: 'openings', label: 'Вакансии и стажировки', href: '#/openings', icon: 'search' },
       { id: 'invitations', label: 'Приглашения', href: '#/invitations', icon: 'chat' },
+      { id: 'contests', label: 'Конкурсы', href: '#/contests', icon: 'star' },
     ],
   },
   {
     id: 'hiring',
     title: 'Подбор',
     only: 'business',
-    items: [{ id: 'hire', label: 'Подбор специалистов', href: '#/hire', icon: 'users' }],
+    items: [
+      { id: 'hire', label: 'Подбор специалистов', href: '#/hire', icon: 'users' },
+      { id: 'contests', label: 'Конкурсы прототипов', href: '#/contests', icon: 'star' },
+    ],
   },
 ];
 
@@ -84,6 +88,8 @@ const TITLES = {
   cases: 'Учебник кейсов',
   home: 'Главная страница',
   setup: 'Подготовка данных',
+  contests: 'Конкурсы прототипов',
+  contest: 'Конкурс прототипов',
 };
 
 const shell = { built: false, userId: null, overview: null, path: '' };
@@ -95,7 +101,7 @@ function activeNavId(path) {
   const parts = path.split('/').filter(Boolean);
   const [a, b] = parts;
   if (!a) return 'cabinet';
-  return { project: 'projects', match: 'executors', executor: 'executors', pilot: 'business', pilots: 'business' }[a] || a;
+  return { project: 'projects', match: 'executors', executor: 'executors', pilot: 'business', pilots: 'business', contest: 'contests' }[a] || a;
 }
 
 function firstName(u) {
@@ -157,9 +163,16 @@ function shellChats(list, active) {
   if (!box) return;
   const cur = (location.hash.match(/^#\/assistant\/(ach-[\w]+)/) || [])[1] || (location.hash.startsWith('#/assistant') ? SB_CHATS.active : null);
   const items = SB_CHATS.list.filter((c) => c.title && c.title !== 'Новый чат');
+  // отметка о новом сообщении помощника (он сам написал, например, про подтверждённый кейс)
+  const unread = items.filter((c) => c.unread && c.id !== cur).length;
+  const asLink = document.querySelector('.sb-link[data-id="assistant"]');
+  if (asLink) {
+    asLink.querySelector('.sb-unread')?.remove();
+    if (unread) asLink.insertAdjacentHTML('beforeend', `<span class="sb-unread" title="Новое сообщение помощника" aria-label="Новых сообщений: ${unread}"></span>`);
+  }
   box.innerHTML = items
     .map(
-      (c) => `<div class="sb-chat${c.id === cur ? ' active' : ''}"><a href="#/assistant/${esc(c.id)}" title="${esc(c.title)}">${esc(c.title)}</a><button type="button" data-del-chat="${esc(c.id)}" title="Удалить чат" aria-label="Удалить чат «${esc(c.title)}»">${icon('x', 13)}</button></div>`,
+      (c) => `<div class="sb-chat${c.id === cur ? ' active' : ''}${c.unread && c.id !== cur ? ' is-unread' : ''}"><a href="#/assistant/${esc(c.id)}" title="${esc(c.title)}">${esc(c.title)}</a><button type="button" data-del-chat="${esc(c.id)}" title="Удалить чат" aria-label="Удалить чат «${esc(c.title)}»">${icon('x', 13)}</button></div>`,
     )
     .join('');
   box.querySelectorAll('[data-del-chat]').forEach(
@@ -235,6 +248,7 @@ function buildSidebar() {
         ${u.role === 'executor'
           ? `<a role="menuitem" class="sb-menu-item" href="#/resume">${icon('filecheck', 16)}Резюме</a>`
           : `<a role="menuitem" class="sb-menu-item" href="#/hire">${icon('filecheck', 16)}Анкета компании</a>`}
+        <button role="menuitem" type="button" class="sb-menu-item" id="sbRole">${icon('compare', 16)}${u.role === 'executor' ? 'Перейти в роль бизнеса' : 'Перейти в роль исполнителя'}</button>
         <a role="menuitem" class="sb-menu-item" href="#/settings">${icon('settings', 16)}Настройки</a>
         <a role="menuitem" class="sb-menu-item" href="#/cases">${icon('book', 16)}Учебник кейсов</a>
         <div class="sb-menu-sep"></div>
@@ -244,7 +258,7 @@ function buildSidebar() {
       <button type="button" class="sb-avatar sb-avatar-btn" id="sbAvatar" title="Загрузить фото" aria-label="Загрузить фото профиля">${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : esc((u.name || '?').trim()[0] || '?').toUpperCase()}<span class="sb-avatar-cam" aria-hidden="true">${icon('camera', 16)}</span></button>
       <input type="file" id="sbAvatarFile" accept="image/jpeg,image/png,image/webp" hidden>
       <button type="button" class="sb-user" id="sbUser" aria-haspopup="menu" aria-expanded="false" title="${esc(u.email)}">
-        <span class="sb-user-info"><b>${esc(u.name)}</b><small>${esc(u.roleLabel || '')}${u.company ? ` · ${esc(u.company)}` : ''}</small></span>
+        <span class="sb-user-info"><b>${esc(u.name)}</b><small>${esc(u.roleLabel || '')}${u.company && u.role === 'business' ? ` · ${esc(u.company)}` : ''}</small></span>
         <span class="sb-user-chev">${icon('chev', 15)}</span>
       </button>
       </div>
@@ -300,6 +314,24 @@ function buildSidebar() {
   };
   menu.onclick = (e) => e.stopPropagation();
   menu.querySelectorAll('a').forEach((a) => (a.onclick = () => closeMenus()));
+  // быстрое переключение роли (account.js: kdSwitchRole); первый вход в роль — через Настройки,
+  // там спросим недостающее (дату рождения исполнителю, компанию бизнесу)
+  document.getElementById('sbRole').onclick = async () => {
+    closeMenus();
+    const to = u.role === 'executor' ? 'business' : 'executor';
+    if (!(u.roles || []).includes(to)) {
+      sessionStorage.setItem('kdRoleFocus', '1');
+      if (location.hash === '#/settings') router();
+      else location.hash = '#/settings';
+      return;
+    }
+    if (!confirmSwitch(to)) return;
+    try {
+      await kdSwitchRole(to);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
   document.getElementById('sbLogout').onclick = () => {
     closeMenus();
     logout();
@@ -548,6 +580,7 @@ function shellAfterRoute(path) {
   closeMenus();
   closeMobileMenu();
   refreshOverview();
+  if (id !== 'assistant') shellLoadChats(); // новое сообщение помощника видно и без перезагрузки
 }
 
 // Встраиваемся в auth.js: после входа/выхода перестраиваем оболочку.

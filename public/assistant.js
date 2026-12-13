@@ -12,6 +12,8 @@ const asFmt = (t) =>
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/\n/g, '<br>');
 
+// «Зачем это спрашиваем» под уточняющим вопросом помощника бизнесу (поле why приходит с сервера, lib/why.js)
+const asWhyHtml = (m) => (m.why && m.why.text ? `<details class="as-why"><summary>Зачем это спрашиваем</summary><p>${esc(m.why.text)}</p></details>` : '');
 // Запись переписки: текст, карточки вариантов решения, ссылка на созданный проект (общая для панели и страницы проекта)
 const asRub = (n) => (n === null || n === undefined ? '—' : `${Math.round(n).toLocaleString('ru-RU')} ₽`);
 function asEntryHtml(m) {
@@ -39,7 +41,7 @@ function asEntryHtml(m) {
       .join('')}</div>`;
   if (m.role === 'project') return `<div class="as-msg act">${asFmt(m.text)} <a href="#/project/${esc(m.projectId)}">Открыть проект →</a></div>`;
   const files = m.files?.length ? `<div class="ap-att">${m.files.map((n) => `<span class="ap-chip">${AP_ICON.file}${esc(n)}</span>`).join('')}</div>` : '';
-  return `<div class="as-msg ${m.role === 'user' ? 'me' : m.role === 'action' ? 'act' : 'ai'}">${asFmt(m.text)}${files}</div>`;
+  return `<div class="as-msg ${m.role === 'user' ? 'me' : m.role === 'action' ? 'act' : 'ai'}">${asFmt(m.text)}${files}${m.role === 'assistant' ? asWhyHtml(m) : ''}</div>`;
 }
 
 // Индикатор «печатает»: анимированные точки и подпись, которая меняется, пока ждём ответ (поиск цен бывает до минуты)
@@ -258,7 +260,7 @@ function apMsgHtml(m, i) {
   if (m.role === 'variants' || m.role === 'project' || m.role === 'action') return `<div class="ap-wide${fresh}">${asEntryHtml(m)}</div>`;
   const me = m.role === 'user';
   const files = m.files?.length ? `<div class="ap-att">${m.files.map((n) => `<span class="ap-chip">${AP_ICON.file}${esc(n)}</span>`).join('')}</div>` : '';
-  return `<div class="ap-msg${me ? ' me' : ''}${fresh}"><div class="ap-ava">${me ? AP_ICON.user : AP_LOGO}</div><div class="ap-bubble">${asFmt(m.text)}${files}</div></div>`;
+  return `<div class="ap-msg${me ? ' me' : ''}${fresh}"><div class="ap-ava">${me ? AP_ICON.user : AP_LOGO}</div><div class="ap-bubble">${asFmt(m.text)}${files}${me ? '' : asWhyHtml(m)}</div></div>`;
 }
 
 async function viewAssistant(id) {

@@ -247,3 +247,7 @@ body.sb-collapsed .sb-legal { display: none; }
 .sb-chat button:hover { color: var(--danger, #c62828); }
 @media (hover: none) { .sb-chat button { opacity: .7; } }
 html.sb-collapsed .sb-chats, html.sb-collapsed .sb-plus { display: none; }
+
+/* новое сообщение помощника (например, предложение добавить подтверждённый кейс в резюме) */
+.sb-unread { flex: none; min-width: 8px; height: 8px; margin-left: auto; border-radius: 999px; background: var(--accent, #2f6fed); }
+.sb-chat.is-unread a { font-weight: 700; }
