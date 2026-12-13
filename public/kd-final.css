@@ -452,3 +452,7 @@ body.is-auth .container { padding-top: 24px; }
   .ct2-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .ct-page { max-width: none; }
+
+/* поля ввода на серых плашках — белые, обычного начертания (подписи над ними жирные) */
+:is(.hr2-prof, .ov2-project, .ov2-empty, .ct2-empty, .op2-card, .pj2-sum, .ex2-card, .hr2-res, .st2-box, .rs2-blocks, .ct-step, .tl-card) :is(input, select, textarea):where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])) { background: var(--kd-white); }
+main label :is(input, select, textarea) { font-weight: 400; }
