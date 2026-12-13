@@ -458,3 +458,14 @@ body.is-auth .container { padding-top: 24px; }
 /* поля ввода на серых плашках — белые, обычного начертания (подписи над ними жирные) */
 :is(.hr2-prof, .ov2-project, .ov2-empty, .ct2-empty, .op2-card, .pj2-sum, .ex2-card, .hr2-res, .st2-box, .rs2-blocks, .ct-step, .tl-card) :is(input, select, textarea):where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])) { background: var(--kd-white); }
 main label :is(input, select, textarea) { font-weight: 400; }
+
+/* вторичные кнопки на серых плашках — белые, иначе сливаются с фоном */
+:is(.ct-cta, .ct-intro, .ov2-project, .ov2-empty, .ov2-q, .as-confirm, .as-var, .as-cmp, .pj2-sum, .pj2-row, .pj2-next, .pj2-kadr, .pj2-side-sec,
+  .bz2-company, .hr2-prof, .hr2-stage, .hr2-res, .ex2, .st2-box, .ct2-tiles > div, .ct2-empty, .rs2-opts .rs-opt, .rs2-blocks .rs-block, .op2-card, .op2-row, .tl-op)
+  :is(.btn.secondary, .btn.dark) { background: var(--kd-white); }
+:is(.ct-cta, .ct-intro, .ov2-project, .ov2-empty, .as-confirm, .as-var, .pj2-sum, .pj2-row, .pj2-next, .pj2-kadr, .pj2-side-sec,
+  .bz2-company, .hr2-prof, .hr2-stage, .hr2-res, .ex2, .st2-box, .ct2-empty, .op2-card, .op2-row, .tl-op)
+  :is(.btn.secondary, .btn.dark):hover { background: #e9ebee; }
+html[data-theme="dark"] :is(.ct-cta, .ct-intro, .ov2-project, .ov2-empty, .as-confirm, .as-var, .pj2-sum, .pj2-row, .pj2-next, .pj2-kadr, .pj2-side-sec,
+  .bz2-company, .hr2-prof, .hr2-stage, .hr2-res, .ex2, .st2-box, .ct2-empty, .op2-card, .op2-row, .tl-op)
+  :is(.btn.secondary, .btn.dark):hover { background: #33383f; }
