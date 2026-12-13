@@ -2,23 +2,11 @@
    Подключается после ds.css и до тёмной темы. Палитра брендбука: #FFFFFF фон, #EDF0F2 боковая панель,
    #F1F2F4 плашки и неактивные элементы, #192027 текст, #515960 подписи, #DEE2E6 разделители,
    #86C8FF единственный акцент (текст на нём графитовый). Без обводок и декоративных теней. */
-:root { --side: #edf0f2; --sb-w: 248px; --page-pad: 44px; --kd-page: #fff; --kd-white: #fff; }
-html[data-theme="dark"] { --side: #17191d; --kd-page: #121418; --kd-white: #2a2e35; }
+:root { --page-pad: 30px; --kd-page: #fff; --kd-white: #fff; }
+html[data-theme="dark"] { --kd-page: #121418; --kd-white: #2a2e35; }
 
-/* ---------- оболочка: боковая панель на #EDF0F2, содержимое — на белом без «панели» ---------- */
-body.is-auth { background: var(--kd-page); }
-body.is-auth .sidebar { background: var(--side); width: var(--sb-w); padding: 16px 12px 12px; }
-body.is-auth .shell-main { margin: 0 0 0 var(--sb-w); min-height: 100vh; border-radius: 0; background: var(--kd-page); box-shadow: none; }
-.sb-top { margin-bottom: 14px; }
-.sb-search { height: 40px; border-radius: 12px; background: var(--kd-white); }
-
-.sb-link { position: relative; height: 40px; padding: 0 12px; font: 400 14px/20px "Montserrat", sans-serif; }
-.sb-link.active { background: var(--kd-white); font-weight: 700; }
-/* активный пункт: белая плашка и тонкая голубая метка слева */
-.sb-link.active::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 2px 2px 0; background: var(--accent); }
-.sb-group + .sb-group { margin-top: 24px; }
-.sb-section { font: 700 12px/16px "Montserrat", sans-serif; color: var(--muted); }
-.sb-sublink .sb-ico { color: var(--muted); }
+/* оболочка — прежняя (shell.css): меню на сером фоне окна, содержимое — белая скруглённая панель,
+   активный пункт — белая «таблетка», меню сворачивается */
 
 /* проекты в боковой панели — как в ChatGPT: с отступом под «Проектами», текущий — белой плашкой */
 .sb-projects { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px; padding-left: 32px; }
@@ -26,20 +14,18 @@ body.is-auth .shell-main { margin: 0 0 0 var(--sb-w); min-height: 100vh; border-
 .sb-sub { display: block; padding: 6px 10px; border-radius: 10px; color: var(--ink); text-decoration: none; font: 400 13px/18px "Montserrat", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-sub:hover { background: rgba(25, 32, 39, .05); }
 .sb-sub.active { background: var(--kd-white); font-weight: 700; }
+html.sb-collapsed .sb-projects { display: none; }
 
-/* шапка: только название страницы (34/42) и действия; подписи роли нет */
-.apphead { position: relative; padding: 32px var(--page-pad) 8px; align-items: center; }
+/* шапка: только название страницы и действия; подписи роли нет */
+.apphead { position: relative; align-items: center; }
 .ah-title h1 { font: 700 34px/42px "Montserrat", sans-serif; letter-spacing: 0; }
 .ah-title p { display: none; }
 .ah-btn { background: var(--fill); }
-body.is-auth .container { padding: 16px var(--page-pad) 64px; }
 
 /* «Обзор»: колонка 960 px по центру — и заголовок над ней */
-body[data-section="cabinet"] .apphead .ah-title { max-width: 960px; margin: 0 auto; }
-body[data-section="cabinet"] .apphead .ah-right { position: absolute; right: 24px; top: 32px; }
 
 /* ---------- «Обзор» ---------- */
-.ov2 { max-width: 960px; margin: 0 auto; display: grid; gap: 40px; }
+.ov2 { display: grid; gap: 40px; }
 .ov2-sec { display: grid; gap: 16px; }
 .ov2-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ov2-h { margin: 0; font: 700 20px/26px "Montserrat", sans-serif; }
@@ -67,11 +53,8 @@ body[data-section="cabinet"] .apphead .ah-right { position: absolute; right: 24p
 .ov2-q-text small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
 
 @media (max-width: 900px) {
-  body.is-auth .shell-main { margin: 0; }
-  body.is-auth .sidebar { width: min(300px, 86vw); }
   .apphead { padding: 12px 16px 10px; }
   .ah-title h1 { font-size: 20px; line-height: 26px; }
-  body[data-section="cabinet"] .apphead .ah-right { position: static; }
   body.is-auth .container { padding: 16px 16px 48px; }
   .ov2 { gap: 32px; }
   .ov2-project h3 { font-size: 20px; line-height: 26px; }
@@ -86,13 +69,13 @@ body.is-auth .container { padding-top: 24px; }
 .sb-legal { font: 400 11px/16px "Montserrat", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Помощник (03-assistant, 00–04) ---------- */
-.ap-page { max-width: 780px; }
+.ap-page { max-width: none; }
 .ap-title { margin: 0; font: 700 27px/34px "Montserrat", sans-serif; }
 .ap-hero { gap: 16px; padding: 24px 0 48px; }
 .ap-hero .ap-title { text-align: center; }
 .ap-sub { margin: 0; font: 400 16px/24px "Montserrat", sans-serif; color: var(--muted); }
-.ap-hero .ap-composer { max-width: 780px; }
-.ap-chips { justify-content: flex-start; width: 100%; max-width: 780px; gap: 12px; }
+.ap-hero .ap-composer { max-width: 960px; }
+.ap-chips { justify-content: flex-start; width: 100%; max-width: 960px; gap: 12px; }
 .ap-sugg { height: 40px; padding: 0 16px; border-radius: 8px; background: var(--fill); font: 400 13px/18px "Montserrat", sans-serif; }
 .ap-sugg:hover { background: #e9ebee; }
 /* поле: серая плашка без обводки, круглая кнопка отправки */
@@ -106,8 +89,8 @@ body.is-auth .container { padding-top: 24px; }
 .ap-msg { max-width: 100%; }
 .ap-msg.me .ap-ava { display: none; }
 .ap-ava { width: 20px; height: 20px; background: none; margin-top: 8px; }
-.ap-bubble { max-width: 560px; padding: 12px 16px; border-radius: 12px; font: 400 14px/20px "Montserrat", sans-serif; }
-.ap-msg.me .ap-bubble { max-width: 480px; }
+.ap-bubble { max-width: min(760px, 75%); padding: 12px 16px; border-radius: 12px; font: 400 14px/20px "Montserrat", sans-serif; }
+.ap-msg.me .ap-bubble { max-width: min(640px, 70%); }
 .ap-wide { max-width: 100%; }
 .ap-wide .as-vars { grid-template-columns: 1fr; padding-left: 0; gap: 12px; }
 .ap-wide .as-confirm, .ap-wide .as-msg.act { margin-left: 0; padding-left: 0; }
@@ -173,7 +156,7 @@ body.is-auth .container { padding-top: 24px; }
 .sb-search kbd { flex: none; }
 
 /* ---------- Страница проекта (04-projects: «ПРОЕКТ 2» и контрольная точка) ---------- */
-.pj2 { display: grid; gap: 24px; max-width: 1200px; }
+.pj2 { display: grid; gap: 24px; }
 .pj2-back { justify-self: start; color: var(--ink); text-decoration: none; font: 700 13px/18px "Montserrat", sans-serif; }
 .pj2-back:hover { text-decoration: underline; }
 .pj2-sum { display: grid; gap: 12px; padding: 24px; border-radius: 16px; background: var(--fill); }
@@ -261,8 +244,6 @@ body.is-auth .container { padding-top: 24px; }
 }
 
 /* ---------- Мой бизнес, подбор специалистов, каталог исполнителей (05-business-and-hire) ---------- */
-body[data-section="business"] .apphead .ah-title, body[data-section="hire"] .apphead .ah-title, body[data-section="executors"] .apphead .ah-title { max-width: 960px; margin: 0 auto; }
-body[data-section="business"] .apphead .ah-right, body[data-section="hire"] .apphead .ah-right, body[data-section="executors"] .apphead .ah-right { position: absolute; right: 24px; top: 32px; }
 .bz2-company { display: grid; gap: 8px; padding: 24px; border-radius: 16px; background: var(--fill); }
 .bz2-company h3 { margin: 0; font: 700 27px/34px "Montserrat", sans-serif; }
 .bz2-company > small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
@@ -302,7 +283,7 @@ body[data-section="business"] .apphead .ah-right, body[data-section="hire"] .app
 .hr2-back { justify-self: start; gap: 8px; }
 .hr2-back svg { transform: rotate(180deg); width: 18px; height: 18px; }
 
-.ex2-page { max-width: 960px; margin: 0 auto; display: grid; gap: 24px; }
+.ex2-page { display: grid; gap: 24px; }
 .ex2-cap { margin: -8px 0 0; font: 400 16px/24px "Montserrat", sans-serif; color: var(--muted); }
 .ex2-bar { display: flex; gap: 12px; align-items: center; }
 .ex2-search { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 12px; background: var(--fill); color: var(--muted); margin: 0; }
@@ -325,7 +306,6 @@ body[data-section="business"] .apphead .ah-right, body[data-section="hire"] .app
 .ex2-about { padding: 0 8px; font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
 
 @media (max-width: 900px) {
-  body[data-section="business"] .apphead .ah-right, body[data-section="hire"] .apphead .ah-right, body[data-section="executors"] .apphead .ah-right { position: static; }
   .ex2-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
@@ -339,10 +319,6 @@ body[data-section="business"] .apphead .ah-right, body[data-section="hire"] .app
 }
 
 /* ---------- Настройки (08-settings) и конкурсы (09-contests) ---------- */
-body[data-section="settings"] .apphead .ah-title, body[data-section="contests"] .apphead .ah-title, body[data-section="resume"] .apphead .ah-title,
-body[data-section="openings"] .apphead .ah-title, body[data-section="invitations"] .apphead .ah-title { max-width: 960px; margin: 0 auto; }
-body[data-section="settings"] .apphead .ah-right, body[data-section="contests"] .apphead .ah-right, body[data-section="resume"] .apphead .ah-right,
-body[data-section="openings"] .apphead .ah-right, body[data-section="invitations"] .apphead .ah-right { position: absolute; right: 24px; top: 32px; }
 .st2 { gap: 32px; }
 .st2-sec { padding-top: 32px; border-top: 1px solid var(--line); }
 .st2 .tl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -374,8 +350,6 @@ body[data-section="openings"] .apphead .ah-right, body[data-section="invitations
 .ct2-empty small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
 
 @media (max-width: 900px) {
-  body[data-section="settings"] .apphead .ah-right, body[data-section="contests"] .apphead .ah-right, body[data-section="resume"] .apphead .ah-right,
-  body[data-section="openings"] .apphead .ah-right, body[data-section="invitations"] .apphead .ah-right { position: static; }
 }
 @media (max-width: 640px) {
   .st2 .tl-grid, .ct2-tiles { grid-template-columns: 1fr; }
@@ -383,7 +357,7 @@ body[data-section="openings"] .apphead .ah-right, body[data-section="invitations
 }
 
 /* ---------- Исполнитель: резюме, вакансии, приглашения (06-executor-side) ---------- */
-.rs2 { max-width: 960px; margin: 0 auto; display: grid; gap: 32px; }
+.rs2 { display: grid; gap: 32px; }
 .rs2-head { display: grid; gap: 8px; }
 .rs2-progress { display: flex; justify-content: space-between; font: 700 13px/18px "Montserrat", sans-serif; }
 .rs2-bar { height: 2px; background: var(--line); }
@@ -471,3 +445,10 @@ body[data-section="openings"] .apphead .ah-right, body[data-section="invitations
 .authx-foot { order: 4; margin-top: 0; padding-top: 16px; }
 .authx-foot span, .authx-foot a { color: var(--muted, #515960); text-shadow: none; font-size: 13px; }
 .authx-foot a:hover { color: var(--ink, #192027); }
+
+/* широкие экраны: больше карточек в ряд */
+@media (min-width: 1500px) {
+  .ex2-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ct2-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.ct-page { max-width: none; }
