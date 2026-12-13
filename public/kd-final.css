@@ -86,7 +86,8 @@ body.is-auth .container { padding-top: 24px; }
 .ap-top { justify-content: space-between; align-items: center; gap: 16px; margin: 0 0 24px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .ap-top .btn { min-height: 40px; background: var(--fill); }
 .ap-thread { gap: 16px; }
-.ap-msg { max-width: 100%; }
+.ap-msg { width: 100%; max-width: 100%; }
+.ap-msg.me { margin-left: 0; }
 .ap-msg.me .ap-ava { display: none; }
 .ap-ava { width: 20px; height: 20px; background: none; margin-top: 8px; }
 .ap-bubble { max-width: min(760px, 75%); padding: 12px 16px; border-radius: 12px; font: 400 14px/20px "Montserrat", sans-serif; }
@@ -149,9 +150,10 @@ body.is-auth .container { padding-top: 24px; }
 
 /* Помощник: шапка кабинета не занимает строку — колокольчик справа поверх, колонка начинается сверху */
 @media (min-width: 901px) {
-  body[data-section="assistant"] .apphead { position: absolute; top: 0; right: 0; left: auto; z-index: 5; padding: 24px; }
+  body[data-section="assistant"] .apphead { position: absolute; top: 0; right: 0; left: auto; z-index: 5; padding: 36px 24px 24px; }
   body[data-section="assistant"] .apphead .ah-title { display: none; }
   body[data-section="assistant"].is-auth .container { padding-top: 28px; }
+  body[data-section="assistant"] .ap-top { padding-right: 56px; }
 }
 .sb-search kbd { flex: none; }
 
