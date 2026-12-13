@@ -34,7 +34,7 @@ h4 { font: var(--t-card); margin: 0 0 var(--sp-2); }
 .small, small, .muted.small, figcaption, .hint, .note { font: var(--t-caption); }
 .muted { color: var(--muted); }
 .eyebrow { font: var(--t-badge); letter-spacing: .02em; color: var(--muted); }
-.hero2 h1 { font: var(--t-hero); letter-spacing: -.01em; }
+.hero2 h1 { font: var(--t-hero); font-size: clamp(40px, 4.4vw, 64px); line-height: 1.0625; letter-spacing: -.01em; } /* 64/68 на широком экране, плавно меньше на узком */
 .ah-title h1 { font: var(--t-page); letter-spacing: 0; }
 .ah-title p { font: var(--t-caption); }
 
@@ -109,8 +109,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-5) 0; }
 .progress, .score .bar, .pj-bar, .pjl-bar { height: 2px; border-radius: 2px; background: var(--line); }
 
-/* --- голубое стекло: только декоративный фон — светлое, приглушённое, мягкие блики и переходы внутри голубого,
-   без паттерна и без резкого ухода в белый. Заменяет фото рифлёного стекла на лендинге, в баннере и на экране входа. --- */
+/* --- голубое стекло (класс .kd-glass) — для новых декоративных фонов; на лендинге, в баннере и на входе остаются фото из макета --- */
 :root {
   --glass:
     radial-gradient(60% 70% at 18% 22%, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 70%),
@@ -120,8 +119,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-5) 0; }
     linear-gradient(135deg, #dcecfa 0%, #cfe5f9 40%, #c3def8 70%, #b9d9f7 100%);
 }
 .kd-glass { background: var(--glass); }
-body .hero2::before, body .cta-band::before, body .authx-bg::before { background: var(--glass); animation: none; filter: none; }
-body .hero2::after { background: linear-gradient(90deg, rgba(255, 255, 255, .4) 0%, rgba(255, 255, 255, .15) 55%, rgba(255, 255, 255, 0) 100%); }
 
 /* --- телефон: заголовки по той же шкале, но без переполнения --- */
 @media (max-width: 760px) {
@@ -134,7 +131,6 @@ body .hero2::after { background: linear-gradient(90deg, rgba(255, 255, 255, .4) 
 .pjc-fab, .as-fab { height: 48px; min-height: 48px; background: var(--accent); color: var(--on-accent); font: var(--t-button); }
 .calc-tag { background: var(--fill); color: var(--ink); }
 .calc-chip input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 700; }
-body .cta-band::after { background: linear-gradient(180deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 60%); }
 .cta-band h2 { font: var(--t-block); color: var(--ink); }
 .cta-band p { color: var(--ink); }
 .cta-btn { min-height: 48px; border-radius: var(--r-control); font: var(--t-button); } /* на голубом стекле кнопка белая, чтобы не сливаться */
