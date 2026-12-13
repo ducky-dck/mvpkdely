@@ -1,0 +1,155 @@
+/* «К ДЕЛУ» — дизайн-система. Подключается после стилей разделов и до тёмной темы.
+   Палитра: #FFFFFF фон · #F1F2F4 заливка плашек и боковой панели · #192027 текст и иконки ·
+   #515960 подписи · #86C8FF единственный акцент (текст на нём графитовый).
+   Шрифт Montserrat; шкала «размер / интервал / вес» — в переменных ниже.
+   Отступы 4, 8, 12, 16, 24, 32, 48, 64. Карточки, кнопки, поля и плашки — без обводок и теней;
+   исключение — поле ответа в диалоге: обводка 1 px #DEE2E6. Разделители 1 px, прогресс 2 px. */
+:root {
+  --t-hero: 700 64px/68px "Montserrat", sans-serif;      /* главный заголовок лендинга */
+  --t-page: 700 34px/42px "Montserrat", sans-serif;      /* заголовок страницы в кабинете */
+  --t-block: 700 27px/34px "Montserrat", sans-serif;     /* заголовок крупного блока */
+  --t-section: 700 20px/26px "Montserrat", sans-serif;   /* заголовок секции */
+  --t-card: 700 16px/22px "Montserrat", sans-serif;      /* название карточки */
+  --t-body: 400 16px/24px "Montserrat", sans-serif;      /* основной текст */
+  --t-menu: 400 14px/20px "Montserrat", sans-serif;      /* меню, активный пункт — 700 */
+  --t-button: 700 15px/20px "Montserrat", sans-serif;    /* кнопки */
+  --t-caption: 400 13px/18px "Montserrat", sans-serif;   /* подписи и пояснения */
+  --t-badge: 700 12px/16px "Montserrat", sans-serif;     /* бейджи и короткие метки */
+  --t-metric: 700 32px/38px "Montserrat", sans-serif;    /* крупные показатели */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+  --r-control: 12px;  /* кнопки и поля */
+  --r-card: 16px;     /* карточки и плашки */
+  --dialog-line: #dee2e6;
+  --on-accent: #192027;  /* текст на голубом — графитовый в обеих темах */
+}
+
+/* --- текст --- */
+body { font: var(--t-body); color: var(--ink); background: var(--bg); }
+p { font-size: 16px; line-height: 24px; }
+a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+h1 { font: var(--t-page); letter-spacing: 0; }
+h2 { font: var(--t-block); letter-spacing: 0; }
+h3 { font: var(--t-section); }
+h4 { font: var(--t-card); margin: 0 0 var(--sp-2); }
+.small, small, .muted.small, figcaption, .hint, .note { font: var(--t-caption); }
+.muted { color: var(--muted); }
+.eyebrow { font: var(--t-badge); letter-spacing: .02em; color: var(--muted); }
+.hero2 h1 { font: var(--t-hero); letter-spacing: -.01em; }
+.ah-title h1 { font: var(--t-page); letter-spacing: 0; }
+.ah-title p { font: var(--t-caption); }
+
+/* названия карточек */
+.card h3, .tl-card h3, .as-var b, .pj-item h3, .ov-card b, .ct-card h3 { font: var(--t-card); }
+.card > h2, .card > header h2 { font: var(--t-section); }
+
+/* крупные показатели */
+.stat b, .tl-stat b { font: var(--t-metric); }
+
+/* бейджи и метки */
+.badge, .tag, .ai-badge, .tl-match, .as-var-kind, .pill, .chip { font: var(--t-badge); }
+.tag.hit { background: var(--accent); color: var(--on-accent); }
+
+/* --- меню кабинета --- */
+.sb-link, .sb-menu-item, .nav a { font: var(--t-menu); }
+.sb-link.active, .nav a.active, .sb-chat.active a { font-weight: 700; }
+.sidebar { background: var(--fill); }
+
+/* --- кнопки: 48 px, скругление 12, бока 20 --- */
+.btn {
+  min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--r-control);
+  font: var(--t-button); background: var(--accent); color: var(--on-accent); box-shadow: none;
+}
+.btn:hover { background: #74bdfa; }
+.btn.lg { min-height: 48px; padding: 0 20px; font: var(--t-button); }
+.btn.small, .btn.sm { min-height: 40px; padding: 0 16px; }
+.btn.secondary, .btn.dark, .btn.danger { background: var(--fill); color: var(--ink); border: 0; }
+.btn.secondary:hover, .btn.dark:hover, .btn.danger:hover { background: #e6e8eb; }
+.btn.danger { color: var(--danger); }
+.btn.ghost { background: transparent; padding-inline: var(--sp-2); }
+/* вторичная кнопка на серой плашке — белая */
+:is(.card, .tl-card, .as-var, .pj-item, .ov-card, .tl-stat) .btn.secondary { background: var(--bg); }
+
+/* --- поля: от 48 px, скругление 12, заливка без обводки (база — в styles.css: input, textarea, select) --- */
+label { font: 700 14px/20px "Montserrat", sans-serif; }
+
+/* поле ответа в диалоге — единственная обводка: 1 px #DEE2E6 */
+.ap-composer, .as-form { border: 1px solid var(--dialog-line); border-radius: var(--r-card); background: var(--bg); box-shadow: none; }
+.ap-composer:focus-within, .as-form:focus-within { border-color: var(--dialog-line); box-shadow: none; }
+.ap-composer textarea, .as-form textarea { background: transparent; box-shadow: none; min-height: 48px; padding: 0; }
+.ap-composer textarea:focus, .as-form textarea:focus { background: transparent; box-shadow: none; }
+
+/* --- клавиатурный фокус: видимый, но без рамок у компонентов --- */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; } /* программный фокус на #app после перехода — без рамки */
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
+
+/* --- карточки и плашки: заливка #F1F2F4, скругление 16, внутри 24 px --- */
+.card { background: var(--fill); border: 0; border-radius: var(--r-card); padding: var(--sp-5); box-shadow: none; }
+.card.soft { background: var(--fill); }
+.card + .card { margin-top: var(--sp-4); }
+.section { margin-top: var(--sp-7); }
+
+/* плашки разделов, которые раньше держались на обводке: на белом — заливка #F1F2F4 */
+.tl-card, .tl-cand, .tl-op, .rs-block, .rs-opt, .rs-chip, .rs-pill, .rs-files li, .pj-card, .pj-opt, .pj-shift, .pj-dec-box,
+.cv, .onepager, .ct-step, .ct-opt, .ct-docs, .ct-ans, .ct-gold details, .stepper .st, .role-opt span, .tl-filter button,
+.as-sugg button, .fav-btn, .pc-file, .pc-clip, .pc-okv button, .pc-chat, .as-var, .slides-arrow, .calc-chip span, .calc-kpi,
+.pj-cp.pjp-cpform, .pj-cpres.pjp-cpres, .ov-card { background: var(--fill); }
+/* то же внутри серой плашки — белое (контейнер в :where, чтобы не перебивать состояния вроде «выбрано») */
+:where(.card, .tl-card, .tl-cand, .rs-block, .pj-card, .pj-dec-box, .cv, .ct-step, .ct-docs, .as-var, .pc-chat, .pj-cp.pjp-cpform, .ov-card, .calc-kpi)
+  :is(.tl-card, .tl-cand, .tl-op, .rs-opt, .rs-chip, .rs-pill, .rs-files li, .pj-card, .pj-opt, .pj-shift, .pj-dec-box, .ct-step, .ct-opt,
+      .ct-docs, .ct-ans, .stepper .st, .role-opt span, .tl-filter button, .as-sugg button, .fav-btn, .pc-file, .pc-clip, .pc-okv button,
+      .as-var, .calc-chip span, .pj-cpres.pjp-cpres) { background: var(--bg); }
+:where(.card, .tl-card, .tl-cand, .rs-block, .pj-card, .pj-dec-box, .cv, .ct-step, .ct-docs, .as-var, .pc-chat, .pj-cp.pjp-cpform, .ov-card, .calc-kpi) :is(input, select, textarea):where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])) { background: var(--bg); }
+/* выбранный вариант — белый с акцентной меткой не рамкой, а заливкой */
+.tl-filter button.on, .rs-pill.on, .calc-chip input:checked + span, .st-theme-opt.on, .ct-presets button.on { background: var(--accent); color: var(--on-accent); }
+/* кнопка отправки в диалоге — основная */
+.ap-send { background: var(--accent); color: var(--on-accent); }
+
+/* --- разделители и прогресс --- */
+hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-5) 0; }
+.progress, .score .bar, .pj-bar, .pjl-bar { height: 2px; border-radius: 2px; background: var(--line); }
+
+/* --- голубое стекло: только декоративный фон — светлое, приглушённое, мягкие блики и переходы внутри голубого,
+   без паттерна и без резкого ухода в белый. Заменяет фото рифлёного стекла на лендинге, в баннере и на экране входа. --- */
+:root {
+  --glass:
+    radial-gradient(60% 70% at 18% 22%, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(45% 55% at 78% 30%, rgba(255, 255, 255, .35) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(70% 80% at 85% 90%, rgba(134, 200, 255, .45) 0%, rgba(134, 200, 255, 0) 70%),
+    radial-gradient(60% 70% at 10% 95%, rgba(160, 210, 250, .4) 0%, rgba(160, 210, 250, 0) 70%),
+    linear-gradient(135deg, #dcecfa 0%, #cfe5f9 40%, #c3def8 70%, #b9d9f7 100%);
+}
+.kd-glass { background: var(--glass); }
+body .hero2::before, body .cta-band::before, body .authx-bg::before { background: var(--glass); animation: none; filter: none; }
+body .hero2::after { background: linear-gradient(90deg, rgba(255, 255, 255, .4) 0%, rgba(255, 255, 255, .15) 55%, rgba(255, 255, 255, 0) 100%); }
+
+/* --- телефон: заголовки по той же шкале, но без переполнения --- */
+@media (max-width: 760px) {
+  .hero2 h1 { font-size: 40px; line-height: 44px; }
+  h1, .ah-title h1 { font-size: 27px; line-height: 34px; }
+  h2 { font-size: 20px; line-height: 26px; }
+}
+
+/* плавающие кнопки чатов — основная кнопка: голубая, текст графитовый, 48 px */
+.pjc-fab, .as-fab { height: 48px; min-height: 48px; background: var(--accent); color: var(--on-accent); font: var(--t-button); }
+.calc-tag { background: var(--fill); color: var(--ink); }
+.calc-chip input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+body .cta-band::after { background: linear-gradient(180deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 60%); }
+.cta-band h2 { font: var(--t-block); color: var(--ink); }
+.cta-band p { color: var(--ink); }
+.cta-btn { min-height: 48px; border-radius: var(--r-control); font: var(--t-button); } /* на голубом стекле кнопка белая, чтобы не сливаться */
+
+/* мелкие остатки палитры */
+.ap-hint { color: var(--muted); }
+.stars { color: var(--ink); }
+.tl-link, a.tl-link { color: var(--ink); }
+/* ссылки-заголовки карточек — без подчёркивания (подчёркивание при наведении) */
+:is(h1, h2, h3, h4) a, a:is(h1, h2, h3, h4) { text-decoration: none; }
+:is(h1, h2, h3, h4) a:hover { text-decoration: underline; }
+/* бейджи: нейтральная заливка; в серой плашке — белые; ошибки — красным текстом */
+.badge, .badge.ok, .badge.warn, .badge.bad { background: var(--fill); color: var(--ink); border-radius: 8px; padding: 4px 8px; }
+.badge.bad { color: var(--danger); }
+:where(.card, .tl-card, .tl-cand, .pj-card, .as-var, .ct-step, .ov-card) :is(.badge, .badge.ok, .badge.warn, .badge.bad) { background: var(--bg); }
+/* имя исполнителя в карточке каталога — название карточки, не ссылка-текст */
+.card a[href^="#/executor/"]:not(.btn) { text-decoration: none; }
+.card a[href^="#/executor/"]:not(.btn):hover { text-decoration: underline; }

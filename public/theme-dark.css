@@ -10,12 +10,14 @@ html[data-theme="dark"] {
   --bg: #121418;
   --card: #17191d;
   --soft: #1f2228;
+  --fill: #1f2228;          /* заливка плашек (дизайн-система, ds.css) */
+  --dialog-line: rgba(255, 255, 255, .13);
   --line: rgba(255, 255, 255, .08);
   --line-2: rgba(255, 255, 255, .13);
   --brand: #2b3038;
-  --brand-2: #6ea8fe;
+  --brand-2: var(--ink);    /* тёмно-синий/синий текст не используем */
   --accent: #86c8ff;
-  --accent-soft: rgba(110, 168, 254, .14);
+  --accent-soft: var(--fill);
   --mint: #86c8ff;
   --sun: #86c8ff;
   --star: #f2b134;
@@ -381,7 +383,7 @@ html[data-theme="dark"] .badge.st-disputed { background: rgba(255, 123, 114, .15
   html[data-theme="dark"] {
     color-scheme: light;
     --ink: #192027; --muted: #515960; --bg: #ffffff; --card: #ffffff; --soft: #f3f4f6;
-    --line: #e4e6e9; --line-2: #cdd1d6; --brand-2: #1f6fb2; --danger: #b4412f; --ok: #2c7a4b;
+    --line: #e4e6e9; --line-2: #cdd1d6; --brand-2: #192027; --danger: #b4412f; --ok: #2c7a4b;
   }
   html[data-theme="dark"] .cv { background: #fff; }
   html[data-theme="dark"] .cv-pos { color: #1f6fb2; }
@@ -394,3 +396,7 @@ html[data-theme="dark"] .as-why summary::before { background: rgba(110, 168, 254
 
 /* «Подтверждено платформой» (styles.css, конец файла) */
 html[data-theme="dark"] .vc-badge { background: rgba(63, 185, 80, .16); color: #3fb950; }
+
+/* дизайн-система: бейджи нейтральные и в тёмной теме; ошибки — красным текстом */
+html[data-theme="dark"] .badge, html[data-theme="dark"] .badge.ok, html[data-theme="dark"] .badge.warn { background: var(--bg); color: var(--ink); }
+html[data-theme="dark"] .badge.bad { background: var(--bg); color: var(--danger); }
