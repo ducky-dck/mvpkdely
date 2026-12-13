@@ -434,7 +434,8 @@ function importPanel(r) {
     ${files.length ? `<ul class="rs-files">${files.map((f) => `<li class="${f.status}">
       <span class="rs-fkind">${esc(FILE_KIND[f.kind] || f.kind)}</span>
       <a href="/api/resume/files/${f.id}" target="_blank" rel="noopener">${esc(f.name)}</a>
-      <small>${kb(f.size)}${f.status === 'text' ? ' · текст прочитан' : ''}${f.note ? ` · ${esc(f.note)}` : ''}</small>
+      <small>${kb(f.size)}${f.status === 'text' ? (f.ocr ? ' · текст распознан на устройстве' : ' · текст прочитан') : ''}${f.note ? ` · ${esc(f.note)}` : ''}</small>
+      ${typeof kdOcr !== 'undefined' && kdOcr.needsOcr(f) && kdOcr.supported() ? `<button type="button" class="btn small secondary rs-ocr" data-focr="${f.id}">Распознать текст</button>` : ''}
       <button type="button" data-fdel="${f.id}" aria-label="Удалить ${esc(f.name)}">×</button></li>`).join('')}</ul>` : ''}
     <div class="rs-f"><label for="impText">Или вставьте текст резюме</label><textarea id="impText" rows="4" maxlength="30000" placeholder="Например, скопируйте резюме с hh.ru или из старого документа">${esc(RS.importText || '')}</textarea></div>
     <div class="tl-row"><button type="button" class="btn" id="impRun"${files.some((f) => f.status === 'text') || (RS.importText || '').length >= 30 ? '' : ' disabled'}>Разобрать и заполнить резюме</button></div>
@@ -448,6 +449,7 @@ function importPanel(r) {
 async function uploadFiles(list) {
   const prog = document.getElementById('impProgress');
   const files = [...list];
+  const toOcr = [];
   let ok = 0;
   for (const [i, f] of files.entries()) {
     if (f.size > 10 * 1024 * 1024) {
@@ -462,12 +464,37 @@ async function uploadFiles(list) {
       if (!res.ok) throw new Error(data.error || `Ошибка ${res.status}`);
       RS.data = data;
       ok++;
+      // фото или скан PDF: текст распознаём здесь же, на устройстве
+      if (data.file && typeof kdOcr !== 'undefined' && kdOcr.needsOcr(data.file) && kdOcr.supported()) toOcr.push({ id: data.file.id, name: f.name, kind: data.file.kind, blob: f });
     } catch (e) {
       toast(`«${f.name}»: ${e.message}`, true);
     }
   }
   if (ok) toast(ok === 1 ? 'Файл загружен' : `Загружено файлов: ${ok}`);
+  for (const x of toOcr) await ocrResumeFile(x, prog);
+  prog.hidden = true;
   drawResume();
+}
+
+// Распознать текст фото или скана в браузере и отдать сайту только текст
+async function ocrResumeFile({ id, name, kind, blob }, prog) {
+  const show = (html) => {
+    if (!prog) return;
+    prog.hidden = false;
+    prog.innerHTML = html;
+  };
+  show(`<span class="loader"></span> Готовлю распознавание «${esc(name)}»…`);
+  try {
+    const r = await kdOcr.recognize(blob, kind, (p) =>
+      show(`<span class="loader"></span> ${esc(p.stage)}${p.pages > 1 ? `: стр. ${p.page} из ${p.pages}` : ''}${p.percent ? `, ${p.percent}%` : ''} — «${esc(name)}». Файл не покидает устройство.`),
+    );
+    RS.data = await api(`/resume/files/${id}/text`, { method: 'PUT', body: { text: r.text } });
+    const f = (RS.data.resume.files || []).find((x) => x.id === id);
+    if (f && f.status === 'text') toast(`Текст «${name}» распознан${r.total > r.pages ? ` (первые ${r.pages} стр. из ${r.total})` : ''}. Нажмите «Разобрать и заполнить резюме»`);
+    else toast(`В «${name}» не нашлось текста — сфотографируйте ровнее или вставьте текст вручную`, true);
+  } catch (e) {
+    toast(`«${name}»: ${e.message}`, true);
+  }
 }
 
 function wireImport() {
@@ -503,6 +530,22 @@ function wireImport() {
       busy(run, false);
     }
   };
+  panel.querySelectorAll('[data-focr]').forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const f = (RS.data.resume.files || []).find((x) => x.id === b.dataset.focr);
+        if (!f) return;
+        busy(b, true, 'Распознаю…');
+        try {
+          const res = await fetch(`/api/resume/files/${f.id}`, { credentials: 'same-origin' });
+          if (!res.ok) throw new Error('Не удалось открыть файл');
+          await ocrResumeFile({ id: f.id, name: f.name, kind: f.kind, blob: await res.blob() }, document.getElementById('impProgress'));
+        } catch (e) {
+          toast(e.message, true);
+        }
+        drawResume();
+      }),
+  );
   panel.querySelectorAll('[data-fdel]').forEach(
     (b) =>
       (b.onclick = async () => {

@@ -149,3 +149,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-5) 0; }
 /* имя исполнителя в карточке каталога — название карточки, не ссылка-текст */
 .card a[href^="#/executor/"]:not(.btn) { text-decoration: none; }
 .card a[href^="#/executor/"]:not(.btn):hover { text-decoration: underline; }
+
+/* резюме: кнопка «Распознать текст» у фото и сканов — отдельной строкой под описанием файла */
+.rs-files li { grid-template-areas: "k n x" "k s x" "k o x"; }
+.rs-files li.error { background: var(--fill); }
+:where(.card) .rs-files li.error { background: var(--bg); }
+.rs-files li .btn.rs-ocr { grid-area: o; justify-self: start; margin-top: 4px; font: var(--t-button); font-size: 14px; color: var(--ink); background: var(--accent); border-radius: var(--r-control); padding: 0 16px; min-height: 40px; }

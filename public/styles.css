@@ -734,9 +734,11 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
 .rs-f { display: grid; gap: .35rem; }
 .rs-f label { font-size: 14px; font-weight: 700; display: flex; justify-content: space-between; gap: .5rem; }
 .rs-wide { grid-column: 1 / -1; }
-.rs-page input:not([type="checkbox"]), .rs-page select, .rs-page textarea { width: 100%; min-height: 46px; padding: .6rem .85rem; border: 1px solid transparent; border-radius: 12px; background: var(--fill); font: inherit; color: var(--ink); }
+.rs-page input:not([type="checkbox"]), .rs-page select, .rs-page textarea { width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid transparent; border-radius: 12px; background: var(--fill); font: inherit; color: var(--ink); }
 .rs-page textarea { min-height: 0; resize: vertical; line-height: 1.5; }
-.rs-page input:focus, .rs-page select:focus, .rs-page textarea:focus { outline: none; background: #fff; border-color: var(--accent); box-shadow: none; }
+.rs-page input:focus, .rs-page select:focus, .rs-page textarea:focus { outline: none; background: #fff; border-color: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+/* поле внутри серой плашки — белое, иначе сливается с заливкой #F1F2F4 */
+.rs-page :is(.card, .tl-card, .tl-cand, .rs-block, .pj-card, .ct-step, .ct-docs) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea) { background: #fff; }
 .rs-static { min-height: 46px; display: flex; align-items: center; padding: 0 .85rem; border-radius: 12px; background: var(--fill); color: var(--muted); }
 .rs-check { display: flex; align-items: center; gap: .5rem; font-size: 15px; }
 .rs-count { font-weight: 400; color: var(--muted); }
@@ -814,9 +816,11 @@ body.is-authpage #app.container { max-width: none; padding: 0; }
 .tl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
 .tl-grid label { display: grid; gap: .35rem; font-size: 14px; font-weight: 700; }
 .tl-wide { grid-column: 1 / -1; }
-.tl-page input:not([type="checkbox"]), .tl-page select, .tl-page textarea { width: 100%; min-height: 44px; padding: .6rem .85rem; border: 1px solid transparent; border-radius: 12px; background: var(--fill); font: inherit; font-weight: 400; color: var(--ink); }
+.tl-page input:not([type="checkbox"]), .tl-page select, .tl-page textarea { width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid transparent; border-radius: 12px; background: var(--fill); font: inherit; font-weight: 400; color: var(--ink); }
 .tl-page textarea { min-height: 0; resize: vertical; line-height: 1.5; }
-.tl-page input:focus, .tl-page select:focus, .tl-page textarea:focus { outline: none; background: #fff; border-color: var(--accent); box-shadow: none; }
+.tl-page input:focus, .tl-page select:focus, .tl-page textarea:focus { outline: none; background: #fff; border-color: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+/* поле внутри серой плашки — белое, иначе сливается с заливкой #F1F2F4 */
+.tl-page :is(.card, .tl-card, .tl-cand, .rs-block, .pj-card, .ct-step, .ct-docs) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea) { background: #fff; }
 .tl-check { display: flex !important; grid-template-columns: none; align-items: center; gap: .5rem; font-weight: 400 !important; }
 .tl-checks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; }
 .tl-row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }

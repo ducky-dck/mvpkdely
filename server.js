@@ -44,6 +44,9 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
+  '.mjs': 'application/javascript; charset=utf-8', // pdf.js (распознавание сканов)
+  '.gz': 'application/octet-stream', // языки Tesseract: распаковывает сам браузер
+  '.wasm': 'application/wasm',
 };
 
 // обработчик сам отправил ответ (например, файл потоком)
@@ -569,6 +572,17 @@ function readRaw(req, limit) {
 
 const userFilesDir = (userId) => path.join(FILES_DIR, userId.replace(/[^\w-]/g, ''));
 const filePath = (userId, f) => path.join(userFilesDir(userId), `${f.id}.${f.kind}`);
+// Текст, распознанный на устройстве пользователя (фото, скан PDF), лежит рядом с файлом
+const ocrPath = (userId, f) => path.join(userFilesDir(userId), `${f.id}.ocr.txt`);
+function fileText(userId, f) {
+  if (f.ocr) {
+    const o = ocrPath(userId, f);
+    return fs.existsSync(o) ? fs.readFileSync(o, 'utf8') : '';
+  }
+  const p = filePath(userId, f);
+  return fs.existsSync(p) ? docs.extract(fs.readFileSync(p), f.name).text : '';
+}
+const MIN_OCR_CHARS = 20;
 
 route('POST', /^\/api\/resume\/files$/, async (req) => {
   // тело читаем до проверок: если ответить раньше, соединение рвётся и nginx отдаёт 502
@@ -594,7 +608,9 @@ route('POST', /^\/api\/resume\/files$/, async (req) => {
     size: buf.length,
     status: ex.image ? 'image' : ex.error ? 'error' : 'text',
     chars: ex.text ? ex.text.length : 0,
-    note: ex.image ? 'Фото сохранено. Его можно приложить к достижению как подтверждение.' : ex.error || '',
+    // фото и PDF без текстового слоя (скан) браузер распознаёт сам — бесплатно, файл никуда не уходит
+    ocrable: Boolean(ex.image || (ex.kind === 'pdf' && !ex.text)),
+    note: ex.image ? 'Фото сохранено. Текст с него можно распознать прямо на устройстве.' : ex.kind === 'pdf' && !ex.text ? 'В PDF нет текстового слоя (скан) — распознаем текст на устройстве.' : ex.error || '',
     uploadedAt: new Date().toISOString(),
   };
   fs.mkdirSync(userFilesDir(user.id), { recursive: true, mode: 0o700 });
@@ -627,11 +643,38 @@ route('DELETE', /^\/api\/resume\/files\/([\w-]+)$/, async (req, [id]) => {
   const f = (r.files || []).find((x) => x.id === id);
   if (!f) throw new HttpError(404, 'Файл не найден');
   fs.rmSync(filePath(user.id, f), { force: true });
+  fs.rmSync(ocrPath(user.id, f), { force: true });
   r.files = r.files.filter((x) => x.id !== id);
   r.achievements = (r.achievements || []).map((a) => (a.fileId === id ? { ...a, fileId: null } : a));
   r.updatedAt = new Date().toISOString();
   store.save();
   return resume.view(r, user);
+});
+
+// Текст фото или скана, распознанный в браузере (Tesseract.js): сам файл на сервере не распознаётся
+route('PUT', /^\/api\/resume\/files\/([\w-]+)\/text$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const user = executorFrom(db, req);
+  const r = resume.getOrCreate(db, user, store.newId);
+  const f = (r.files || []).find((x) => x.id === id);
+  if (!f) throw new HttpError(404, 'Файл не найден');
+  // файлы, загруженные до появления распознавания, — по виду и статусу
+  const ocrable = f.ocrable || f.status === 'image' || (f.kind === 'pdf' && f.status === 'error') || f.ocr;
+  if (!ocrable) throw new HttpError(400, 'Текст этого файла уже прочитан сайтом');
+  f.ocrable = true;
+  const text = docs.cleanText(str(body.text, 60_000));
+  if (text.replace(/\s/g, '').length < MIN_OCR_CHARS) {
+    f.status = f.kind === 'pdf' ? 'error' : 'image';
+    f.note = 'Текст не распознан: сфотографируйте документ ровно, при хорошем свете, или вставьте текст вручную.';
+  } else {
+    fs.mkdirSync(userFilesDir(user.id), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(ocrPath(user.id, f), text, { mode: 0o600 });
+    Object.assign(f, { status: 'text', ocr: true, chars: text.length, note: 'проверьте блоки после разбора: распознавание иногда путает похожие буквы' });
+  }
+  r.updatedAt = new Date().toISOString();
+  store.save();
+  return { file: f, ...resume.view(r, user) };
 });
 
 // Разбор загруженных документов и/или вставленного текста по блокам резюме
@@ -643,10 +686,8 @@ route('POST', /^\/api\/resume\/import$/, async (req) => {
   const ids = new Set(Array.isArray(body.fileIds) ? body.fileIds.map(String) : (r.files || []).filter((f) => f.status === 'text').map((f) => f.id));
   const texts = [];
   for (const f of (r.files || []).filter((x) => ids.has(x.id) && x.status === 'text')) {
-    const p = filePath(user.id, f);
-    if (!fs.existsSync(p)) continue;
-    const ex = docs.extract(fs.readFileSync(p), f.name);
-    if (ex.text) texts.push({ title: f.name, text: ex.text, fileId: f.id });
+    const text = fileText(user.id, f);
+    if (text) texts.push({ title: f.name, text, fileId: f.id });
   }
   const pasted = docs.cleanText(str(body.text, 30_000));
   if (pasted.length >= 30) texts.push({ title: 'Вставленный текст', text: pasted, fileId: null });
@@ -909,10 +950,7 @@ function assistantCtx(db, req, chat) {
     state: s,
     newId: store.newId,
     out: {},
-    readFileText: (f) => {
-      const p = filePath(user.id, f);
-      return fs.existsSync(p) ? docs.extract(fs.readFileSync(p), f.name).text : '';
-    },
+    readFileText: (f) => fileText(user.id, f),
   };
 }
 const assistantReply = (ctx) => ({ ...assistant.publicState(ctx.s, ctx.user.role), chats: assistant.chatList(ctx.db, ctx.user), navigate: ctx.out.navigate || null, refresh: Boolean(ctx.out.refresh) });
