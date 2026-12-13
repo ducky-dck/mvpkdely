@@ -99,3 +99,8 @@ html[data-theme="dark"] .ct-timer { background: #1f2228; color: var(--ink); }
 html[data-theme="dark"] .ct-presets button[aria-pressed="true"] { background: var(--accent); color: #121418; border-color: var(--accent); }
 html[data-theme="dark"] .ct-page pre, html[data-theme="dark"] .ct-people li, html[data-theme="dark"] .banner.ct-off { background: #1f2228; }
 html[data-theme="dark"] .ct-cmp td.ok, html[data-theme="dark"] .ct-pst.accepted { color: #3fb950; }
+
+/* защита конкурса: решение ниже порога и связанные аккаунты */
+.ct-below { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--fill); color: var(--muted); font-size: 12px; font-weight: 400; }
+.ct-rel { display: block; margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--fill); color: var(--ink); font-size: 13px; line-height: 18px; }
+.tl-cand.ct-pick.off { opacity: .6; cursor: not-allowed; }

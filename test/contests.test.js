@@ -53,9 +53,12 @@ test('разбиение данных: 30% открытых, 35% скрытых,
 test('метрика и балл считает код по пресету весов', () => {
   const m = { accuracy: 0.9, secPerDoc: 2, rubPer100: 10 };
   // скорость: 1 − 2/20 = 0.9; цена: 1 − 10/50 = 0.8
-  assert.strictEqual(contests.scoreOf(m, 'balanced'), 88); // 60·0.9 + 20·0.9 + 20·0.8
-  assert.strictEqual(contests.scoreOf(m, 'accuracy'), 88.5); // 70·0.9 + 15·0.9 + 15·0.8
-  assert.strictEqual(contests.scoreOf(m, 'price'), 86); // 50·0.9 + 10·0.9 + 40·0.8
+  // скорость и цена — бонус к точности: 100 × точность × (вес точности + вес скорости × скорость + вес цены × цена)
+  assert.strictEqual(contests.scoreOf(m, 'balanced'), 84.6); // 90 × (0.6 + 0.2·0.9 + 0.2·0.8)
+  assert.strictEqual(contests.scoreOf(m, 'accuracy'), 85.95); // 90 × (0.7 + 0.15·0.9 + 0.15·0.8)
+  assert.strictEqual(contests.scoreOf(m, 'price'), 81.9); // 90 × (0.5 + 0.1·0.9 + 0.4·0.8)
+  // пустой ответ: мгновенный и бесплатный, но без единого верного поля — 0 баллов в любом пресете
+  for (const w of ['balanced', 'accuracy', 'price']) assert.strictEqual(contests.scoreOf({ accuracy: 0, secPerDoc: 0, rubPer100: 0 }, w), 0);
   const res = [
     { acc: 1, ms: 1000, chars: 3000 },
     { acc: 0.5, ms: 3000, chars: 3000 },

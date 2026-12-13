@@ -10,6 +10,7 @@ const { match } = require('./lib/matching');
 const pilots = require('./lib/pilots');
 const agents = require('./lib/agents');
 const auth = require('./lib/auth');
+const relations = require('./lib/relations');
 const resume = require('./lib/resume');
 const resumeAi = require('./lib/resume-ai');
 const hiring = require('./lib/hiring');
@@ -349,6 +350,7 @@ async function sendCode(db, user, purpose) {
 }
 
 function signIn(req, res, db, user) {
+  relations.noteNetwork(user, auth.clientIp(req)); // для проверки связанных аккаунтов (lib/relations.js), хранится хэш
   res.setHeader('Set-Cookie', auth.sessionCookie(req, auth.createSession(db, user)));
   store.save();
   return { user: auth.publicUser(user) };

@@ -79,12 +79,14 @@ function ctBoard(c, { owner } = {}) {
   const b = c.board;
   if (!b) return '';
   const cap = b.set === 'final' ? 'Итог по финальным данным — их не видел никто из участников' : 'Промежуточная таблица по скрытым данным. Итоговые места — по финальным данным после таймера';
-  return `<section class="ct-sec"><h3>Таблица результатов</h3><p class="muted small">${esc(cap)}. При равном балле выше тот, кто отправил раньше.</p>
+  const min = c.limits?.minAccuracy;
+  const gate = min ? ` Место и оплату участия получает решение с точностью от ${ctPct(min)}: скорость и цена добавляют баллы только к верным ответам.` : '';
+  return `<section class="ct-sec"><h3>Таблица результатов</h3><p class="muted small">${esc(cap)}. При равном балле выше тот, кто отправил раньше.${gate}</p>
     <div class="ct-scroll"><table class="ct-board">
       <thead><tr><th>#</th><th>Участник</th><th>Точность</th><th>с / док.</th><th>₽ / 100 док.</th><th>Балл</th><th>Попыток</th></tr></thead>
       <tbody>${b.rows
         .map(
-          (r) => `<tr class="${r.me ? 'me' : ''}"><td>${r.place ?? '—'}</td><td><b>${esc(r.alias)}</b>${r.me ? ' <small>(вы)</small>' : ''}${owner && r.name ? `<br><small class="muted">${esc(r.name)}${r.young ? ' · молодой специалист' : ''}</small>` : ''}</td>
+          (r) => `<tr class="${r.me ? 'me' : ''}"><td>${r.place ?? '—'}</td><td><b>${esc(r.alias)}</b>${r.me ? ' <small>(вы)</small>' : ''}${r.at && r.qualified === false ? ' <small class="ct-below">ниже порога</small>' : ''}${owner && r.name ? `<br><small class="muted">${esc(r.name)}${r.young ? ' · молодой специалист' : ''}</small>` : ''}</td>
           <td>${ctPct(r.accuracy)}</td><td>${ctNum(r.secPerDoc)}</td><td>${ctNum(r.rubPer100)}</td><td><b>${ctNum(r.score, 1)}</b></td><td>${r.attempts}</td></tr>`,
         )
         .join('')}</tbody></table></div></section>`;
@@ -299,8 +301,9 @@ function ctCandidates() {
   return `<p class="muted small">Отметьте ${min}–${max} участников. Каждый, кто сдаст прототип, получит ${rub(CT.data.fee)}.</p>
   <div class="tl-cands">${CT.cands
     .map(
-      (k) => `<label class="tl-cand ct-pick${CT.picked.includes(k.resumeId) ? ' on' : ''}"><header><input type="checkbox" data-pick="${esc(k.resumeId)}"${CT.picked.includes(k.resumeId) ? ' checked' : ''}><span class="tl-match ${k.score >= 70 ? 'hi' : k.score >= 45 ? 'mid' : ''}">${k.score}%</span>
+      (k) => `<label class="tl-cand ct-pick${CT.picked.includes(k.resumeId) ? ' on' : ''}${k.related?.blocked ? ' off' : ''}"><header><input type="checkbox" data-pick="${esc(k.resumeId)}"${CT.picked.includes(k.resumeId) ? ' checked' : ''}${k.related?.blocked ? ' disabled' : ''}><span class="tl-match ${k.score >= 70 ? 'hi' : k.score >= 45 ? 'mid' : ''}">${k.score}%</span>
       <div><h4>${esc(k.name)}${k.demo ? ' <small class="tl-demo">демо</small>' : ''}</h4><p>${esc(k.position)}${k.region ? ` · ${esc(k.region)}` : ''}</p></div></header>
+      ${k.related ? `<p class="ct-rel">${k.related.blocked ? `Связан с вашим аккаунтом (${esc(k.related.label)}) — пригласить нельзя: результат конкурса должен быть независимым` : `Похоже на связь с вашим аккаунтом (${esc(k.related.label)}) — пригласить можно, но победа не даст отметку «Подтверждено платформой»`}</p>` : ''}
       ${k.why ? `<p class="tl-ai">${esc(k.why)}</p>` : ''}
       <ul class="tl-why">${k.reasons.map((r) => `<li class="ok">${esc(r)}</li>`).join('')}${k.gaps.map((r) => `<li class="gap">${esc(r)}</li>`).join('')}</ul></label>`,
     )
@@ -353,7 +356,7 @@ function ctOwnerHtml(c) {
       <p><button class="tl-link ct-danger" type="button" data-del>Удалить черновик</button></p>`;
   }
   const people = `<section class="ct-sec"><h3>Участники</h3><ul class="ct-people">${c.participants
-    .map((p) => `<li><b>${esc(p.alias)}</b> — ${esc(p.name)}${p.young ? ' · молодой специалист' : ''}${p.demo ? ' <small class="tl-demo">демо</small>' : ''}${p.mentor ? ` · с наставником (${esc(p.mentor)})` : ''}<span class="ct-pst ${p.status}">${esc(CT_PST[p.status])}${p.submitted ? ' · сдал' : ''}</span></li>`)
+    .map((p) => `<li><b>${esc(p.alias)}</b> — ${esc(p.name)}${p.young ? ' · молодой специалист' : ''}${p.demo ? ' <small class="tl-demo">демо</small>' : ''}${p.mentor ? ` · с наставником (${esc(p.mentor)})` : ''}${p.related ? ` <small class="ct-rel">${esc(p.related)}</small>` : ''}<span class="ct-pst ${p.status}">${esc(CT_PST[p.status])}${p.submitted ? ' · сдал' : ''}</span></li>`)
     .join('')}</ul></section>`;
   const escrow = `<p class="muted small ct-escrow">Эскроу (имитация): зарезервировано ${rub(c.escrow.held)}, выплачено участникам ${rub(c.escrow.paid)}, возвращено вам ${rub(c.escrow.refunded)}.</p>`;
   if (c.status === 'inviting') {
@@ -366,7 +369,7 @@ function ctOwnerHtml(c) {
   if (c.status === 'judging') {
     const rows = c.board.rows.filter((r) => r.place);
     const top = rows[0];
-    return `<div class="banner">Таймер вышел. Места — по финальным данным. Выберите победителя: финальный выбор за вами, но с цифрами перед глазами.</div>
+    return `<div class="banner">Таймер вышел. Места — по финальным данным. Выберите победителя${c.judgingUntil ? ` до ${esc(ctDate(c.judgingUntil))}` : ''}: финальный выбор за вами, но с цифрами перед глазами. Если не выбрать, конкурс закроется без победителя.</div>
       ${ctBoard(c, { owner: true })}${ctAnswers(c)}
       <section class="ct-sec card"><h3>Победитель и пилот</h3>
         <form id="ctWin" class="tl-form"><div class="tl-grid">
@@ -374,7 +377,11 @@ function ctOwnerHtml(c) {
           <label>Сумма пилота, ₽<input name="amount" type="number" min="10000" step="1000" value="30000" inputmode="numeric"></label>
           <label>Срок, дней<input name="durationDays" type="number" min="7" max="120" value="30" inputmode="numeric"></label>
           <label class="tl-wide">Цель по точности, %<input name="target" type="number" min="1" max="100" step="0.1" value="${top ? Math.min(100, Math.round((top.accuracy * 100 + 5) * 10) / 10) : 95}"><small class="muted">База KPI — метрика победителя на ваших финальных данных</small></label>
-        </div><button class="btn" type="submit">Выбрать победителя и создать пилот</button></form></section>${people}${escrow}`;
+        </div><button class="btn" type="submit">Выбрать победителя и создать пилот</button></form></section>
+      <section class="ct-sec card"><h3>Никто не подошёл</h3>
+        <p class="small">Закройте конкурс без победителя, если ни одно решение вам не подходит. Пилот не создаётся, решения остаются у авторов. Оплата участия уже ушла тем, кто прошёл порог точности, — это плата за их работу. Задача уйдёт в обычный подбор.</p>
+        <form id="ctNoWin" class="tl-form"><div class="tl-grid"><label class="tl-wide">Что не так (необязательно, увидят участники)<input name="reason" maxlength="300" placeholder="Например: формат ответа не подходит нашей 1С"></label></div>
+        <button class="btn secondary" type="submit">Закрыть без победителя</button></form></section>${people}${escrow}`;
   }
   if (c.status === 'closed') {
     const w = c.winner;
@@ -382,7 +389,7 @@ function ctOwnerHtml(c) {
       ${ctBoard(c, { owner: true })}${ctAnswers(c)}${people}${escrow}`;
   }
   // fallback
-  return `<div class="banner ct-off">${esc(c.fallback?.reason || 'Конкурс не состоялся')}. ${c.fallback?.openingId ? 'Черновик вакансии уже создан — его можно опубликовать в разделе <a href="#/hire">«Подбор специалистов»</a>.' : '<a href="#/hire">Перейти в подбор специалистов →</a>'}</div>${people}${escrow}`;
+  return `<div class="banner ct-off">${esc(c.fallback?.reason || 'Конкурс не состоялся')}. ${c.fallback?.openingId ? 'Черновик вакансии уже создан — его можно опубликовать в разделе <a href="#/hire">«Подбор специалистов»</a>.' : '<a href="#/hire">Перейти в подбор специалистов →</a>'}</div>${c.closedAt ? `${ctBoard(c, { owner: true })}${ctAnswers(c)}` : ''}${people}${escrow}`;
 }
 
 function ctWireOwner(c) {
@@ -486,6 +493,17 @@ function ctWireOwner(c) {
       toast(e.message, true);
     }
   });
+  const nowin = $('#ctNoWin');
+  if (nowin)
+    nowin.onsubmit = (e) => {
+      e.preventDefault();
+      if (!confirm('Закрыть конкурс без победителя? Пилот не будет создан, задача уйдёт в обычный подбор.')) return;
+      ctAct(nowin.querySelector('[type="submit"]'), 'Закрываю…', async () => {
+        const d = await api(`/contests/${c.id}/no-winner`, { method: 'POST', body: { reason: nowin.reason.value } });
+        ctSet(d.contest);
+        toast('Конкурс закрыт без победителя');
+      });
+    };
   const win = $('#ctWin');
   if (win)
     win.onsubmit = (e) => {
@@ -506,9 +524,9 @@ function ctParticipantHtml(c) {
     <li>Решение — сценарий для модели платформы: инструкция и формат ответа. Данные не покидают платформу</li>
     <li>Платформа прогоняет сценарий по скрытой части данных и считает точность, время на документ и цену</li>
     <li>Во время таймера видна только таблица с псевдонимами — без чужих решений. Не больше ${c.limits.submitsPerDay} отправок в сутки</li>
-    <li>Итоговые места — по финальным данным, которых не видит никто. За сданный прототип — ${rub(c.fee)}; победитель получает оплачиваемый пилот</li>
+    <li>Итоговые места — по финальным данным, которых не видит никто. За прототип с точностью от ${ctPct(c.limits.minAccuracy)} — ${rub(c.fee)}; победитель получает оплачиваемый пилот. Решение ниже порога места и оплаты не получает</li>
   </ul>`;
-  if (c.status === 'fallback') return `<div class="banner ct-off">${esc(c.fallback?.reason || 'Конкурс не состоялся')}.</div>`;
+  if (c.status === 'fallback' && !(c.closedAt && me.status === 'accepted')) return `<div class="banner ct-off">${esc(c.fallback?.reason || 'Конкурс не состоялся')}.</div>`;
   if (me.status === 'declined') return '<p class="muted">Вы отказались от участия.</p>';
   if (me.status === 'invited') {
     return `<section class="ct-sec card"><h3>Вас пригласили в конкурс прототипов</h3>
@@ -522,7 +540,7 @@ function ctParticipantHtml(c) {
   const subs = me.submissions.length
     ? `<section class="ct-sec"><h3>Мои отправки</h3>${me.submissions
         .map(
-          (s) => `<details class="ct-ans"><summary>${esc(ctDate(s.at))} — точность ${ctPct(s.hidden.accuracy)}, балл ${ctNum(s.hidden.score, 1)}${s.final ? ` · финал: ${ctPct(s.final.accuracy)}, ${ctNum(s.final.score, 1)}` : ''}</summary><pre>${esc(s.instruction)}</pre><pre>${esc(s.format)}</pre></details>`,
+          (s) => `<details class="ct-ans"><summary>${esc(ctDate(s.at))} — точность ${ctPct(s.hidden.accuracy)}, балл ${ctNum(s.hidden.score, 1)}${s.qualified === false ? ' <small class="ct-below">ниже порога</small>' : ''}${s.final ? ` · финал: ${ctPct(s.final.accuracy)}, ${ctNum(s.final.score, 1)}` : ''}</summary><pre>${esc(s.instruction)}</pre><pre>${esc(s.format)}</pre></details>`,
         )
         .join('')}</section>`
     : '';
@@ -540,9 +558,12 @@ function ctParticipantHtml(c) {
   }
   // judging / closed
   const mine = c.board?.rows.find((r) => r.me);
+  const head = c.status === 'fallback' ? `${esc(c.fallback?.reason || 'Конкурс закрыт без победителя')}.` : me.winner ? '🏆 Вы победили! Бизнес создал пилот с KPI по вашей метрике.' : c.winnerAlias ? `Победитель — ${esc(c.winnerAlias)}.` : 'Таймер вышел, бизнес выбирает победителя.';
   const result = mine?.place
-    ? `<div class="banner">${me.winner ? '🏆 Вы победили! Бизнес создал пилот с KPI по вашей метрике.' : c.winnerAlias ? `Победитель — ${esc(c.winnerAlias)}.` : 'Таймер вышел, бизнес выбирает победителя.'} Ваше место — <b>${mine.place}</b>, точность на финальных данных ${ctPct(mine.accuracy)}. ${me.paid ? `Оплата участия: ${rub(me.paid)}.` : ''} Ваше решение остаётся вашим${me.winner ? ' до оплаты пилота' : ''}.</div>`
-    : '<div class="banner ct-off">Вы не сдали прототип в этом конкурсе.</div>';
+    ? `<div class="banner">${head} Ваше место — <b>${mine.place}</b>, точность на финальных данных ${ctPct(mine.accuracy)}. ${me.paid ? `Оплата участия: ${rub(me.paid)}.` : ''} Ваше решение остаётся вашим${me.winner ? ' до оплаты пилота' : ''}.</div>`
+    : mine?.at
+      ? `<div class="banner ct-off">${c.status === 'fallback' ? `${head} ` : ''}Ваше решение не набрало порог точности ${ctPct(c.limits.minAccuracy)} на финальных данных (у вас ${ctPct(mine.accuracy)}) — без места и оплаты участия.</div>`
+      : `<div class="banner ct-off">${c.status === 'fallback' ? `${head} ` : ''}Вы не сдали прототип в этом конкурсе.</div>`;
   return `${result}${ctBoard(c)}
     ${c.revealed?.length ? `<section class="ct-sec"><h3>Решения других участников (с их согласия)</h3>${c.revealed.map((r) => `<details class="ct-ans"><summary><b>${esc(r.alias)}</b> — точность ${ctPct(r.accuracy)}, балл ${ctNum(r.score, 1)}</summary><pre>${esc(r.instruction)}</pre><pre>${esc(r.format)}</pre></details>`).join('')}</section>` : ''}
     <section class="ct-sec"><h3>Данные конкурса</h3>${ctDocs(c.openData, 'Открытые примеры', c.fields)}${ctDocs(c.finalData, 'Финальные примеры (открыты после таймера)', c.fields)}</section>
