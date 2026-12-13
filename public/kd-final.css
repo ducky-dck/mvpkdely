@@ -469,3 +469,16 @@ main label :is(input, select, textarea) { font-weight: 400; }
 html[data-theme="dark"] :is(.ct-cta, .ct-intro, .ov2-project, .ov2-empty, .as-confirm, .as-var, .pj2-sum, .pj2-row, .pj2-next, .pj2-kadr, .pj2-side-sec,
   .bz2-company, .hr2-prof, .hr2-stage, .hr2-res, .ex2, .st2-box, .ct2-empty, .op2-card, .op2-row, .tl-op)
   :is(.btn.secondary, .btn.dark):hover { background: #33383f; }
+
+/* ---------- Вход и регистрация на широком экране — по макету «регистр.svg» (архив «К ДЕЛУ АНИМ»):
+   живой фон на весь экран, форма — белая карточка по центру. На телефоне остаётся полоса ниже формы. ---------- */
+@media (min-width: 700px) {
+  .authx { background: transparent; }
+  .authx-bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; height: auto; margin: 0; z-index: -2; -webkit-mask-image: none; mask-image: none; }
+  .authx-top { border-bottom: 0; }
+  .authx-card { max-width: 504px; margin: 40px auto; padding: 40px 64px 32px; background: var(--card, #fff); border-radius: 24px; }
+  .authx-card input:not([type=checkbox]):not([type=radio]) { background: var(--fill); box-shadow: none; }
+  .authx-foot { margin-top: auto; padding: 16px 0 24px; }
+  .authx-foot span, .authx-foot a { color: #fff; }
+  .authx-foot a:hover { color: #fff; text-decoration: underline; }
+}

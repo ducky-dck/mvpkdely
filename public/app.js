@@ -173,6 +173,7 @@ const HOME_FLOW_TEXT = [
 async function viewHome() {
   render(`
   <section class="hero2">
+    <video class="bgv" data-bgv="/video/hero.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
     <div class="hero2-text">
       <p class="eyebrow">Платформа для действующего бизнеса</p>
       <h1>Автоматизируйте рутинные задачи</h1>
@@ -205,6 +206,7 @@ async function viewHome() {
   </section>
 
   <section class="cta-band" aria-labelledby="ctaTitle">
+    <video class="bgv" data-bgv="/video/band.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
     <span class="shine-glow" aria-hidden="true"></span>
     <h2 id="ctaTitle">Начните с одной задачи</h2>
     <p>Разберём, где ИИ может помочь, и предложим первый шаг.</p>

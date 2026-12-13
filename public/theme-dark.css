@@ -400,3 +400,7 @@ html[data-theme="dark"] .vc-badge { background: rgba(63, 185, 80, .16); color: #
 /* дизайн-система: бейджи нейтральные и в тёмной теме; ошибки — красным текстом */
 html[data-theme="dark"] .badge, html[data-theme="dark"] .badge.ok, html[data-theme="dark"] .badge.warn { background: var(--bg); color: var(--ink); }
 html[data-theme="dark"] .badge.bad { background: var(--bg); color: var(--danger); }
+/* живые фоны приглушены так же, как картинки под ними */
+html[data-theme="dark"] .hero2 .bgv.on,
+html[data-theme="dark"] .cta-band .bgv.on { opacity: .5; }
+html[data-theme="dark"] .authx-bg .bgv.on { opacity: .45; }

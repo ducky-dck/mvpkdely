@@ -42,6 +42,7 @@ const MIME = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.mp4': 'video/mp4',
   '.json': 'application/json; charset=utf-8',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
@@ -1680,7 +1681,21 @@ function serveStatic(req, res, pathname) {
     res.writeHead(304, headers);
     return res.end();
   }
-  res.writeHead(200, headers);
+  // Запросы по частям (Range): без них видео-фоны не играют в Safari и не перематываются
+  const size = fs.statSync(file).size;
+  headers['Accept-Ranges'] = 'bytes';
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || '').trim());
+  if (range && (range[1] || range[2])) {
+    const start = range[1] === '' ? Math.max(0, size - Number(range[2])) : Number(range[1]);
+    const end = range[1] !== '' && range[2] !== '' ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) {
+      res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+      return res.end();
+    }
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+    return fs.createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': size });
   fs.createReadStream(file).pipe(res);
 }
 

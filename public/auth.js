@@ -33,7 +33,7 @@ async function loadMe() {
 function authShell(title, inner) {
   return `
   <div class="authx">
-    <div class="authx-bg" aria-hidden="true"><span class="shine-glow"></span></div>
+    <div class="authx-bg" aria-hidden="true"><video class="bgv" data-bgv="/video/auth.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video><span class="shine-glow"></span></div>
     <header class="authx-top">
       <a href="#/" class="authx-logo" aria-label="К делу, на главную"><img src="/logo.svg" alt="К делу" width="103" height="46"></a>
       <a href="#/" class="authx-link">На главную</a>

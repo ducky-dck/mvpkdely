@@ -1313,3 +1313,14 @@ html[data-theme="dark"] .calc-chip input:checked + span { border-color: var(--br
 .vc-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; font-style: normal; white-space: nowrap; }
 .vc-kpi { font-size: 13px; color: var(--muted, #5b6470); }
 .vc-link { font-size: 13px; }
+
+/* --- живые фоны (public/bgvideo.js): видео поверх статичной картинки, картинка — запасной вариант --- */
+.bgv {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%;
+  object-fit: cover; z-index: -2; opacity: 0; transition: opacity .9s ease; pointer-events: none;
+}
+.bgv.on { opacity: 1; }
+.authx-bg .bgv { object-position: center top; }
+/* пока играет видео, переливание картинки под ним не нужно — меньше работы видеокарте */
+.has-bgv::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .bgv { display: none; } }
