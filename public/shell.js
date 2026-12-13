@@ -5,6 +5,13 @@
 
 const ICONS = {
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+  arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  external: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+  filters: '<path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
@@ -41,7 +48,7 @@ const NAV = [
       { id: 'cabinet', label: 'Обзор', href: '#/cabinet', icon: 'grid' },
       { id: 'assistant', label: 'Помощник', href: '#/assistant', icon: 'sparkles' },
       { id: 'projects', label: 'Проекты', href: '#/projects', icon: 'folder', only: 'business' },
-      { id: 'business', label: 'Мой бизнес', href: '#/business', icon: 'rocket', only: 'business' },
+      { id: 'business', label: 'Мой бизнес', href: '#/business', icon: 'briefcase', only: 'business' },
       { id: 'executors', label: 'Исполнители', href: '#/executors', icon: 'users', only: 'business' },
     ],
   },
@@ -57,17 +64,14 @@ const NAV = [
     ],
   },
   {
-    id: 'hiring',
-    title: 'Подбор',
+    // отдельной строкой ниже основных разделов, без заголовка группы (финальный макет)
     only: 'business',
-    items: [
-      { id: 'hire', label: 'Подбор специалистов', href: '#/hire', icon: 'users' },
-      { id: 'contests', label: 'Конкурсы прототипов', href: '#/contests', icon: 'star' },
-    ],
+    items: [{ id: 'hire', label: 'Подбор специалистов', href: '#/hire', icon: 'users' }],
   },
 ];
 
 const TITLES = {
+  cabinet: 'Обзор',
   projects: 'Проекты',
   assistant: 'Помощник',
   project: 'Проект',
@@ -201,6 +205,32 @@ async function shellLoadChats() {
   }
 }
 
+// Проекты в боковой панели: раскрываются в разделе «Проекты», название открывает проект
+const SB_PROJECTS = { list: null, loading: null };
+async function shellLoadProjects(force) {
+  if (state.user?.role !== 'business') return;
+  if (SB_PROJECTS.loading && !force) return SB_PROJECTS.loading;
+  SB_PROJECTS.loading = api('/solutions')
+    .then((r) => (SB_PROJECTS.list = r.projects || []))
+    .catch(() => (SB_PROJECTS.list = SB_PROJECTS.list || []))
+    .finally(() => (SB_PROJECTS.loading = null));
+  await SB_PROJECTS.loading;
+  shellProjects();
+}
+function shellProjects() {
+  const box = document.getElementById('sbProjects');
+  if (!box) return;
+  const path = location.hash.replace(/^#/, '');
+  const inProjects = /^\/(projects|project)(\/|$)/.test(path);
+  const cur = (path.match(/^\/project\/([\w-]+)/) || [])[1];
+  const list = SB_PROJECTS.list || [];
+  box.hidden = !inProjects || !list.length;
+  box.innerHTML = list
+    .map((p) => `<a class="sb-sub${p.id === cur ? ' active' : ''}" href="#/project/${esc(p.id)}" title="${esc(p.title)}">${esc(p.title)}</a>`)
+    .join('');
+  if (inProjects && SB_PROJECTS.list === null) shellLoadProjects();
+}
+
 function shellRefreshUser() {
   buildSidebar();
 }
@@ -215,9 +245,12 @@ function buildSidebar() {
         const link = `<a class="sb-link" href="${it.href}" data-id="${it.id}"${it.action ? ` data-action="${it.action}" role="button"` : ''} data-label="${esc(it.label.toLowerCase())}" title="${esc(it.label)}">
           <span class="sb-ico">${icon(it.icon)}</span><span class="sb-text">${esc(it.label)}</span></a>`;
         // у «Помощника» — кнопка нового чата и список сохранённых чатов
-        return it.id === 'assistant'
-          ? `<div class="sb-row">${link}<a class="sb-plus" href="#/assistant/new" title="Новый чат" aria-label="Новый чат">${icon('plus', 16)}</a></div><div class="sb-chats" id="sbChats"></div>`
-          : link;
+        if (it.id === 'assistant')
+          return u.role === 'executor'
+            ? `${link}<a class="sb-link sb-sublink" href="#/assistant/new" data-id="assistant-new" data-label="новый чат"><span class="sb-ico">${icon('plus', 18)}</span><span class="sb-text">Новый чат</span></a><div class="sb-chats" id="sbChats"></div>`
+            : `${link}<div class="sb-chats" id="sbChats"></div>`;
+        if (it.id === 'projects') return `${link}<div class="sb-projects" id="sbProjects" hidden></div>`;
+        return link;
       })
       .join('');
     if (!g.title) return `<div class="sb-group">${items}</div>`;
@@ -258,7 +291,7 @@ function buildSidebar() {
       <button type="button" class="sb-avatar sb-avatar-btn" id="sbAvatar" title="Загрузить фото" aria-label="Загрузить фото профиля">${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : esc((u.name || '?').trim()[0] || '?').toUpperCase()}<span class="sb-avatar-cam" aria-hidden="true">${icon('camera', 16)}</span></button>
       <input type="file" id="sbAvatarFile" accept="image/jpeg,image/png,image/webp" hidden>
       <button type="button" class="sb-user" id="sbUser" aria-haspopup="menu" aria-expanded="false" title="${esc(u.email)}">
-        <span class="sb-user-info"><b>${esc(u.name)}</b><small>${esc(u.roleLabel || '')}${u.company && u.role === 'business' ? ` · ${esc(u.company)}` : ''}</small></span>
+        <span class="sb-user-info"><b>${esc(u.name)}</b><small>${esc(u.roleLabel || '')}</small></span>
         <span class="sb-user-chev">${icon('chev', 15)}</span>
       </button>
       </div>
@@ -266,6 +299,8 @@ function buildSidebar() {
   wireAvatar();
   shellChats();
   shellLoadChats();
+  SB_PROJECTS.list = null;
+  shellProjects();
 
   // сворачивание групп
   $sidebar.querySelectorAll('.sb-section').forEach((btn) => {
@@ -362,7 +397,7 @@ function filterNav(q) {
 function buildHead() {
   $head.innerHTML = `
     <button type="button" class="ah-btn ah-menu" id="ahMenu" aria-label="Открыть меню">${icon('menu', 20)}</button>
-    <div class="ah-title"><h1 id="ahTitle"></h1><p id="ahSub"></p></div>
+    <div class="ah-title"><h1 id="ahTitle"></h1></div>
     <div class="ah-right">
       <span class="ah-chip" id="ahAi"></span>
       <div class="ah-notif">
@@ -476,17 +511,11 @@ function closeMobileMenu() {
 
 function setTitle(path) {
   const t = document.getElementById('ahTitle');
-  const sub = document.getElementById('ahSub');
   if (!t) return;
   const sec = path.split('/').filter(Boolean)[0] || 'cabinet';
-  if (sec === 'cabinet') {
-    t.textContent = `Добро пожаловать, ${firstName(state.user)}`;
-    const d = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    sub.textContent = d.charAt(0).toUpperCase() + d.slice(1);
-  } else {
-    t.textContent = TITLES[sec] || 'К делу';
-    sub.textContent = 'Кабинет · ' + (state.user?.roleLabel || '');
-  }
+  // в шапке только название страницы — без «Кабинет · роль» и без подзаголовка (финальный макет)
+  t.textContent = TITLES[sec] || 'К делу';
+  document.body.dataset.section = sec;
   document.title = `${t.textContent} — К делу`;
   // Заголовок страницы уже в шапке кабинета — такой же h1 в самой странице не дублируем.
   const h1 = document.querySelector('#app h1');
@@ -577,6 +606,7 @@ function shellAfterRoute(path) {
     else a.removeAttribute('aria-current');
   });
   setTitle(path);
+  shellProjects(); // список проектов раскрыт в разделе «Проекты», текущий — белой плашкой
   closeMenus();
   closeMobileMenu();
   refreshOverview();

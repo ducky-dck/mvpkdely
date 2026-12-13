@@ -1,0 +1,473 @@
+/* «К ДЕЛУ» — финальные макеты (пакет k-delu-for-claude-final): оболочка кабинета и экраны.
+   Подключается после ds.css и до тёмной темы. Палитра брендбука: #FFFFFF фон, #EDF0F2 боковая панель,
+   #F1F2F4 плашки и неактивные элементы, #192027 текст, #515960 подписи, #DEE2E6 разделители,
+   #86C8FF единственный акцент (текст на нём графитовый). Без обводок и декоративных теней. */
+:root { --side: #edf0f2; --sb-w: 248px; --page-pad: 44px; --kd-page: #fff; --kd-white: #fff; }
+html[data-theme="dark"] { --side: #17191d; --kd-page: #121418; --kd-white: #2a2e35; }
+
+/* ---------- оболочка: боковая панель на #EDF0F2, содержимое — на белом без «панели» ---------- */
+body.is-auth { background: var(--kd-page); }
+body.is-auth .sidebar { background: var(--side); width: var(--sb-w); padding: 16px 12px 12px; }
+body.is-auth .shell-main { margin: 0 0 0 var(--sb-w); min-height: 100vh; border-radius: 0; background: var(--kd-page); box-shadow: none; }
+.sb-top { margin-bottom: 14px; }
+.sb-search { height: 40px; border-radius: 12px; background: var(--kd-white); }
+
+.sb-link { position: relative; height: 40px; padding: 0 12px; font: 400 14px/20px "Montserrat", sans-serif; }
+.sb-link.active { background: var(--kd-white); font-weight: 700; }
+/* активный пункт: белая плашка и тонкая голубая метка слева */
+.sb-link.active::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 2px 2px 0; background: var(--accent); }
+.sb-group + .sb-group { margin-top: 24px; }
+.sb-section { font: 700 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.sb-sublink .sb-ico { color: var(--muted); }
+
+/* проекты в боковой панели — как в ChatGPT: с отступом под «Проектами», текущий — белой плашкой */
+.sb-projects { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px; padding-left: 32px; }
+.sb-projects[hidden] { display: none; }
+.sb-sub { display: block; padding: 6px 10px; border-radius: 10px; color: var(--ink); text-decoration: none; font: 400 13px/18px "Montserrat", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-sub:hover { background: rgba(25, 32, 39, .05); }
+.sb-sub.active { background: var(--kd-white); font-weight: 700; }
+
+/* шапка: только название страницы (34/42) и действия; подписи роли нет */
+.apphead { position: relative; padding: 32px var(--page-pad) 8px; align-items: center; }
+.ah-title h1 { font: 700 34px/42px "Montserrat", sans-serif; letter-spacing: 0; }
+.ah-title p { display: none; }
+.ah-btn { background: var(--fill); }
+body.is-auth .container { padding: 16px var(--page-pad) 64px; }
+
+/* «Обзор»: колонка 960 px по центру — и заголовок над ней */
+body[data-section="cabinet"] .apphead .ah-title { max-width: 960px; margin: 0 auto; }
+body[data-section="cabinet"] .apphead .ah-right { position: absolute; right: 24px; top: 32px; }
+
+/* ---------- «Обзор» ---------- */
+.ov2 { max-width: 960px; margin: 0 auto; display: grid; gap: 40px; }
+.ov2-sec { display: grid; gap: 16px; }
+.ov2-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ov2-h { margin: 0; font: 700 20px/26px "Montserrat", sans-serif; }
+.ov2-all { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font: 700 13px/18px "Montserrat", sans-serif; }
+.ov2-all svg { width: 18px; height: 18px; }
+.ov2-all:hover { text-decoration: underline; }
+.ov2-project, .ov2-empty { display: grid; gap: 8px; justify-items: start; padding: 24px; border-radius: 16px; background: var(--fill); }
+.ov2-project h3 { margin: 4px 0 0; font: 700 27px/34px "Montserrat", sans-serif; }
+.ov2-project h3 a { color: var(--ink); text-decoration: none; }
+.ov2-project h3 a:hover { text-decoration: underline; }
+.ov2-project p, .ov2-empty p { margin: 0; font: 400 16px/24px "Montserrat", sans-serif; }
+.ov2-project small, .ov2-empty small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.ov2-project-foot { width: 100%; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.ov2-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--kd-white); font: 700 12px/16px "Montserrat", sans-serif; }
+.ov2-empty h3 { margin: 0; font: 700 20px/26px "Montserrat", sans-serif; }
+.ov2-empty .btn { margin-top: 16px; }
+.ov2 .btn svg, .ov2-new svg { width: 18px; height: 18px; }
+.ov2-new { justify-self: start; gap: 8px; }
+.ov2-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ov2-q { display: flex; align-items: flex-start; gap: 12px; padding: 24px; border-radius: 16px; background: var(--fill); color: var(--ink); text-decoration: none; }
+.ov2-q:hover { background: #e9ebee; }
+.ov2-q-ico, .ov2-q-go { flex: none; display: grid; color: var(--muted); }
+.ov2-q-text { flex: 1; display: grid; gap: 4px; }
+.ov2-q-text b { font: 700 16px/22px "Montserrat", sans-serif; }
+.ov2-q-text small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+
+@media (max-width: 900px) {
+  body.is-auth .shell-main { margin: 0; }
+  body.is-auth .sidebar { width: min(300px, 86vw); }
+  .apphead { padding: 12px 16px 10px; }
+  .ah-title h1 { font-size: 20px; line-height: 26px; }
+  body[data-section="cabinet"] .apphead .ah-right { position: static; }
+  body.is-auth .container { padding: 16px 16px 48px; }
+  .ov2 { gap: 32px; }
+  .ov2-project h3 { font-size: 20px; line-height: 26px; }
+  .ov2-project-foot { flex-direction: column; align-items: stretch; }
+  .ov2-quick { grid-template-columns: 1fr; }
+}
+
+/* мелочи оболочки по макету */
+body.is-auth .container { padding-top: 24px; }
+.sb-search input { font: 400 13px/18px "Montserrat", sans-serif; }
+.sb-search kbd { font-size: 11px; padding: 2px 4px; }
+.sb-legal { font: 400 11px/16px "Montserrat", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Помощник (03-assistant, 00–04) ---------- */
+.ap-page { max-width: 780px; }
+.ap-title { margin: 0; font: 700 27px/34px "Montserrat", sans-serif; }
+.ap-hero { gap: 16px; padding: 24px 0 48px; }
+.ap-hero .ap-title { text-align: center; }
+.ap-sub { margin: 0; font: 400 16px/24px "Montserrat", sans-serif; color: var(--muted); }
+.ap-hero .ap-composer { max-width: 780px; }
+.ap-chips { justify-content: flex-start; width: 100%; max-width: 780px; gap: 12px; }
+.ap-sugg { height: 40px; padding: 0 16px; border-radius: 8px; background: var(--fill); font: 400 13px/18px "Montserrat", sans-serif; }
+.ap-sugg:hover { background: #e9ebee; }
+/* поле: серая плашка без обводки, круглая кнопка отправки */
+.ap-composer { max-width: none; border: 0; border-radius: 16px; background: var(--fill); padding: 16px 16px 12px; }
+.ap-composer:focus-within { box-shadow: inset 0 0 0 1px var(--line); }
+.ap-send { border-radius: 50%; background: var(--kd-white); color: var(--ink); }
+/* переписка: заголовок колонки и «Новый разговор» справа, под ними разделитель */
+.ap-top { justify-content: space-between; align-items: center; gap: 16px; margin: 0 0 24px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.ap-top .btn { min-height: 40px; background: var(--fill); }
+.ap-thread { gap: 16px; }
+.ap-msg { max-width: 100%; }
+.ap-msg.me .ap-ava { display: none; }
+.ap-ava { width: 20px; height: 20px; background: none; margin-top: 8px; }
+.ap-bubble { max-width: 560px; padding: 12px 16px; border-radius: 12px; font: 400 14px/20px "Montserrat", sans-serif; }
+.ap-msg.me .ap-bubble { max-width: 480px; }
+.ap-wide { max-width: 100%; }
+.ap-wide .as-vars { grid-template-columns: 1fr; padding-left: 0; gap: 12px; }
+.ap-wide .as-confirm, .ap-wide .as-msg.act { margin-left: 0; padding-left: 0; }
+.as-confirm { border: 0; background: var(--fill); padding: 16px; border-radius: 16px; }
+.as-confirm p { color: var(--ink); }
+
+/* варианты: серая карточка, кликабельна целиком; «Подробнее» раскрывает на месте */
+.as-vars-label { margin: 8px 0 8px; font: 400 12px/16px "Montserrat", sans-serif; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); }
+.as-var { padding: 12px; border-radius: 16px; background: var(--fill); gap: 8px; cursor: pointer; font-size: 14px; transition: background .15s; }
+.as-var:hover { background: #e9ebee; }
+.as-var-top { display: grid; gap: 12px; padding: 12px; border-radius: 12px; }
+.as-var:has(.as-var-more[open]) .as-var-top { background: var(--kd-white); } /* раскрытый вариант: верх карточки — белой плашкой */
+.as-var header { gap: 12px; }
+.as-var header b { font: 700 16px/22px "Montserrat", sans-serif; }
+.as-var-n { width: 28px; height: 28px; background: var(--kd-white); font: 700 13px/1 "Montserrat", sans-serif; }
+.as-var-kind { font: 400 12px/16px "Montserrat", sans-serif; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.as-var-approach { margin: 0; font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.as-var-nums { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.as-var-nums div { background: none; padding: 0; border-radius: 0; }
+.as-var-nums dt { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.as-var-nums dd { font: 700 16px/22px "Montserrat", sans-serif; }
+.as-var-more { padding: 0 12px 4px; }
+.as-var-more summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; font: 700 13px/18px "Montserrat", sans-serif; cursor: pointer; }
+.as-var-more summary::-webkit-details-marker { display: none; }
+.as-var-more summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 2px 4px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transform-origin: 50% 50%; transition: transform .15s; }
+.as-var-more[open] summary::before { transform: rotate(225deg); margin: 4px 2px 0; }
+.as-var-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
+.as-var-cols b { font: 700 13px/18px "Montserrat", sans-serif; }
+.as-var-cols ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.as-var-src { margin: 12px 0 0; font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+
+/* готовое сравнение: строки в одинаковых колонках, рекомендация под таблицей */
+.as-cmp { margin-top: 16px; padding: 24px; border-radius: 16px; background: var(--fill); }
+.as-cmp h3 { margin: 0 0 16px; font: 700 20px/26px "Montserrat", sans-serif; }
+.as-cmp-table { padding: 4px 16px; border-radius: 12px; background: var(--kd-white); }
+.as-cmp-row { display: grid; grid-template-columns: minmax(0, 2.4fr) repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; padding: 12px 0; font: 400 14px/20px "Montserrat", sans-serif; cursor: pointer; }
+.as-cmp-row + .as-cmp-row { border-top: 1px solid var(--line); }
+.as-cmp-head { cursor: default; font: 700 12px/16px "Montserrat", sans-serif; color: var(--ink); padding: 10px 0; }
+.as-cmp-row:not(.as-cmp-head):hover b { text-decoration: underline; }
+.as-cmp-name { display: flex; gap: 10px; align-items: flex-start; }
+.as-cmp-name i { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); font: 700 12px/1 "Montserrat", sans-serif; font-style: normal; }
+.as-cmp-name i.on { background: var(--accent); color: var(--on-accent); }
+.as-cmp-name span { display: grid; }
+.as-cmp-name small { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.as-cmp-q { color: var(--muted); }
+.as-cmp-rec { margin: 16px 0 4px; font: 700 15px/20px "Montserrat", sans-serif; }
+.as-cmp-note { margin: 0; font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+
+@media (max-width: 760px) {
+  .as-var-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .as-var-cols { grid-template-columns: 1fr; }
+  .as-cmp { padding: 16px; }
+  .as-cmp-table { overflow-x: auto; }
+  .as-cmp-row { min-width: 560px; }
+}
+
+/* Помощник: шапка кабинета не занимает строку — колокольчик справа поверх, колонка начинается сверху */
+@media (min-width: 901px) {
+  body[data-section="assistant"] .apphead { position: absolute; top: 0; right: 0; left: auto; z-index: 5; padding: 24px; }
+  body[data-section="assistant"] .apphead .ah-title { display: none; }
+  body[data-section="assistant"].is-auth .container { padding-top: 28px; }
+}
+.sb-search kbd { flex: none; }
+
+/* ---------- Страница проекта (04-projects: «ПРОЕКТ 2» и контрольная точка) ---------- */
+.pj2 { display: grid; gap: 24px; max-width: 1200px; }
+.pj2-back { justify-self: start; color: var(--ink); text-decoration: none; font: 700 13px/18px "Montserrat", sans-serif; }
+.pj2-back:hover { text-decoration: underline; }
+.pj2-sum { display: grid; gap: 12px; padding: 24px; border-radius: 16px; background: var(--fill); }
+.pj2-sum h2 { margin: 0; font: 700 27px/34px "Montserrat", sans-serif; }
+.pj2-lead { margin: 0; font: 400 16px/24px "Montserrat", sans-serif; }
+.pj2-ms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.pj2-m { display: grid; gap: 4px; padding: 16px; border-radius: 12px; background: var(--kd-white); }
+.pj2-m small { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.pj2-m b { font: 700 20px/26px "Montserrat", sans-serif; }
+.pj2-sum-foot { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.pj2-note { margin: 0; text-align: right; font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.pj2-more summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font: 700 13px/18px "Montserrat", sans-serif; }
+.pj2-more summary::-webkit-details-marker { display: none; }
+.pj2-more summary::before { content: ""; width: 7px; height: 7px; margin: 0 2px 4px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform .15s; }
+.pj2-more[open] summary::before { transform: rotate(225deg); margin: 4px 2px 0; }
+.pj2-more-body { display: grid; gap: 6px; margin-top: 10px; font: 400 14px/20px "Montserrat", sans-serif; }
+.pj2-more-body p { margin: 0; }
+
+.pj2-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.pj2-h { margin: 0 0 16px; font: 700 27px/34px "Montserrat", sans-serif; }
+.pj2-route { display: grid; gap: 12px; }
+.pj2-route .pj2-h { margin-bottom: 4px; }
+.pj2-row { padding: 16px 16px 16px 20px; border-radius: 16px; background: var(--fill); }
+.pj2-row-main { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.pj2-row h4 { margin: 0; font: 700 16px/22px "Montserrat", sans-serif; }
+.pj2-k { display: block; margin-top: 2px; font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.pj2-row.is-cp .pj2-k { margin: 0 0 2px; font-size: 12px; }
+.pj2-btns { display: flex; gap: 8px; flex: none; }
+.pj2-btns .btn { min-height: 40px; padding: 0 16px; font-size: 14px; }
+/* три состояния «Готово»: серое — выполнено, голубое — текущий этап, белое — будущий */
+.pj2 .btn.pj2-white, .pj2 .btn.pj2-white:hover { background: var(--kd-white); color: var(--ink); }
+.pj2 .btn.pj2-white[disabled] { opacity: 1; cursor: default; }
+.pj2 .btn.pj2-done, .pj2 .btn.pj2-done[disabled] { background: transparent; color: var(--muted); opacity: 1; cursor: default; }
+.pj2-row.is-done h4 { color: var(--muted); }
+
+/* внутренняя белая плашка: форма факта и результат */
+.pj2-in { margin-top: 16px; padding: 20px; border-radius: 12px; background: var(--kd-white); display: grid; gap: 12px; }
+.pj2-in h4 { margin: 0; font: 700 20px/26px "Montserrat", sans-serif; }
+.pj2-in-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pj2-in-head small, .pj2-cap { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); margin: 0; }
+.pj2-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pj2-fields label { display: grid; gap: 6px; align-content: start; font: 700 12px/16px "Montserrat", sans-serif; margin: 0; }
+.pj2-input { position: relative; display: block; }
+.pj2-input input { width: 100%; padding-right: 40px; background: var(--fill) !important; }
+.pj2-input i { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font: 400 13px/18px "Montserrat", sans-serif; font-style: normal; color: var(--muted); }
+.pj2-fields small { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.pj2-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.pj2-table { display: grid; }
+.pj2-tr { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr 1fr; gap: 12px; padding: 8px 0; font: 400 13px/18px "Montserrat", sans-serif; }
+.pj2-tr + .pj2-tr { border-top: 1px solid var(--line); }
+.pj2-th { font-weight: 700; font-size: 12px; }
+.pj2-tr > :last-child { text-align: right; font-weight: 700; }
+.pj2-tr .is-bad { color: var(--danger); }
+.pj2-next { padding: 12px 16px; border-radius: 12px; background: var(--fill); font: 400 13px/18px "Montserrat", sans-serif; }
+.pj2-next b { display: block; margin-bottom: 2px; }
+.pj2-next p { margin: 0; }
+
+.pj2-kadr { padding: 16px 20px; border-radius: 16px; background: var(--fill); }
+.pj2-kadr h3 { margin: 0 0 6px; font: 700 20px/26px "Montserrat", sans-serif; }
+.pj2-kadr ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.pj2-kadr li { padding: 10px 0; font: 400 14px/20px "Montserrat", sans-serif; }
+.pj2-kadr li + li { border-top: 1px solid var(--line); }
+.pj2-kadr li.is-done { color: var(--muted); }
+
+.pj2-side { display: grid; gap: 12px; }
+.pj2-side-sec { padding: 20px; border-radius: 16px; background: var(--fill); }
+.pj2-side-sec h3 { margin: 0 0 10px; font: 700 20px/26px "Montserrat", sans-serif; }
+.pj2-side-sec ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.pj2-side-sec li { display: grid; gap: 2px; font: 400 14px/20px "Montserrat", sans-serif; }
+.pj2-side-sec small { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.pj2-alt { padding: 0; border: 0; background: none; text-align: left; font: 700 14px/20px "Montserrat", sans-serif; color: var(--ink); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 1100px) { .pj2-cols { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .pj2-ms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pj2-sum { padding: 18px; }
+  .pj2-sum h2 { font-size: 22px; line-height: 28px; }
+  .pj2-m b { font-size: 17px; }
+  .pj2-sum-foot, .pj2-row-main { flex-direction: column; align-items: stretch; }
+  .pj2-note { text-align: left; }
+  .pj2-btns { flex-wrap: wrap; }
+  .pj2-fields { grid-template-columns: 1fr; }
+  .pj2-tr { grid-template-columns: minmax(0, 1.6fr) 1fr 1fr; }
+  .pj2-tr > :nth-child(2) { display: none; }
+}
+
+/* ---------- Мой бизнес, подбор специалистов, каталог исполнителей (05-business-and-hire) ---------- */
+body[data-section="business"] .apphead .ah-title, body[data-section="hire"] .apphead .ah-title, body[data-section="executors"] .apphead .ah-title { max-width: 960px; margin: 0 auto; }
+body[data-section="business"] .apphead .ah-right, body[data-section="hire"] .apphead .ah-right, body[data-section="executors"] .apphead .ah-right { position: absolute; right: 24px; top: 32px; }
+.bz2-company { display: grid; gap: 8px; padding: 24px; border-radius: 16px; background: var(--fill); }
+.bz2-company h3 { margin: 0; font: 700 27px/34px "Montserrat", sans-serif; }
+.bz2-company > small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.bz2-company p { margin: 4px 0 0; font: 400 16px/24px "Montserrat", sans-serif; }
+.bz2-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 8px; }
+.bz2-foot small { display: block; font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.bz2-foot b { font: 700 16px/22px "Montserrat", sans-serif; }
+.bz2-list { display: grid; gap: 12px; }
+.bz2-list .ov2-q { align-items: center; }
+
+.hr2-cap { margin: 4px 0 0; font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.hr2-cap a { color: var(--ink); }
+.hr2-ask { display: grid; gap: 16px; justify-items: start; }
+.hr2-ask textarea { width: 100%; min-height: 96px; }
+.hr2-sub { margin: 8px 0; font: 700 20px/26px "Montserrat", sans-serif; }
+.hr2-empty { margin: 0; font: 400 16px/24px "Montserrat", sans-serif; color: var(--muted); }
+.hr2-empty a { color: var(--ink); }
+.hr2-inbox { padding-top: 24px; border-top: 1px solid var(--line); }
+.hr2-prof { border-radius: 16px; background: var(--fill); }
+.hr2-prof.is-open { padding: 24px; display: grid; gap: 16px; }
+.hr2-prof-head { display: flex; justify-content: space-between; gap: 16px; }
+.hr2-prof-head h3 { margin: 0; font: 700 20px/26px "Montserrat", sans-serif; }
+.hr2-prof-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 20px 24px; border: 0; border-radius: 16px; background: none; color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
+.hr2-prof-row b { flex: 1; font: 700 16px/22px "Montserrat", sans-serif; }
+.hr2-prof-row small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.hr2-chev { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.hr2-prof.is-open .hr2-chev svg { transform: rotate(180deg); }
+.hr2-prof #profForm .tl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hr2-stage { padding: 24px; border-radius: 16px; background: var(--fill); }
+.hr2-stage h3 { margin: 0; font: 700 20px/26px "Montserrat", sans-serif; }
+.hr2-list { display: grid; gap: 12px; }
+.hr2-res { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 20px 24px; border-radius: 16px; background: var(--fill); color: var(--ink); text-decoration: none; }
+.hr2-res:hover { background: #e9ebee; }
+.hr2-res-main { display: grid; gap: 2px; }
+.hr2-res-main b { font: 700 16px/22px "Montserrat", sans-serif; }
+.hr2-res-main small, .hr2-res-skill { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.hr2-back { justify-self: start; gap: 8px; }
+.hr2-back svg { transform: rotate(180deg); width: 18px; height: 18px; }
+
+.ex2-page { max-width: 960px; margin: 0 auto; display: grid; gap: 24px; }
+.ex2-cap { margin: -8px 0 0; font: 400 16px/24px "Montserrat", sans-serif; color: var(--muted); }
+.ex2-bar { display: flex; gap: 12px; align-items: center; }
+.ex2-search { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 12px; background: var(--fill); color: var(--muted); margin: 0; }
+.ex2-search input { flex: 1; min-height: 0; padding: 0; background: transparent !important; box-shadow: none !important; }
+.ex2-fbtn { gap: 8px; }
+.ex2-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.ex2-tags[hidden] { display: none; }
+.ex2-tags .tag { border: 0; cursor: pointer; }
+.ex2-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ex2 { display: grid; align-content: start; gap: 12px; padding: 8px 8px 16px; border-radius: 16px; background: var(--fill); color: var(--ink); text-decoration: none; }
+.ex2:hover { background: #e9ebee; }
+.ex2-top { display: grid; gap: 2px; padding: 12px; border-radius: 12px; background: var(--kd-white); }
+.ex2-name { display: flex; justify-content: space-between; gap: 8px; }
+.ex2-name b { font: 700 16px/22px "Montserrat", sans-serif; }
+.ex2-ok { display: grid; color: var(--ink); }
+.ex2-ok svg { width: 18px; height: 18px; }
+.ex2-top > small, .ex2-meta small { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.ex2-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; }
+.ex2-meta b { font: 700 13px/18px "Montserrat", sans-serif; white-space: nowrap; }
+.ex2-about { padding: 0 8px; font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+
+@media (max-width: 900px) {
+  body[data-section="business"] .apphead .ah-right, body[data-section="hire"] .apphead .ah-right, body[data-section="executors"] .apphead .ah-right { position: static; }
+  .ex2-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .ex2-grid { grid-template-columns: 1fr; }
+  .ex2-bar { flex-wrap: wrap; }
+  .ex2-search { flex-basis: 100%; }
+  .hr2-res { grid-template-columns: minmax(0, 1fr) auto; }
+  .hr2-res-skill { display: none; }
+  .hr2-prof #profForm .tl-grid { grid-template-columns: 1fr; }
+  .bz2-foot { flex-direction: column; align-items: stretch; }
+}
+
+/* ---------- Настройки (08-settings) и конкурсы (09-contests) ---------- */
+body[data-section="settings"] .apphead .ah-title, body[data-section="contests"] .apphead .ah-title, body[data-section="resume"] .apphead .ah-title,
+body[data-section="openings"] .apphead .ah-title, body[data-section="invitations"] .apphead .ah-title { max-width: 960px; margin: 0 auto; }
+body[data-section="settings"] .apphead .ah-right, body[data-section="contests"] .apphead .ah-right, body[data-section="resume"] .apphead .ah-right,
+body[data-section="openings"] .apphead .ah-right, body[data-section="invitations"] .apphead .ah-right { position: absolute; right: 24px; top: 32px; }
+.st2 { gap: 32px; }
+.st2-sec { padding-top: 32px; border-top: 1px solid var(--line); }
+.st2 .tl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st2 label { font: 700 12px/16px "Montserrat", sans-serif; }
+.st2-ro { position: relative; display: block; }
+.st2-ro input { color: var(--muted); padding-right: 44px; }
+.st2-ro svg { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); }
+.st2-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.st2-row b { display: block; font: 700 16px/22px "Montserrat", sans-serif; }
+.st2-row small { display: block; font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.st2-row .btn { flex: none; }
+.st2-box { padding: 20px; border-radius: 16px; background: var(--fill); }
+.st2-box[hidden] { display: none; }
+.st2-box input:not([type=checkbox]):not([type=radio]) { background: var(--kd-white); }
+.st2-docs { display: grid; }
+.st2-doc { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; color: var(--ink); text-decoration: none; font: 400 16px/24px "Montserrat", sans-serif; }
+.st2-doc + .st2-doc { border-top: 1px solid var(--line); }
+.st2-doc svg { width: 18px; height: 18px; color: var(--muted); }
+.st2-doc:hover span { text-decoration: underline; }
+.st2 .st-danger { border-color: var(--line); }
+
+.ct2-lead { margin: -8px 0 0; font: 400 16px/24px "Montserrat", sans-serif; color: var(--muted); }
+.ct2-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ct2-tiles > div { display: grid; gap: 6px; align-content: start; padding: 24px; border-radius: 16px; background: var(--fill); }
+.ct2-tiles b { font: 700 16px/22px "Montserrat", sans-serif; }
+.ct2-tiles small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.ct2-empty { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 24px; border-radius: 16px; background: var(--fill); }
+.ct2-empty b { display: block; font: 700 16px/22px "Montserrat", sans-serif; }
+.ct2-empty small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+
+@media (max-width: 900px) {
+  body[data-section="settings"] .apphead .ah-right, body[data-section="contests"] .apphead .ah-right, body[data-section="resume"] .apphead .ah-right,
+  body[data-section="openings"] .apphead .ah-right, body[data-section="invitations"] .apphead .ah-right { position: static; }
+}
+@media (max-width: 640px) {
+  .st2 .tl-grid, .ct2-tiles { grid-template-columns: 1fr; }
+  .st2-row, .ct2-empty { flex-direction: column; align-items: stretch; }
+}
+
+/* ---------- Исполнитель: резюме, вакансии, приглашения (06-executor-side) ---------- */
+.rs2 { max-width: 960px; margin: 0 auto; display: grid; gap: 32px; }
+.rs2-head { display: grid; gap: 8px; }
+.rs2-progress { display: flex; justify-content: space-between; font: 700 13px/18px "Montserrat", sans-serif; }
+.rs2-bar { height: 2px; background: var(--line); }
+.rs2-bar i { display: block; height: 100%; background: var(--accent); }
+.rs2-links { display: flex; gap: 32px; margin-top: 8px; }
+.rs2-link { padding: 0; border: 0; background: none; color: var(--ink); font: 700 13px/18px "Montserrat", sans-serif; text-decoration: none; cursor: pointer; }
+.rs2-link:hover { text-decoration: underline; }
+.rs2-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.rs2-opts .rs-opt { display: grid; gap: 4px; padding: 20px; border-radius: 16px; background: var(--fill); text-align: left; }
+.rs2-opts .rs-opt:hover { background: #e9ebee; }
+.rs2-opts .rs-opt b { display: flex; align-items: center; gap: 8px; font: 700 16px/22px "Montserrat", sans-serif; }
+.rs2-opts .rs-opt b svg { width: 18px; height: 18px; color: var(--muted); }
+.rs2-opts .rs-opt small { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.rs2-blocks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.rs2-blocks .rs-block { border-radius: 0; background: none; border-bottom: 1px solid var(--line); }
+.rs2-blocks .rs-block-head { width: 100%; display: flex; align-items: center; gap: 16px; padding: 14px 4px; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); }
+.rs2-blocks .rs-num { flex: none; width: 24px; height: auto; border-radius: 0; background: none; font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.rs2-blocks .rs-title { flex: 1; font: 700 16px/22px "Montserrat", sans-serif; }
+.rs2-chev { display: grid; color: var(--muted); transition: transform .15s; }
+.rs2-blocks .rs-block.is-open { margin: 8px 0; padding: 4px 16px 20px; border: 0; border-radius: 16px; background: var(--fill); }
+.rs2-blocks .rs-block.is-open .rs2-chev { transform: rotate(180deg); }
+.rs2-blocks .rs-block.is-open .rs-title { font-size: 20px; line-height: 26px; }
+.rs2-blocks .rs-block-body input:not([type=checkbox]):not([type=radio]):not([type=file]), .rs2-blocks .rs-block-body select, .rs2-blocks .rs-block-body textarea { background: var(--kd-white); }
+.rs2-blocks .rs-block-foot { display: flex; justify-content: flex-end; }
+.rs2-vis { padding-top: 24px; border-top: 1px solid var(--line); background: none; }
+
+.op2 { gap: 24px; }
+.op2-tabs { display: flex; gap: 8px; }
+.op2-tabs button { min-height: 40px; padding: 0 20px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 400 14px/20px "Montserrat", sans-serif; cursor: pointer; position: relative; }
+.op2-tabs button[aria-selected="true"] { background: var(--fill); font-weight: 700; }
+.op2-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 20px; bottom: 6px; width: 16px; height: 2px; border-radius: 2px; background: var(--accent); }
+.op2-tabs small { color: var(--muted); font-weight: 400; }
+.op2-list { display: grid; gap: 16px; }
+.op2-card { display: grid; gap: 8px; padding: 24px; border-radius: 16px; background: var(--fill); }
+.op2-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.op2-card h3 { margin: 0; font: 700 20px/26px "Montserrat", sans-serif; }
+.op2-card header small, .op2-match, .op2-note { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+.op2-pay { display: flex; gap: 24px; align-items: baseline; margin: 8px 0 0; }
+.op2-pay b { font: 700 16px/22px "Montserrat", sans-serif; }
+.op2-pay small { font: 400 13px/18px "Montserrat", sans-serif; color: var(--muted); }
+.op2-lead { margin: 4px 0 0; font: 400 16px/24px "Montserrat", sans-serif; }
+.op2-card footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.op2-more summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font: 700 13px/18px "Montserrat", sans-serif; }
+.op2-more summary::-webkit-details-marker { display: none; }
+.op2-more summary::after { content: ""; width: 7px; height: 7px; margin-bottom: 4px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+.op2-more[open] summary::after { transform: rotate(225deg); margin: 4px 0 0; }
+.op2-more ul { margin: 8px 0; padding-left: 18px; font: 400 14px/20px "Montserrat", sans-serif; }
+.op2 .btn.op2-apply, .op2 .fav-btn { background: var(--kd-white); color: var(--ink); }
+.op2-acts { display: flex; gap: 8px; flex: none; }
+.op2-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 24px; border-radius: 16px; background: var(--fill); }
+.op2-row b { display: block; font: 700 16px/22px "Montserrat", sans-serif; }
+.op2-row small { font: 400 12px/16px "Montserrat", sans-serif; color: var(--muted); }
+
+@media (max-width: 640px) {
+  .rs2-opts { grid-template-columns: 1fr; }
+  .op2-card footer { flex-direction: column; align-items: stretch; }
+  .op2-acts { justify-content: flex-end; }
+}
+
+/* ---------- Лендинг: примеры задач и четыре шага (01-landing-and-login) ---------- */
+.lp2-ex { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
+.lp2-ex h2, .lp2-flow h2 { margin: 0 0 24px; font: 700 27px/34px "Montserrat", sans-serif; }
+.lp2-ex-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 20px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.lp2-ex-row a { color: var(--ink); text-decoration: none; font: 700 16px/22px "Montserrat", sans-serif; }
+.lp2-ex-row a:hover { text-decoration: underline; }
+.lp2-flow { margin-top: 48px; }
+.lp2-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.lp2-steps details { border-radius: 12px; background: var(--accent); color: var(--on-accent); }
+.lp2-steps summary { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; list-style: none; cursor: pointer; font: 700 14px/20px "Montserrat", sans-serif; }
+.lp2-steps summary::-webkit-details-marker { display: none; }
+.lp2-steps .n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--kd-white); font: 700 12px/1 "Montserrat", sans-serif; }
+.lp2-steps p { margin: 0; padding: 0 12px 14px 50px; font: 400 13px/18px "Montserrat", sans-serif; }
+.lp2-steps p a { color: var(--on-accent); font-weight: 700; }
+@media (max-width: 900px) { .lp2-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .lp2-ex-row, .lp2-steps { grid-template-columns: 1fr; } }
+
+/* ---------- Вход и регистрация: одна форма по центру, стеклянная полоса ниже ---------- */
+.authx { background: var(--kd-page); padding: 0 24px; }
+.authx-top { order: 1; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.authx-card { order: 2; max-width: 400px; margin: 40px auto 32px; padding: 0; background: transparent; box-shadow: none; border-radius: 0; }
+.authx-card h1, .authx-card .authx-title { text-align: center; font: 700 34px/42px "Montserrat", sans-serif; }
+.authx-card input:not([type=checkbox]):not([type=radio]) { background: var(--kd-white); box-shadow: inset 0 0 0 1px var(--line); }
+.authx-bg { order: 3; position: relative; inset: auto; align-self: stretch; height: 140px; margin: 0 -24px; z-index: 0;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 35%); mask-image: linear-gradient(180deg, transparent 0%, #000 35%); }
+.authx-foot { order: 4; margin-top: 0; padding-top: 16px; }
+.authx-foot span, .authx-foot a { color: var(--muted, #515960); text-shadow: none; font-size: 13px; }
+.authx-foot a:hover { color: var(--ink, #192027); }

@@ -281,44 +281,78 @@ function projectsSummaryHtml(list) {
     <div class="tl-row"><a class="btn secondary" href="#/projects">Все проекты</a><button type="button" class="btn secondary" data-open-assistant>Новая задача</button></div>`;
 }
 
+// «Обзор» бизнеса по финальному макету: текущий проект (или пусто) и быстрый доступ — без приветствия и счётчиков
+const kdIco = (name) => (typeof icon === 'function' ? icon(name) : '');
+const ovQuick = (items) =>
+  `<section class="ov2-sec"><h2 class="ov2-h">Быстрый доступ</h2><div class="ov2-quick">${items
+    .map(([href, ico, title, sub]) => `<a class="ov2-q" href="${href}"><span class="ov2-q-ico">${kdIco(ico)}</span><span class="ov2-q-text"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="ov2-q-go">${kdIco('arrow')}</span></a>`)
+    .join('')}</div></section>`;
+function projectStatus(p) {
+  if (p.openDecisions) return 'Нужно решение';
+  if (p.forecast.overdue) return `Отставание ${p.forecast.overdue} дн.`;
+  return p.forecast.current ? 'В работе' : 'Все этапы выполнены';
+}
+const dayMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+
 async function viewBusinessHome() {
   const d = await businessData();
-  const name = state.user?.name?.split(/\s+/)[0] || '';
-  const published = d.hire.openings.filter((o) => o.status === 'published').length;
-  const fresh = d.hire.inbox.filter((i) => i.from === 'specialist' && i.status === 'sent').length;
-  const cur = d.projects.find((p) => p.forecast.current);
+  const cur = d.projects.find((p) => p.forecast.current) || d.projects[0] || null;
+  const stage = cur?.forecast.current;
   render(`
-  <div class="tl-page">
-    <p class="tl-hello">Здравствуйте${name ? `, ${esc(name)}` : ''}! ${cur ? `Сейчас по проекту «${esc(cur.title)}»: ${esc(cur.forecast.current.title)} — до ${esc(new Date(`${cur.forecast.current.end}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }))}.` : 'Опишите задачу бизнеса помощнику одной фразой — он предложит варианты решения и составит план.'}</p>
-    <div class="tl-home">
-      <a class="tl-stat${d.projects.some((p) => p.forecast.overdue || p.openDecisions) ? ' hot' : ''}" href="#/projects"><span>Проекты</span><b>${d.projects.length}</b><small>${cur ? esc(cur.forecast.current.title.slice(0, 40)) : 'опишите задачу'}</small></a>
-      <a class="tl-stat${fresh ? ' hot' : ''}" href="#/hire"><span>Подбор специалистов</span><b>${published}</b><small>${fresh ? `новых откликов: ${fresh}` : 'опубликовано вакансий'}</small></a>
-      <a class="tl-stat" href="#/executors"><span>Исполнители</span><b>${d.executors.length}</b><small>${d.executors.length ? 'в каталоге' : 'скоро появятся'}</small></a>
-    </div>
-    <section class="card"><h2>Проекты</h2>${projectsSummaryHtml(d.projects)}</section>
-    ${d.hire.inbox.length ? `<section class="card"><h2>Последние отклики и приглашения</h2><ul class="bz-list">${d.hire.inbox.slice(0, 4).map((i) => `<li>${esc(i.candidate?.name || 'Кандидат')} — ${esc(i.candidate?.position || '')}${i.openingTitle ? ` · ${esc(i.openingTitle)}` : ''} · <span class="muted">${i.from === 'specialist' ? 'отклик' : 'приглашение'}</span></li>`).join('')}</ul><a class="tl-link" href="#/hire">Все отклики →</a></section>` : ''}
+  <div class="ov2">
+    <section class="ov2-sec">
+      <div class="ov2-row"><h2 class="ov2-h">Проекты</h2>${d.projects.length ? `<a class="ov2-all" href="#/projects">Все проекты ${kdIco('arrow')}</a>` : ''}</div>
+      ${cur
+        ? `<article class="ov2-project">
+            <span class="ov2-badge">${esc(projectStatus(cur))}</span>
+            <h3><a href="#/project/${esc(cur.id)}">${esc(cur.title)}</a></h3>
+            <p>${stage ? `Текущий этап: ${esc(stage.title)}` : 'Все этапы выполнены'}</p>
+            <div class="ov2-project-foot">${stage?.end ? `<small>До ${esc(dayMonth(stage.end))}</small>` : '<span></span>'}<a class="btn" href="#/project/${esc(cur.id)}">Открыть проект</a></div>
+          </article>
+          <a class="btn secondary ov2-new" href="#/assistant/new">${kdIco('plus')}Новая задача</a>`
+        : `<article class="ov2-empty">
+            <h3>Пока нет проектов</h3>
+            <p>Опишите задачу бизнеса — помощник предложит варианты решения и составит план.</p>
+            <a class="btn" href="#/assistant/new">${kdIco('plus')}Новая задача</a>
+          </article>`}
+    </section>
+    ${ovQuick([
+      ['#/hire', 'users', 'Подбор специалистов', 'Опишите, кто нужен для задачи'],
+      ['#/executors', 'briefcase', 'Исполнители', 'Каталог студий и специалистов'],
+    ])}
   </div>`);
 }
 
 async function viewMyBusiness() {
   const d = await businessData();
   const p = d.hire.profile;
+  const company = (p && p.company) || state.user?.company || 'Компания';
+  // «Изменить/Заполнить анкету» — сразу раскрытая форма на #/hire
+  const toForm = `<a class="btn" href="#/hire" data-hire-profile>${p ? 'Изменить анкету' : 'Заполнить анкету'}</a>`;
   render(`
-  <div class="tl-page">
-    <section class="card"><h2>Компания</h2>
-      ${p ? `<h3 class="bz-title">${esc(p.company || state.user?.company || '')}</h3>${okvedLine(p.okved)}<p>${esc(p.summary || '')}</p>
-        <div class="tl-chips">${[p.industry, p.size ? `${p.size} сотрудников` : '', p.region, ...(p.flags || [])].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
-        <p class="muted small">Уровень цифровизации: ${p.level} из 5 — ${esc(d.hire.levels?.[p.level] || '')}</p>
-        <a class="btn secondary" href="#/hire">Изменить анкету компании</a>`
-      : `<p class="muted">Анкета компании не заполнена: пять коротких вопросов и коды ОКВЭД помогут точнее подбирать исполнителей и специалистов.</p><a class="btn" href="#/hire">Заполнить анкету</a>`}
+  <div class="ov2">
+    <section class="ov2-sec"><h2 class="ov2-h">Компания</h2>
+      <article class="bz2-company">
+        <h3>${esc(company)}</h3>
+        ${p ? `<small>${esc([p.industry, p.region].filter(Boolean).join(' · '))}</small>${p.summary ? `<p>${esc(p.summary)}</p>` : ''}` : '<p>Анкета не заполнена: несколько коротких вопросов помогут точнее подбирать исполнителей и специалистов.</p>'}
+        <div class="bz2-foot">${p ? `<div><small>Уровень цифровизации</small><b>${esc(String(p.level))} из 5</b></div>` : '<span></span>'}${toForm}</div>
+      </article>
     </section>
-    <section class="card"><h2>Проекты</h2>${projectsSummaryHtml(d.projects)}</section>
-    <section class="card"><h2>Вакансии и стажировки</h2>
-      ${d.hire.openings.length ? `<ul class="bz-list">${d.hire.openings.map((o) => `<li><b>${esc(o.title)}</b> · ${o.status === 'published' ? 'опубликована' : o.status === 'draft' ? 'черновик' : 'закрыта'}</li>`).join('')}</ul>` : '<p class="muted">Пока нет. Опишите, кто нужен, в «Подборе специалистов».</p>'}
-      <a class="tl-link" href="#/hire">Подбор специалистов →</a>
+    <section class="ov2-sec">
+      <div class="ov2-row"><h2 class="ov2-h">Проекты</h2>${d.projects.length ? `<a class="ov2-all" href="#/projects">Все проекты ${kdIco('arrow')}</a>` : ''}</div>
+      ${d.projects.length
+        ? `<div class="bz2-list">${d.projects.slice(0, 5).map((x) => `<a class="ov2-q" href="#/project/${esc(x.id)}"><span class="ov2-q-text"><b>${esc(x.title)}</b><small>${x.forecast.current ? esc(x.forecast.current.title) : 'Все этапы выполнены'}</small></span><span class="ov2-q-go">${kdIco('arrow')}</span></a>`).join('')}</div>`
+        : `<p class="hr2-empty">Пока нет проектов. <a href="#/assistant/new">Описать задачу помощнику</a></p>`}
     </section>
-    ${d.pilots.length ? `<section class="card"><h2>Пилоты</h2><ul class="bz-list">${d.pilots.map((x) => `<li><a href="#/pilot/${esc(x.id)}"><b>${esc(x.title)}</b></a> · ${esc(x.executor?.name || '')} · ${rub(x.amount)} · ${esc(x.statusLabel || '')}</li>`).join('')}</ul></section>` : ''}
+    <section class="ov2-sec"><h2 class="ov2-h">Вакансии и стажировки</h2>
+      ${d.hire.openings.length
+        ? `<div class="bz2-list">${d.hire.openings.map((o) => `<div class="ov2-q"><span class="ov2-q-text"><b>${esc(o.title)}</b><small>${o.status === 'published' ? 'опубликована' : o.status === 'draft' ? 'черновик' : 'закрыта'}</small></span></div>`).join('')}</div>`
+        : '<p class="hr2-empty">Пока нет вакансий и стажировок.</p>'}
+      <a class="ov2-all" href="#/hire">Подбор специалистов ${kdIco('arrow')}</a>
+    </section>
+    ${d.pilots.length ? `<section class="ov2-sec"><h2 class="ov2-h">Пилоты</h2><div class="bz2-list">${d.pilots.map((x) => `<a class="ov2-q" href="#/pilot/${esc(x.id)}"><span class="ov2-q-text"><b>${esc(x.title)}</b><small>${esc([x.executor?.name, rub(x.amount), x.statusLabel].filter(Boolean).join(' · '))}</small></span><span class="ov2-q-go">${kdIco('arrow')}</span></a>`).join('')}</div></section>` : ''}
   </div>`);
+  document.querySelectorAll('[data-hire-profile]').forEach((a) => (a.onclick = () => sessionStorage.setItem('kdHireProfile', '1')));
 }
 
 routes.unshift([/^\/business$/, viewMyBusiness]);

@@ -155,22 +155,32 @@ const HOW_STEPS = [
   },
 ];
 
+const HOME_FLOW = [
+  ['Помощник', '#/assistant/new'],
+  ['Подбор исполнителя', '#/executors'],
+  ['Пилот с KPI', ''],
+  ['Приёмка результата', ''],
+];
+
+// Лендинг по финальным макетам: первый экран + примеры задач и четыре шага; голубое стекло завершает страницу
+const HOME_EXAMPLES = ['Сверять накладные с заказами', 'Разбирать заявки из мессенджеров', 'Отвечать на типовые вопросы клиентов'];
+const HOME_FLOW_TEXT = [
+  'Опишите задачу своими словами — помощник задаст пару вопросов, найдёт цены и предложит варианты с расчётом.',
+  'Для этапа, где нужен человек, платформа подберёт исполнителя или специалиста и объяснит выбор.',
+  'Небольшой запуск на ваших данных с измеримыми целями — до того, как внедрять целиком.',
+  'Результат сверяют с целями пилота; подтверждённый результат виден в проекте.',
+];
 async function viewHome() {
-  const examples = [
-    ['Найти стажёра', 'Опишите, кто нужен, — помощник составит стажировку и покажет подходящие резюме.', '#/hire'],
-    ['Заказать внедрение', 'Сформулируйте задачу, выберите исполнителя и согласуйте измеримый результат пилота.', '#/assistant/new'],
-  ];
   render(`
   <section class="hero2">
     <div class="hero2-text">
       <p class="eyebrow">Платформа для действующего бизнеса</p>
       <h1>Автоматизируйте рутинные задачи</h1>
-      <p class="lead">Опишите задачу в чате — помощник составит проект, подберёт исполнителя для внедрения или стажёра в команду.</p>
+      <p class="lead">Опишите задачу в чате — помощник предложит варианты решения с расчётом и составит план.</p>
       <div class="row">
         <a class="btn lg" href="#/assistant/new">Описать задачу</a>
-        <a class="btn ghost" href="#/hire">Найти стажёра →</a>
+        <a class="btn ghost" href="#/calc">Посчитать потери →</a>
       </div>
-      <a class="calc-link" href="#/calc">Посчитать потери за 1 минуту →</a>
     </div>
     <div class="how2" id="how">
       <p class="eyebrow">Как это работает</p>
@@ -181,41 +191,16 @@ async function viewHome() {
     </div>
   </section>
 
-  <section class="examples">
-    <p class="eyebrow">Инструменты и услуги</p>
-    <div class="grid">
-      ${examples.map(([t, d, link]) => `<div><a href="${link}">${esc(t)}</a><p>${esc(d)}</p></div>`).join('')}
-    </div>
+  <section class="lp2-ex" aria-labelledby="exTitle">
+    <p class="eyebrow">Примеры задач</p>
+    <h2 id="exTitle">Что можно автоматизировать</h2>
+    <div class="lp2-ex-row">${HOME_EXAMPLES.map((t) => `<a href="#/assistant/new" data-ask="${esc(t)}">${esc(t)}</a>`).join('')}</div>
   </section>
 
-  <section class="section slides" id="howSlides" aria-label="Как это работает">
-    <div class="slides-head">
-      <h2>Как это работает</h2>
-      <div class="slides-tabs" role="tablist">
-        ${HOW_STEPS.map((st, i) => `<button type="button" role="tab" class="slides-tab${i === 0 ? ' on' : ''}" data-step="${i}" aria-selected="${i === 0}" aria-label="Шаг ${i + 1}: ${esc(st.title)}"><span class="n">${i + 1}</span><span class="t">${esc(st.title)}</span></button>`).join('')}
-      </div>
-      <div class="slides-arrows">
-        <button type="button" class="slides-arrow" data-dir="-1" aria-label="Предыдущий шаг">←</button>
-        <button type="button" class="slides-arrow" data-dir="1" aria-label="Следующий шаг">→</button>
-      </div>
-    </div>
-    <div class="slides-track" id="slidesTrack" tabindex="0">
-      ${HOW_STEPS.map((st, i) => `<article class="slide" role="tabpanel" aria-label="Шаг ${i + 1} из ${HOW_STEPS.length}">
-        <div class="slide-text">
-          <p class="eyebrow">Шаг ${i + 1} из ${HOW_STEPS.length}</p>
-          <h3>${esc(st.title)}</h3>
-          <p class="muted">${esc(st.text)}</p>
-          <a class="btn${i === 0 ? '' : ' secondary'}" href="${st.cta[1]}">${esc(st.cta[0])}</a>
-        </div>
-        ${st.art}
-      </article>`).join('')}
-    </div>
-  </section>
-
-  <section class="flow reveal" aria-labelledby="flowTitle">
+  <section class="lp2-flow" id="howSlides" aria-labelledby="flowTitle">
     <h2 id="flowTitle">От задачи до результата</h2>
-    <ol class="flow-steps">
-      ${HOME_FLOW.map(([t, href], i) => `<li style="--i:${i}"><a class="flow-pill" href="${href}"><span class="n">${i + 1}</span>${esc(t)}</a></li>`).join('')}
+    <ol class="lp2-steps">
+      ${HOME_FLOW.map(([t, href], i) => `<li><details><summary><span class="n">${i + 1}</span>${esc(t)}</summary><p>${esc(HOME_FLOW_TEXT[i] || '')}${href ? ` <a href="${href}">Перейти →</a>` : ''}</p></details></li>`).join('')}
     </ol>
   </section>
 
@@ -225,18 +210,15 @@ async function viewHome() {
     <p>Разберём, где ИИ может помочь, и предложим первый шаг.</p>
     <a class="cta-btn" href="#/assistant/new">Описать задачу помощнику
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
-  </section>
-  <p class="small muted commission">Для бизнеса бесплатно. Комиссия ${Math.round(state.config.commissionRate * 100)}% удерживается из эскроу только после приёмки пилота по KPI.</p>`);
-  initHowSlides();
+  </section>`);
+  // пример задачи — сразу в поле Помощника (после входа, если он нужен)
+  document.querySelectorAll('[data-ask]').forEach((a) => (a.onclick = () => sessionStorage.setItem('kdAsk', a.dataset.ask)));
+  // шаги «Как это работает» ведут к четырём шагам ниже
+  document.querySelectorAll('.how-step').forEach((b) => (b.onclick = () => document.getElementById('howSlides')?.scrollIntoView({ behavior: 'smooth', block: 'center' })));
   initReveal();
 }
 
-const HOME_FLOW = [
-  ['Помощник', '#/assistant/new'],
-  ['Подбор исполнителя', '#/executors'],
-  ['Пилот с KPI', '#/calc'],
-  ['Приёмка результата', '#/pilots'],
-];
+
 
 // Блоки с классом .reveal получают .in-view, когда появляются на экране (анимация плашек).
 function initReveal() {
@@ -562,24 +544,47 @@ function execCard(e, extra = '') {
 async function viewExecutors() {
   const list = await api('/executors');
   const tags = [...new Set(list.flatMap((e) => e.tags))].sort();
+  const ico = (n) => (typeof icon === 'function' ? icon(n) : '');
+  const rubFrom = (n) => (n ? `от ${Math.round(n).toLocaleString('ru-RU')} ₽` : '');
+  const reviews = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'отзыв' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'отзыва' : 'отзывов'}`;
+  // компактная карточка каталога: имя, город, рейтинг с отзывами, цена, описание — без аватаров, тегов и счётчиков кейсов
+  const card = (e) => `<a class="ex2" href="#/executor/${esc(e.id)}">
+    <span class="ex2-top">
+      <span class="ex2-name"><b>${esc(e.name)}</b>${e.verified ? `<span class="ex2-ok" title="Профиль проверен платформой" aria-label="Проверен">${ico('check')}</span>` : ''}</span>
+      <small>${esc(e.city || e.region || '')}</small>
+      <span class="ex2-meta"><small>${e.reviews ? `${String(e.rating).replace('.', ',')} · ${reviews(e.reviews)}` : 'Пока без отзывов'}</small><b>${esc(rubFrom(e.priceFrom))}</b></span>
+    </span>
+    <span class="ex2-about">${esc(e.about || '')}</span>
+  </a>`;
   const draw = (filter = '') => {
     const f = filter.toLowerCase();
     const shown = list.filter((e) => !f || [e.name, e.city, e.about, ...e.tags].join(' ').toLowerCase().includes(f));
     document.getElementById('execList').innerHTML = shown.length
-      ? shown.map((e) => execCard(e, `<div>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>`)).join('')
+      ? shown.map(card).join('')
       : list.length
-        ? '<div class="empty">Никого не нашли — попробуйте другой запрос</div>'
-        : '<div class="empty">Исполнители появятся в каталоге после регистрации и проверки платформой. Пока опишите задачу в диагностике — мы подберём исполнителя, когда он появится.</div>';
+        ? '<p class="hr2-empty">Никого не нашли — попробуйте другой запрос.</p>'
+        : '<p class="hr2-empty">Исполнители появятся в каталоге после регистрации и проверки платформой.</p>';
   };
-  render(`
-  <div class="row"><h1 style="margin:0">Исполнители</h1><span class="spacer"></span><a class="btn sun" href="#/assistant/new">Подобрать под мою задачу</a></div>
-  <p class="muted">Студии, компании и самозанятые, которые внедряют ИИ в малом бизнесе. Рейтинг формируется только по принятым пилотам.</p>
-  <div class="field"><input id="q" type="search" placeholder="Поиск: чат-бот, 1С, Сочи, прогноз спроса…" aria-label="Поиск исполнителей"></div>
-  <div class="row" style="margin-bottom:1rem">${tags.map((t) => `<button class="tag link-btn" style="text-decoration:none" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-  <div class="grid grid-2" id="execList"></div>`);
+  render(`<div class="ex2-page">
+    <p class="ex2-cap">Помогают внедрять ИИ. Рейтинг основан на принятых пилотах.</p>
+    <div class="ex2-bar">
+      <label class="ex2-search">${ico('search')}<input id="q" type="search" placeholder="Поиск по задаче, имени или городу" aria-label="Поиск исполнителей"></label>
+      ${tags.length ? `<button type="button" class="btn secondary ex2-fbtn" id="exFilters" aria-expanded="false">${ico('filters')}Фильтры</button>` : ''}
+      <a class="btn" href="#/assistant/new">Подобрать под мою задачу</a>
+    </div>
+    <div class="ex2-tags" id="exTags" hidden>${tags.map((t) => `<button type="button" class="tag" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <div class="ex2-grid" id="execList"></div>
+  </div>`);
   const q = document.getElementById('q');
   q.oninput = () => draw(q.value);
-  document.querySelectorAll('[data-tag]').forEach((b) => (b.onclick = () => ((q.value = b.dataset.tag), draw(q.value))));
+  const fb = document.getElementById('exFilters');
+  if (fb)
+    fb.onclick = () => {
+      const box = document.getElementById('exTags');
+      box.hidden = !box.hidden;
+      fb.setAttribute('aria-expanded', String(!box.hidden));
+    };
+  document.querySelectorAll('[data-tag]').forEach((b) => (b.onclick = () => ((q.value = q.value === b.dataset.tag ? '' : b.dataset.tag), draw(q.value))));
   draw();
 }
 

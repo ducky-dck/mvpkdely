@@ -178,38 +178,32 @@ function drawResume() {
   const { resume: r, blocks, completeness: c, profile } = RS.data;
   const nextId = blocks.find((b) => !c.filled.includes(b.id))?.id || blocks[0].id;
   render(`
-  <div class="rs-page">
-    <section class="rs-head card">
-      ${ring(c.percent)}
-      <div class="rs-head-text"><h2>Резюме собрано на ${c.percent}%</h2><p>${c.count} из ${c.total} блоков${profile.young ? ' · молодой специалист' : ''}</p></div>
-      <div class="rs-head-actions">
-        <button type="button" class="btn" id="rsContinue">${c.count ? 'Продолжить сборку' : 'Начать'}</button>
-        <button type="button" class="btn secondary" id="rsDocs">Документы${(r.files || []).length ? ` · ${r.files.length}` : ''}</button>
-        <a class="btn secondary" href="#/resume/preview">Предпросмотр</a>
-      </div>
+  <div class="rs-page rs2">
+    <section class="rs2-head">
+      <div class="rs2-progress"><span>Заполнено ${c.count} из ${c.total} блоков${profile.young ? ' · молодой специалист' : ''}</span><b>${c.percent}%</b></div>
+      <div class="rs2-bar" role="progressbar" aria-valuenow="${c.percent}" aria-valuemin="0" aria-valuemax="100"><i style="width:${c.percent}%"></i></div>
+      <div class="rs2-links"><button type="button" class="rs2-link" id="rsDocs">Документы${(r.files || []).length ? ` · ${r.files.length}` : ''}</button><a class="rs2-link" href="#/resume/preview">Предпросмотр</a></div>
     </section>
 
     ${RS.importOpen ? importPanel(r) : ''}
 
-    ${c.count < 2 ? `<section class="rs-start card">
-      <h3>Начнём с простого: есть готовое резюме или документы?</h3>
-      <p class="muted">Помощник разберёт ваши дипломы, сертификаты и старое резюме по блокам и дополнит только то, чего не хватает. Или заполните вручную — это минут десять.</p>
-      <div class="rs-start-opts">
-        <button type="button" class="rs-opt" data-import="files"><b>Загрузить документы</b><small>PDF, Word, фото</small></button>
-        <button type="button" class="rs-opt" data-import="text"><b>Вставить текстом</b><small>например, с hh.ru</small></button>
-        <button type="button" class="rs-opt" data-open="personal"><b>Заполнить самому</b><small>по блокам, с подсказками</small></button>
+    <section class="ov2-sec"><div><h2 class="ov2-h">Как хотите начать?</h2><p class="hr2-cap">Добавьте готовое резюме или заполните только нужные блоки вручную.</p></div>
+      <div class="rs2-opts">
+        <button type="button" class="rs-opt" data-import="files"><b>${typeof icon === 'function' ? icon('clip') : ''}Загрузить документы</b><small>PDF, Word или фото</small></button>
+        <button type="button" class="rs-opt" data-import="text"><b>${typeof icon === 'function' ? icon('folder') : ''}Вставить текстом</b><small>Например, из готового резюме</small></button>
+        <button type="button" class="rs-opt" data-open="${nextId}"><b>${typeof icon === 'function' ? icon('plus') : ''}Заполнить самому</b><small>По блокам, с подсказками</small></button>
       </div>
-    </section>` : ''}
+    </section>
 
-    <div class="rs-cols">
-      <ol class="rs-blocks">
+    <section class="ov2-sec"><h2 class="ov2-h">Разделы резюме</h2>
+      <ol class="rs-blocks rs2-blocks">
         ${blocks
           .map((b, i) => {
             const ok = c.filled.includes(b.id);
             const open = RS.open === b.id;
             return `<li class="rs-block${open ? ' is-open' : ''}${ok ? ' is-done' : ''}" id="blk-${b.id}">
             <button type="button" class="rs-block-head" data-toggle="${b.id}" aria-expanded="${open}">
-              <span class="rs-num">${i + 1}</span><span class="rs-title">${esc(b.title)}</span>${statusIco(ok)}
+              <span class="rs-num">${String(i + 1).padStart(2, '0')}</span><span class="rs-title">${esc(b.title)}</span>${ok ? statusIco(ok) : ''}<span class="rs2-chev">${typeof icon === 'function' ? icon('chev') : ''}</span>
             </button>
             ${open ? `<div class="rs-block-body" data-block="${b.id}">${blockForm(b.id, r, profile)}
               <div class="rs-block-foot"><button type="button" class="btn" data-save="${b.id}">Сохранить и дальше</button></div></div>` : ''}
@@ -217,19 +211,15 @@ function drawResume() {
           })
           .join('')}
       </ol>
+    </section>
 
-      <aside class="rs-side">
-        <section class="card rs-vis">
-          <h3>Кто видит резюме</h3>
-          <label class="rs-switch"><input type="checkbox" id="visPublic"${r.visibility.public ? ' checked' : ''}><span>Показывать резюме всем бизнесам</span></label>
-          <label class="rs-switch"><input type="checkbox" id="visContacts"${r.visibility.showContacts ? ' checked' : ''}${r.visibility.public ? '' : ' disabled'}><span>Показывать контакты сразу</span></label>
-          <p class="muted small">По умолчанию бизнес видит резюме без контактов только в подборке и присылает приглашение. Контакты откроются, когда вы его примете.</p>
-        </section>
-      </aside>
-    </div>
+    <section class="ov2-sec rs-vis rs2-vis"><h2 class="ov2-h">Кто видит резюме</h2>
+      <label class="rs-switch"><input type="checkbox" id="visPublic"${r.visibility.public ? ' checked' : ''}><span>Показывать резюме всем бизнесам</span></label>
+      <label class="rs-switch"><input type="checkbox" id="visContacts"${r.visibility.showContacts ? ' checked' : ''}${r.visibility.public ? '' : ' disabled'}><span>Показывать контакты сразу</span></label>
+      <p class="muted small">По умолчанию бизнес видит резюме без контактов только в подборке и присылает приглашение. Контакты откроются, когда вы его примете.</p>
+    </section>
   </div>`);
 
-  document.getElementById('rsContinue').onclick = () => openBlock(nextId);
   document.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openBlock(b.dataset.open)));
   document.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => openBlock(RS.open === b.dataset.toggle ? null : b.dataset.toggle)));
   wireVisibility();

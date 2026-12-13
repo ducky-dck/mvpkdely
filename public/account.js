@@ -105,7 +105,7 @@ function roleSection(user) {
       : first && to === 'business'
         ? `<label>Компания <span class="muted small">(необязательно)</span><input name="company" maxlength="120" value="${esc(user.company || '')}" autocomplete="organization"></label>`
         : '';
-  return `<section class="card st-role" id="stRole"><h2>Роль</h2>
+  return `<section class="ov2-sec st2-sec st-role" id="stRole"><h2 class="ov2-h">Роль</h2>
       <p class="st-role-now">Сейчас вы — <b>${esc(ROLE_INFO[user.role]?.label || '')}</b>${(user.roles || []).length > 1 ? ' <span class="muted small">· в аккаунте открыты обе роли</span>' : ''}</p>
       <p class="muted small">Один аккаунт — две роли. Данные каждой роли хранятся отдельно и не пропадают: пока вы в роли «${esc(ROLE_INFO[to].label)}», ${esc(ROLE_INFO[user.role]?.data || '')} остаются на месте. Чаты помощника у каждой роли свои.</p>
       <form id="stRoleForm" class="tl-form" novalidate>
@@ -140,46 +140,78 @@ async function viewSettings() {
   const { user } = await api('/auth/me');
   if (!user) return (location.hash = '#/login');
   const isExec = user.role === 'executor';
-  render(`<div class="tl-page st-page">
-    <section class="card"><h2>Профиль</h2>
+  const ico = (n) => (typeof icon === 'function' ? icon(n) : '');
+  const docLink = (href, title) => `<a class="st2-doc" href="${href}" target="_blank" rel="noopener"><span>${title}</span>${ico('external')}</a>`;
+  render(`<div class="ov2 st2 tl-page st-page">
+    <section class="ov2-sec"><h2 class="ov2-h">Профиль</h2>
       <form id="stProfile" class="tl-form" novalidate>
         <div class="tl-grid">
           <label>Имя<input name="name" maxlength="80" value="${esc(user.name)}" autocomplete="name"></label>
           ${isExec ? `<label>Дата рождения<input name="birthDate" type="date" value="${esc(user.birthDate || '')}"></label>` : `<label>Компания<input name="company" maxlength="120" value="${esc(user.company || '')}" autocomplete="organization"></label>`}
-          <label class="tl-wide region-field">Регион
+          <label class="region-field">Регион
             <input id="stRegion" type="text" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="stRegionList" maxlength="80" value="${esc(user.region ? `${user.region}, ${user.country === 'KZ' ? 'Казахстан' : 'Россия'}` : '')}">
             <ul class="region-list" id="stRegionList" role="listbox" hidden></ul>
           </label>
-          <label class="tl-wide">Почта<input value="${esc(user.email)}" disabled></label>
+          <label>Почта<span class="st2-ro"><input value="${esc(user.email)}" readonly aria-readonly="true">${ico('lock')}</span></label>
         </div>
         <div class="tl-row"><button class="btn" type="submit">Сохранить</button></div>
       </form>
     </section>
+
+    <section class="ov2-sec st2-sec" id="st2fa"><h2 class="ov2-h">Безопасность</h2>
+      <div class="st2-row"><div><b>Пароль</b><small>После смены пароля придётся войти заново на других устройствах.</small></div><button type="button" class="btn secondary" data-open="stPassBox" aria-expanded="false">Сменить пароль</button></div>
+      <div id="stPassBox" class="st2-box" hidden>
+        <form id="stPass" class="tl-form" novalidate>
+          <div class="tl-grid">
+            <label>Текущий пароль<input name="current" type="password" autocomplete="current-password"></label>
+            <label>Новый пароль<input name="next" type="password" autocomplete="new-password" placeholder="Минимум 8 символов, буквы и цифра"></label>
+          </div>
+          <div class="tl-row"><button class="btn" type="submit">Сохранить пароль</button></div>
+        </form>
+      </div>
+      <div class="st2-row"><div><b>Двухфакторная защита</b><small id="st2faCap">Дополнительный код из приложения при входе.</small></div><button type="button" class="btn secondary" data-open="st2faBody" id="st2faBtn" aria-expanded="false">Подключить</button></div>
+      <div id="st2faBody" class="st2-box" hidden><p class="muted small">Загружаю…</p></div>
+    </section>
+
     ${roleSection(user)}
-    <section class="card"><h2>Оформление</h2>
+
+    <section class="ov2-sec st2-sec"><h2 class="ov2-h">Оформление</h2>
       <div class="st-theme" role="radiogroup" aria-label="Тема">
         ${[['light', 'Светлая'], ['dark', 'Тёмная'], ['system', 'Как в системе']].map(([v, l]) => `<label class="st-theme-opt"><input type="radio" name="theme" value="${v}" ${kdTheme() === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
       </div>
-      ${user.avatar ? `<div class="st-photo"><img src="${esc(user.avatar)}" alt="Фото профиля" width="48" height="48"><button type="button" class="btn small secondary" id="stPhotoDel">Удалить фото</button><span class="muted small">Новое фото — наведите на фото внизу бокового меню.</span></div>` : '<p class="muted small">Фото профиля: наведите на кружок с буквой внизу бокового меню и нажмите на камеру.</p>'}
+      ${user.avatar ? `<div class="st-photo"><img src="${esc(user.avatar)}" alt="Фото профиля" width="48" height="48"><button type="button" class="btn small secondary" id="stPhotoDel">Удалить фото</button><span class="muted small">Новое фото — нажмите на фото внизу бокового меню.</span></div>` : '<p class="muted small">Фото профиля: нажмите на кружок с буквой внизу бокового меню.</p>'}
     </section>
-    <section class="card" id="st2fa"><h2>Безопасность</h2>
-      <h3 class="st-sub">Пароль</h3>
-      <form id="stPass" class="tl-form" novalidate>
-        <div class="tl-grid">
-          <label>Текущий пароль<input name="current" type="password" autocomplete="current-password"></label>
-          <label>Новый пароль<input name="next" type="password" autocomplete="new-password" placeholder="Минимум 8 символов, буквы и цифра"></label>
-        </div>
-        <div class="tl-row"><button class="btn secondary" type="submit">Сменить пароль</button></div>
-        <p class="muted small">После смены пароля вход на других устройствах сбросится.</p>
-      </form>
-      <h3 class="st-sub">Вход с кодом из приложения</h3>
-      <div id="st2faBody"><p class="muted small">Загружаю…</p></div>
+
+    <section class="ov2-sec st2-sec"><h2 class="ov2-h">Документы и согласия</h2>
+      <div class="st2-docs">${docLink('/offer.html', 'Оферта')}${docLink('/privacy.html', 'Политика обработки персональных данных')}${docLink('/consent.html', 'Согласие на обработку персональных данных')}</div>
+      ${user.consentAt ? `<p class="muted small">Согласие дано ${esc(fmtDateTime(user.consentAt))}${user.offerAt ? `, оферта принята ${esc(fmtDateTime(user.offerAt))}` : ''}.</p>` : ''}
     </section>
-    <section class="card st-danger"><h2>Удалить аккаунт</h2>
-      <p class="muted small">Удалим аккаунт и все ваши данные${(user.roles || []).length > 1 ? ' обеих ролей' : ''}: ${(user.roles || [user.role]).map((r) => (r === 'executor' ? 'резюме, загруженные документы, отклики и приглашения' : 'проекты, анкету компании, вакансии, приглашения')).join('; ')}, избранное и переписку с помощником. Отменить нельзя.</p>
-      <form id="stDelete" class="tl-row" novalidate><input name="password" type="password" autocomplete="current-password" placeholder="Пароль для подтверждения" style="max-width:280px"><button class="btn danger-btn" type="submit">Удалить аккаунт</button></form>
+
+    <section class="ov2-sec st2-sec st-danger">
+      <div class="st2-row"><div><b>Удаление аккаунта</b><small>Данные${(user.roles || []).length > 1 ? ' обеих ролей' : ''} будут удалены без возможности восстановления.</small></div><button type="button" class="btn secondary" data-open="stDeleteBox" aria-expanded="false">Удалить аккаунт</button></div>
+      <div id="stDeleteBox" class="st2-box" hidden>
+        <p class="muted small">Удалим ${(user.roles || [user.role]).map((r) => (r === 'executor' ? 'резюме, загруженные документы, отклики и приглашения' : 'проекты, анкету компании, вакансии, приглашения')).join('; ')}, избранное и переписку с помощником. Отменить нельзя.</p>
+        <form id="stDelete" class="tl-row" novalidate><input name="password" type="password" autocomplete="current-password" placeholder="Пароль для подтверждения" style="max-width:280px"><button class="btn danger" type="submit">Удалить навсегда</button></form>
+      </div>
     </section>
   </div>`);
+  // «Сменить пароль», «Подключить», «Удалить аккаунт» — раскрывают форму по запросу
+  document.querySelectorAll('.st2 [data-open]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const box = document.getElementById(b.dataset.open);
+        box.hidden = !box.hidden;
+        b.setAttribute('aria-expanded', String(!box.hidden));
+        if (!box.hidden) box.querySelector('input, button')?.focus();
+      }),
+  );
+  api('/me/2fa')
+    .then((st) => {
+      if (!st.enabled) return;
+      document.getElementById('st2faBtn').textContent = 'Управлять';
+      document.getElementById('st2faCap').textContent = 'Включена: при входе сайт спрашивает код из приложения.';
+    })
+    .catch(() => {});
 
   // регион — тот же выбор с подсказками, что при регистрации
   const R = window.KD_REGIONS;

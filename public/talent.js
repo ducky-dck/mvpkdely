@@ -130,6 +130,11 @@ function readDraft(form) {
 async function viewHire() {
   try {
     HIRE.data = await api('/hire');
+    if (sessionStorage.getItem('kdHireProfile')) {
+      sessionStorage.removeItem('kdHireProfile');
+      HIRE.profileOpen = true;
+      HIRE.scrollProfile = true;
+    } else HIRE.profileOpen = false;
   } catch (e) {
     if (e.status === 403) return render(`<div class="card"><h2>Раздел для бизнеса</h2><p class="muted">${esc(e.message)}</p><a class="btn" href="#/openings">Вакансии и стажировки</a></div>`);
     throw e;
@@ -140,43 +145,53 @@ async function viewHire() {
 function drawHire() {
   const d = HIRE.data;
   const own = d.openings;
+  const p = d.profile;
+  // анкета: свёрнута, если заполнена; раскрыта, если её нет или пришли по «Изменить анкету» из «Моего бизнеса»
+  const open = !p || HIRE.profileOpen;
   render(`
-  <div class="tl-page">
-    <section class="card"><h2>Анкета бизнеса</h2><div id="profBox">${profileHtml(d)}</div></section>
-
-    <section class="card">
-      <h2>Кто вам нужен?</h2>
-      <p class="muted small">Опишите своими словами — помощник составит вакансию или стажировку и сразу подберёт подходящие резюме.</p>
-      <form id="askForm" class="tl-ask"><textarea id="askText" rows="3" maxlength="800" placeholder="Нужен студент, который будет вести соцсети и отвечать на отзывы, пару дней в неделю"></textarea>
+  <div class="ov2 hr2">
+    <section class="ov2-sec">
+      <div><h2 class="ov2-h">Кто вам нужен?</h2><p class="hr2-cap">Опишите задачу — помощник подготовит вакансию или стажировку и подберёт резюме. Ничего не публикуется без вашего решения.</p></div>
+      <form id="askForm" class="hr2-ask"><textarea id="askText" rows="3" maxlength="800" placeholder="Например, нужен специалист, который автоматизирует ответы на типовые звонки"></textarea>
         <button class="btn" type="submit">Подобрать</button></form>
-      <div id="askResult">${HIRE.draft ? `<h3>Черновик</h3>${draftHtml(HIRE.draft)}` : ''}</div>
+      <div id="askResult">${HIRE.draft ? `<h3 class="hr2-sub">Черновик</h3>${draftHtml(HIRE.draft)}` : ''}</div>
     </section>
 
-    ${HIRE.candidates ? `<section class="card" id="candBox"><h2>${HIRE.forOpening ? `Кандидаты: ${esc(HIRE.forOpening)}` : 'Подходящие резюме'}</h2>
-      <p class="muted small">Процент совпадения считаем по навыкам, задачам, формату, региону и оплате. Молодым специалистам подходят стажировки.</p>
+    ${HIRE.candidates ? `<section class="ov2-sec" id="candBox"><h2 class="ov2-h">${HIRE.forOpening ? `Кандидаты: ${esc(HIRE.forOpening)}` : 'Подходящие резюме'}</h2>
       <div class="tl-cands">${HIRE.candidates.length ? HIRE.candidates.map((c) => candidateHtml(c, HIRE.openingId)).join('') : '<p class="muted">Пока никого похожего. Попробуйте описать задачу шире.</p>'}</div></section>` : ''}
 
-    <section class="card"><h2>Мои вакансии и стажировки</h2>
+    <section class="hr2-prof${open ? ' is-open' : ''}" id="profSec">
+      ${open
+        ? `<div class="hr2-prof-head"><div><h3>Анкета компании</h3><p class="hr2-cap">Эти данные помогают подбирать специалистов и составлять вакансии.</p></div>${p ? `<button type="button" class="hr2-chev" id="profFold" aria-label="Свернуть анкету" aria-expanded="true">${typeof icon === 'function' ? icon('chev') : ''}</button>` : ''}</div>
+           <div id="profBox">${profileForm(d)}</div>`
+        : `<button type="button" class="hr2-prof-row" id="profEdit" aria-expanded="false"><span class="ov2-q-ico">${typeof icon === 'function' ? icon('briefcase') : ''}</span><b>Анкета бизнеса</b><small>${esc([p.industry, p.region].filter(Boolean).join(' · '))}</small><span class="hr2-chev">${typeof icon === 'function' ? icon('chev') : ''}</span></button>`}
+    </section>
+
+    <section class="ov2-sec"><h2 class="ov2-h">Мои вакансии и стажировки</h2>
       ${own.length ? `<div class="tl-list">${own.map((o) => `<div class="tl-op">
         <div><h4>${esc(o.title)}</h4><p class="muted small">${esc(openingMeta(o).join(' · '))}</p></div>
         <span class="tl-st ${o.status}">${o.status === 'published' ? 'Опубликована' : o.status === 'draft' ? 'Черновик' : 'Закрыта'}</span>
         <div class="tl-row">${o.status === 'published' ? `<button class="btn secondary" data-cands="${o.id}">Подобрать специалистов</button><button class="tl-link" data-close="${o.id}">Закрыть</button>` : `<button class="btn secondary" data-pub="${o.id}">Опубликовать</button>`}</div>
-      </div>`).join('')}</div>` : '<p class="muted">Пока нет. Опишите выше, кто вам нужен.</p>'}
+      </div>`).join('')}</div>` : '<p class="hr2-empty">Пока нет вакансий и стажировок.</p>'}
     </section>
 
-    <section class="card"><h2>Отклики и приглашения</h2>
-      ${d.inbox.length ? `<div class="tl-cands">${d.inbox.map((i) => (i.candidate ? `<div class="tl-inbox"><p class="small"><b>${i.from === 'specialist' ? 'Отклик' : 'Приглашение'}</b>${i.openingTitle ? ` · ${esc(i.openingTitle)}` : ''} · ${esc(TL.inv[i.status] || '')}</p>${candidateHtml(i.candidate)}</div>` : '')).join('')}</div>` : '<p class="muted">Здесь появятся отклики специалистов и ответы на ваши приглашения.</p>'}
+    <section class="ov2-sec hr2-inbox"><h2 class="ov2-h">Отклики и приглашения</h2>
+      ${d.inbox.length ? `<div class="tl-cands">${d.inbox.map((i) => (i.candidate ? `<div class="tl-inbox"><p class="small"><b>${i.from === 'specialist' ? 'Отклик' : 'Приглашение'}</b>${i.openingTitle ? ` · ${esc(i.openingTitle)}` : ''} · ${esc(TL.inv[i.status] || '')}</p>${candidateHtml(i.candidate)}</div>` : '')).join('')}</div>` : '<p class="hr2-empty">Пока нет откликов и приглашений.</p>'}
     </section>
   </div>`);
   wireHire();
+  if (HIRE.scrollProfile) {
+    HIRE.scrollProfile = false;
+    document.getElementById('profSec')?.scrollIntoView({ block: 'start' });
+    document.querySelector('#profForm input')?.focus({ preventScroll: true });
+  }
 }
 
 function wireHire() {
   const edit = document.getElementById('profEdit');
-  if (edit) edit.onclick = () => {
-    document.getElementById('profBox').innerHTML = profileForm(HIRE.data);
-    wireProfileForm();
-  };
+  if (edit) edit.onclick = () => ((HIRE.profileOpen = true), drawHire());
+  const fold = document.getElementById('profFold');
+  if (fold) fold.onclick = () => ((HIRE.profileOpen = false), drawHire()); // свернуть — без сохранения
   wireProfileForm();
 
   document.getElementById('askForm').onsubmit = async (e) => {
@@ -278,7 +293,8 @@ function wireProfileForm() {
     busy(btn, true, 'Составляю анкету…');
     try {
       HIRE.data = await api('/hire/profile', { method: 'POST', body });
-      toast('Анкета готова');
+      HIRE.profileOpen = false;
+      toast('Анкета сохранена');
       drawHire();
     } catch (err) {
       toast(err.message, true);
@@ -305,22 +321,34 @@ function drawOpenings() {
   const d = TAL.data;
   const list = d.openings.filter((o) => o.type === TAL.tab && (TAL.tab !== 'internship' || TAL.pay === 'all' || (TAL.pay === 'paid') === o.paid));
   const count = (t) => d.openings.filter((o) => o.type === t).length;
+  const tabs = [['vacancy', 'Вакансии'], ['internship', 'Стажировки']];
+  const meta = (o) => openingMeta(o);
   render(`
-  <div class="tl-page">
-    ${d.resumeReady ? '' : `<div class="card tl-warn"><b>Резюме заполнено на ${d.completeness.percent}%.</b> Чтобы откликаться и попадать в подборки бизнеса, укажите желаемую должность и заполните хотя бы три блока. <a href="#/resume">Заполнить резюме →</a></div>`}
-    <div class="tl-tabs" role="tablist">
-      <button role="tab" aria-selected="${TAL.tab === 'internship'}" data-tab="internship">Стажировки <small>${count('internship')}</small></button>
-      <button role="tab" aria-selected="${TAL.tab === 'vacancy'}" data-tab="vacancy">Вакансии <small>${count('vacancy')}</small></button>
-    </div>
-    ${TAL.tab === 'internship' ? `<div class="tl-filter">${[['all', 'Все'], ['paid', 'Оплачиваемые'], ['unpaid', 'Неоплачиваемые']].map(([k, t]) => `<button data-pay="${k}" aria-pressed="${TAL.pay === k}">${t}</button>`).join('')}</div>` : ''}
-    <div class="tl-ops">
-      ${list.length ? list.map((o) => `<article class="tl-card">
-        <header>${matchBadge(o.score)}<div><h3>${esc(o.title)}</h3><p>${esc(o.company)}${o.region ? ` · ${esc(o.region)}` : ''}${o.demo ? ' <small class="tl-demo">демо</small>' : ''}</p></div>${typeof favBtn === 'function' ? favBtn(o.id, o.fav) : ''}</header>
-        <div class="tl-chips">${openingMeta(o).map((x, i) => `<span${i === 1 && o.paid ? ' class="pay"' : ''}>${esc(x)}</span>`).join('')}</div>
-        ${o.tasks?.length ? `<ul class="tl-tasks">${o.tasks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-        ${reasonList(o.reasons, o.gaps)}
-        <footer>${o.applied ? `<span class="tl-status">${o.applied.from === 'specialist' ? 'Отклик отправлен' : 'Вас пригласили — см. «Приглашения»'}</span>` : `<button class="btn" data-apply="${o.id}"${d.resumeReady ? '' : ' disabled title="Сначала заполните резюме"'}>Откликнуться</button>`}</footer>
-      </article>`).join('') : '<p class="muted">Здесь пока пусто.</p>'}
+  <div class="ov2 op2 tl-page">
+    ${d.resumeReady ? '' : `<article class="ct2-empty"><div><b>Заполните резюме, чтобы откликаться</b><small>Укажите желаемую должность и заполните хотя бы три блока.</small></div><a class="btn" href="#/resume">Заполнить резюме</a></article>`}
+    <div class="op2-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${TAL.tab === k}" data-tab="${k}">${t}${count(k) ? ` <small>${count(k)}</small>` : ''}</button>`).join('')}</div>
+    ${TAL.tab === 'internship' && count('internship') ? `<div class="tl-filter">${[['all', 'Все'], ['paid', 'Оплачиваемые'], ['unpaid', 'Неоплачиваемые']].map(([k, t]) => `<button data-pay="${k}" aria-pressed="${TAL.pay === k}">${t}</button>`).join('')}</div>` : ''}
+    <div class="op2-list">
+      ${list.length
+        ? list
+            .map(
+              (o) => `<article class="op2-card">
+        <header><div><h3>${esc(o.title)}</h3><small>${esc([o.company, o.region].filter(Boolean).join(' · '))}${o.demo ? ' · демо' : ''}</small></div>${typeof favBtn === 'function' ? favBtn(o.id, o.fav) : ''}</header>
+        <p class="op2-pay"><b>${esc(meta(o)[1] || '')}</b><small>${esc(meta(o).filter((_, i) => i !== 1).join(' · '))}</small></p>
+        ${o.tasks?.length ? `<p class="op2-lead">${esc(o.tasks[0])}</p>` : ''}
+        ${o.score !== undefined ? `<small class="op2-match">Совпадение ${esc(String(o.score))}%${o.reasons?.length ? ` · ${esc(o.reasons[0])}` : ''}</small>` : ''}
+        <footer>
+          <details class="op2-more"><summary>Задачи и навыки</summary>
+            ${o.tasks?.length ? `<ul>${o.tasks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+            ${o.skills?.length ? `<div class="tl-chips">${o.skills.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
+            ${reasonList(o.reasons, o.gaps)}
+          </details>
+          ${o.applied ? `<span class="ov2-badge">${o.applied.from === 'specialist' ? 'Отклик отправлен' : 'Вас пригласили'}</span>` : `<button class="btn op2-apply" data-apply="${o.id}"${d.resumeReady ? '' : ' disabled title="Сначала заполните резюме"'}>Откликнуться</button>`}
+        </footer>
+      </article>`,
+            )
+            .join('')
+        : `<p class="hr2-empty">${TAL.tab === 'internship' ? 'Стажировок пока нет.' : 'Вакансий пока нет.'} Как только бизнес их опубликует, они появятся здесь.</p>`}
     </div>
   </div>`);
   document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => ((TAL.tab = b.dataset.tab), drawOpenings())));
@@ -352,20 +380,20 @@ async function viewInvitations() {
   }
   const incoming = d.invitations.filter((i) => i.from === 'business');
   const mine = d.invitations.filter((i) => i.from === 'specialist');
-  const item = (i) => `<article class="tl-card">
-    <header><div><h3>${esc(i.opening?.title || 'Приглашение на собеседование')}</h3><p>${esc(i.business.company)}${i.business.region ? ` · ${esc(i.business.region)}` : ''}</p></div><span class="tl-st ${i.status}">${esc(i.from === 'specialist' ? (i.status === 'sent' ? 'Отклик отправлен' : TL.inv[i.status]) : TL.inv[i.status] || '')}</span></header>
-    ${i.opening ? `<div class="tl-chips">${openingMeta(i.opening).map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
-    ${i.business.summary ? `<p class="muted small">${esc(i.business.summary)}</p>` : ''}
-    ${i.message ? `<p class="tl-msg">«${esc(i.message)}»</p>` : ''}
-    <footer>${i.business.email ? `<span class="tl-contacts">Связь: ${esc(i.business.email)}</span>` : ''}
-      ${i.from === 'business' && i.status === 'sent' ? `<div class="tl-row"><button class="btn" data-acc="${i.id}">Принять</button><button class="btn secondary" data-dec="${i.id}">Отклонить</button></div>` : ''}</footer>
+  const status = (i) => (i.from === 'specialist' ? (i.status === 'sent' ? 'Ожидает ответа' : TL.inv[i.status]) : i.status === 'sent' ? 'Новое' : TL.inv[i.status] || '');
+  const invite = (i) => `<article class="op2-card">
+    <header><div><h3>${esc(i.opening?.title || 'Приглашение на собеседование')}</h3><small>${esc([i.business.company, i.business.region].filter(Boolean).join(' · '))}</small></div><span class="ov2-badge">${esc(status(i))}</span></header>
+    ${i.message ? `<p class="op2-lead">${esc(i.message)}</p>` : i.business.summary ? `<p class="op2-lead">${esc(i.business.summary)}</p>` : ''}
+    <footer>${i.business.email ? `<small class="op2-note">Связь: ${esc(i.business.email)}</small>` : '<small class="op2-note">После принятия вы и работодатель увидите контакты друг друга.</small>'}
+      ${i.status === 'sent' ? `<div class="op2-acts"><button class="btn pj2-white" data-dec="${i.id}">Отклонить</button><button class="btn" data-acc="${i.id}">Принять</button></div>` : ''}</footer>
   </article>`;
+  const reply = (i) => `<div class="op2-row"><div><b>${esc(i.opening?.title || 'Отклик')}</b><small>${esc(i.business.company || '')}</small></div><span class="ov2-badge">${esc(status(i))}</span></div>`;
   render(`
-  <div class="tl-page">
-    <section><h2>Приглашения от бизнеса</h2>
-      <p class="muted small">Когда вы принимаете приглашение, бизнес видит ваши контакты, а вы — его.</p>
-      <div class="tl-ops">${incoming.length ? incoming.map(item).join('') : '<p class="muted">Пока приглашений нет. Чем полнее резюме и больше подтверждённых достижений, тем чаще вы в подборках. <a href="#/resume">Дополнить резюме →</a></p>'}</div></section>
-    <section><h2>Мои отклики</h2><div class="tl-ops">${mine.length ? mine.map(item).join('') : '<p class="muted">Откликайтесь в разделе <a href="#/openings">«Вакансии и стажировки»</a>.</p>'}</div></section>
+  <div class="ov2 op2 tl-page">
+    <section class="ov2-sec"><h2 class="ov2-h">Приглашения от бизнеса</h2>
+      ${incoming.length ? `<div class="op2-list">${incoming.map(invite).join('')}</div>` : `<article class="ct2-empty"><div><b>Пока нет приглашений</b><small>Чем полнее резюме и больше подтверждённых достижений, тем чаще вы в подборках.</small></div><a class="btn" href="#/resume">Дополнить резюме</a></article>`}</section>
+    <section class="ov2-sec"><h2 class="ov2-h">Мои отклики</h2>
+      ${mine.length ? `<div class="op2-list">${mine.map(reply).join('')}</div>` : `<article class="ct2-empty"><div><b>Пока нет откликов</b><small>Откликайтесь на подходящие вакансии и стажировки.</small></div><a class="btn pj2-white" href="#/openings">Вакансии и стажировки</a></article>`}</section>
   </div>`);
   const act = (sel, action) =>
     document.querySelectorAll(sel).forEach(
@@ -384,31 +412,62 @@ async function viewInvitations() {
   act('[data-dec]', 'decline');
 }
 
+
+// ---------- Подбор из этапа проекта: сразу конкретные специалисты нужного профиля, без анкеты ----------
+async function viewStageSpecialists(projectId, stageId) {
+  const d = await api(`/solutions/${projectId}/stage/${stageId}/specialists`);
+  const row = (href, name, meta, skill, data = '') =>
+    `<a class="hr2-res" href="${href}"${data}><span class="hr2-res-main"><b>${esc(name)}</b><small>${esc(meta)}</small></span><span class="hr2-res-skill">${esc(skill || '')}</span><span class="ov2-q-go">${typeof icon === 'function' ? icon('arrow') : ''}</span></a>`;
+  const people = [
+    ...d.candidates.map((c) => row(`#/hire/stage/${esc(projectId)}/${esc(stageId)}`, c.name, [c.position, c.region, c.workplace].filter(Boolean).join(' · '), c.skill, ` data-cand="${esc(c.resumeId)}"`)),
+    ...d.executors.map((e) => row(`#/executor/${esc(e.id)}`, e.name, [e.type, e.city, e.remote ? 'удалённо' : ''].filter(Boolean).join(' · '), e.skill)),
+  ];
+  render(`<div class="ov2 hr2">
+    <p class="hr2-cap">Проект: <a href="#/project/${esc(projectId)}">${esc(d.project.title)}</a></p>
+    <section class="hr2-stage"><h3>${esc(d.role)}</h3><p class="hr2-cap">Профиль подбора взят из этапа «${esc(d.stage.title)}»${d.skills.length ? `: ${esc(d.skills.join(', '))}` : ''}.</p></section>
+    <section class="ov2-sec"><h2 class="ov2-h">Подходящие специалисты</h2>
+      ${people.length ? `<div class="hr2-list">${people.join('')}</div>` : '<p class="hr2-empty">Подходящих специалистов на платформе пока нет. Опишите, кто нужен, в «Подборе специалистов» — помощник составит вакансию.</p>'}
+      <div id="candOpen"></div>
+    </section>
+    <a class="btn secondary hr2-back" href="#/project/${esc(projectId)}" id="backToStage">${typeof icon === 'function' ? icon('arrow') : ''}Вернуться в проект</a>
+  </div>`);
+  document.getElementById('backToStage').onclick = () => sessionStorage.setItem('kdStage', stageId);
+  // карточка кандидата открывает его профиль на месте; ничего не отправляет
+  document.querySelectorAll('[data-cand]').forEach(
+    (a) =>
+      (a.onclick = (e) => {
+        e.preventDefault();
+        const c = d.candidates.find((x) => x.resumeId === a.dataset.cand);
+        const box = document.getElementById('candOpen');
+        box.innerHTML = c ? candidateHtml(c, null) : '';
+        box.querySelector('[data-invite]')?.remove(); // пригласить — из «Подбора специалистов», с вакансией
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }),
+  );
+}
+routes.unshift([/^\/hire\/stage\/([\w-]+)\/([\w-]+)$/, viewStageSpecialists]);
 routes.unshift([/^\/hire$/, viewHire], [/^\/openings$/, viewOpenings], [/^\/invitations$/, viewInvitations]);
 
 // ================= кабинет исполнителя =================
+// «Обзор» исполнителя по финальному макету: резюме и быстрый доступ — без нулевых счётчиков
 async function viewExecutorHome() {
-  const [res, feed, inv] = await Promise.all([api('/resume'), api('/talent/openings'), api('/talent/invitations')]);
+  const [res, inv] = await Promise.all([api('/resume'), api('/talent/invitations')]);
   const c = res.completeness;
-  const name = state.user?.name?.split(/\s+/)[0] || '';
-  const good = feed.openings.filter((o) => o.score >= 45);
   const fresh = inv.invitations.filter((i) => i.from === 'business' && i.status === 'sent');
-  const top = [...feed.openings].sort((a, b) => b.score - a.score).slice(0, 3);
-  const kind = feed.young ? 'стажировок и вакансий' : 'вакансий и стажировок';
+  const done = c.percent >= 100;
   render(`
-  <div class="tl-page">
-    <p class="tl-hello">Здравствуйте${name ? `, ${esc(name)}` : ''}! ${feed.resumeReady
-      ? 'Резюме участвует в подборе: бизнес видит его без контактов и может пригласить вас.'
-      : 'Заполните резюме — тогда помощник начнёт подбирать вам стажировки и вакансии, а бизнес сможет вас пригласить.'}</p>
-    <div class="tl-home">
-      <a class="tl-stat" href="#/resume"><span>Резюме</span><b>${c.percent}%</b><small>${c.count} из ${c.total} блоков</small></a>
-      <a class="tl-stat" href="#/openings"><span>Подходят вам</span><b>${good.length}</b><small>${kind}</small></a>
-      <a class="tl-stat${fresh.length ? ' hot' : ''}" href="#/invitations"><span>Приглашения</span><b>${fresh.length}</b><small>${fresh.length ? 'ждут ответа' : 'новых нет'}</small></a>
-    </div>
-    ${feed.resumeReady ? '' : `<section class="card tl-cta"><h3>Быстрый старт</h3><p class="muted">Загрузите старое резюме, дипломы и сертификаты — помощник сам разложит их по блокам.</p>
-      <div class="tl-row"><a class="btn" href="#/resume">Заполнить резюме</a></div></section>`}
-    <section><h2>Лучшие совпадения</h2>
-      <div class="tl-ops">${top.length ? top.map((o) => `<a class="tl-card tl-mini" href="#/openings"><header>${matchBadge(o.score)}<div><h3>${esc(o.title)}</h3><p>${esc(o.company)} · ${esc(openingMeta(o).slice(0, 3).join(' · '))}</p></div></header></a>`).join('') : '<p class="muted">Пока нет открытых стажировок и вакансий. Как только бизнес их опубликует, они появятся здесь.</p>'}</div>
+  <div class="ov2">
+    <section class="ov2-sec">
+      <article class="ov2-empty">
+        <h3>${done ? 'Резюме заполнено' : c.count ? `Резюме собрано на ${c.percent}%` : 'Заполните резюме'}</h3>
+        <p>По резюме помощник подбирает вакансии и стажировки, а бизнес может пригласить вас.</p>
+        ${done ? '' : '<small>Можно загрузить готовое резюме или заполнить его по блокам.</small>'}
+        <a class="btn" href="#/resume">${done ? 'Открыть резюме' : c.count ? 'Продолжить заполнение' : 'Заполнить резюме'}</a>
+      </article>
     </section>
+    ${ovQuick([
+      ['#/openings', 'folder', 'Вакансии и стажировки', 'Открытые предложения под ваше резюме'],
+      ['#/invitations', 'users', 'Приглашения', fresh.length ? `Новых приглашений: ${fresh.length}` : 'Пока нет новых приглашений'],
+    ])}
   </div>`);
 }

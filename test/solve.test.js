@@ -134,6 +134,30 @@ test('API: фраза → варианты → проект с планом, р�
     r = await call('GET', '/solutions');
     assert.strictEqual(r.data.projects.length, 1);
 
+    // «Найти специалиста» на этапе: сразу конкретные люди и исполнители
+    const spSt = p.plan.find((s) => s.specialist);
+    r = await call('GET', `/solutions/${id}/stage/${spSt.id}/specialists`);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+    assert.strictEqual(r.data.stage.id, spSt.id);
+    assert.ok(Array.isArray(r.data.candidates) && Array.isArray(r.data.executors));
+    assert.strictEqual((await call('GET', `/solutions/${id}/stage/nope/specialists`)).status, 404);
+
+    // «Другие варианты»: отдельный проект, повторный выбор не создаёт дубль
+    assert.ok(p.alternatives.length >= 1 && p.alternatives[0].canOpen);
+    r = await call('POST', `/solutions/${id}/alternative`, { index: 0 });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+    assert.strictEqual(r.data.created, true);
+    const altId = r.data.projectId;
+    assert.notStrictEqual(altId, id);
+    r = await call('POST', `/solutions/${id}/alternative`, { index: 0 });
+    assert.deepStrictEqual(r.data, { projectId: altId, created: false });
+    r = await call('GET', `/solutions/${altId}`);
+    assert.strictEqual(r.data.project.alternativeOf, id);
+    assert.strictEqual(r.data.project.alternatives.length, 0);
+    r = await call('GET', `/solutions/${id}`);
+    assert.strictEqual(r.data.project.alternatives[0].projectId, altId, 'исходный проект помнит созданный вариант');
+    assert.strictEqual((await call('POST', `/solutions/${id}/alternative`, { index: 9 })).status, 404);
+
     // чат проекта: свои функции
     assistant._setChatImpl(script([{ name: 'get_plan', arguments: {} }, 'Сейчас этап подключения.']));
     r = await call('POST', `/solutions/${id}/chat`, { text: 'Что сейчас делать?' });

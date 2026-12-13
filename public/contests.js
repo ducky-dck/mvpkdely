@@ -111,26 +111,28 @@ async function viewContests() {
     ${c.status === 'open' && c.deadlineAt ? `<p class="small">До конца: <b data-until="${esc(c.deadlineAt)}"></b></p>` : ''}
     <footer><a class="btn secondary" href="#/contest/${esc(c.id)}">${!biz && c.myStatus === 'invited' && c.status === 'inviting' ? 'Посмотреть приглашение' : 'Открыть'}</a></footer>
   </article>`;
-  const how = `<ul class="ct-how">
-    <li><b>Короткий список 2–3 участников</b> — платформа подбирает и объясняет выбор</li>
-    <li><b>Платное участие</b> — каждый, кто сдал прототип, получает фиксированную сумму из эскроу; победитель — оплачиваемый пилот</li>
-    <li><b>Слепое сравнение</b> — во время таймера участники видят только таблицу, без чужих решений</li>
-    <li><b>Проверка на ваших документах</b> — точность, скорость и цену считает код платформы на документах, которых участники не видели</li>
-  </ul>`;
+  // четыре плашки: кого приглашают, что сдать, как проверяют, как оплачивают
+  const how = `<section class="ov2-sec"><h2 class="ov2-h">Как это работает</h2><div class="ct2-tiles">
+    <div><b>Кого приглашают</b><small>Платформа подбирает 2–3 исполнителей по навыкам и опыту и объясняет выбор.</small></div>
+    <div><b>Что нужно сдать</b><small>Прототип на документах бизнеса. До конца таймера решения других участников скрыты.</small></div>
+    <div><b>Как проверяют</b><small>Точность, скорость и стоимость сравниваются на документах, которых участники не видели.</small></div>
+    <div><b>Как оплачивают</b><small>За сданный прототип — фиксированная оплата из эскроу. Победителю предлагают оплачиваемый пилот.</small></div>
+  </div></section>`;
   if (biz) {
-    render(`<div class="tl-page ct-page">
-      <section class="ct-intro"><h2>Конкурс прототипов вместо выбора «на глаз»</h2>
-        <p>Загрузите 30–50 настоящих документов из своей работы — например, накладных от поставщиков или заявок от клиентов. 2–3 исполнителя сделают решение, а платформа проверит каждое на части этих документов, которую участникам не показывают, и покажет, кто ошибается меньше.</p>${how}
-        <a class="btn" href="#/contests/new">Устроить конкурс прототипов</a></section>
-      <section><h2>Мои конкурсы</h2><div class="tl-ops">${d.contests.length ? d.contests.map(card).join('') : '<p class="muted">Конкурсов пока нет.</p>'}</div></section>
+    render(`<div class="ov2 ct2 tl-page ct-page">
+      <p class="ct2-lead">Загрузите 30–50 настоящих документов из своей работы — например, накладных от поставщиков или заявок от клиентов. 2–3 исполнителя сделают решение, а платформа проверит каждое на документах, которых участники не видели, и покажет, кто ошибается меньше.</p>
+      <div><a class="btn" href="#/contests/new">Устроить конкурс прототипов</a></div>
+      <section class="ov2-sec"><h2 class="ov2-h">Мои конкурсы</h2><div class="tl-ops">${d.contests.length ? d.contests.map(card).join('') : '<p class="hr2-empty">Конкурсов пока нет.</p>'}</div></section>
     </div>`);
   } else {
     const badge = (b) => `<li><b>${b.kind === 'winner' ? 'Победитель' : 'Финалист'}</b> · ${esc(b.title)} (${esc(b.company)}) — ${b.place} место из ${b.of}, точность ${ctPct(b.accuracy)}, балл ${ctNum(b.score, 1)}</li>`;
-    render(`<div class="tl-page ct-page">
-      <section class="ct-intro"><h2>Конкурсы прототипов</h2>
-        <p>Бизнес приглашает 2–3 исполнителя сделать решение на своих данных. Это шанс показать результат до договора: за сданный прототип платят, победитель получает пилот.</p>${how}</section>
-      <section><h2>Приглашения и участие</h2><div class="tl-ops">${d.contests.length ? d.contests.map(card).join('') : '<p class="muted">Пока приглашений нет. Платформа зовёт в конкурсы по резюме — <a href="#/resume">дополните навыки и опыт</a>.</p>'}</div></section>
-      ${d.badges?.length ? `<section><h2>Мои результаты</h2><ul class="ct-badges">${d.badges.map(badge).join('')}</ul></section>` : ''}
+    render(`<div class="ov2 ct2 tl-page ct-page">
+      <p class="ct2-lead">Покажите, как ваше решение работает на задаче бизнеса, до заключения договора.</p>
+      ${how}
+      <section class="ov2-sec"><h2 class="ov2-h">Приглашения и участие</h2>${d.contests.length
+        ? `<div class="tl-ops">${d.contests.map(card).join('')}</div>`
+        : `<article class="ct2-empty"><div><b>Пока нет приглашений</b><small>Добавьте навыки и опыт в резюме, чтобы вас могли подобрать на конкурс.</small></div><a class="btn" href="#/resume">Дополнить резюме</a></article>`}</section>
+      ${d.badges?.length ? `<section class="ov2-sec"><h2 class="ov2-h">Мои результаты</h2><ul class="ct-badges">${d.badges.map(badge).join('')}</ul></section>` : ''}
     </div>`);
   }
   ctStartTimer(() => location.hash.startsWith('#/contests') && viewContests());

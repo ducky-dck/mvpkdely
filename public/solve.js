@@ -67,6 +67,7 @@ function pjListRow(p) {
 async function viewSolutions() {
   if (state.user?.role === 'executor' && typeof viewInvitations === 'function') return viewInvitations(); // у исполнителя «Мои проекты» — отклики и приглашения
   const { projects } = await api('/solutions');
+  if (typeof shellLoadProjects === 'function') shellLoadProjects(true);
   render(`<div class="tl-page pjl-page">
     <section class="pjl-new">
       <p>Опишите задачу одной фразой — помощник задаст пару вопросов, найдёт цены, предложит варианты и составит календарный план.</p>
@@ -361,23 +362,159 @@ function pjFocusKey() {
   return keys.length ? keys.map((k) => `[data-${k}="${CSS.escape(a.dataset[k])}"]`).join('') : '';
 }
 
+// ---------- страница проекта по финальному макету («ПРОЕКТ 2» и состояния контрольной точки) ----------
+// «Контрольная точка 2: замена работает?» → «Замена работает?» (подпись «Контрольная точка» — над названием)
+const pj2CpTitle = (t) => {
+  const x = String(t).replace(/^Контрольная точка \d+:\s*/, '');
+  return x.charAt(0).toUpperCase() + x.slice(1);
+};
+const PJ2_KADR = new Set(['legal', 'wait']);
+// сводка: описание, четыре показателя прогноза, «Подробнее» раскрывает подход, условия и источники
+function pj2SummaryHtml(p) {
+  const v = p.variant || {};
+  const e = p.economics || {};
+  const f = p.forecast || {};
+  const savings = e.savingsMonthly !== null && e.savingsMonthly !== undefined ? `${pjRub(e.savingsMonthly)}/мес` : e.freedHours ? `≈${e.freedHours} ч/мес` : 'Уточнить';
+  const staff = e.staffBefore ? `${e.staffAfter ?? e.staffBefore} из ${e.staffBefore}` : 'Без сокращения';
+  const metric = (k, val) => `<div class="pj2-m"><small>${k}</small><b>${esc(val)}</b></div>`;
+  const lessMoney = f.savingsMonthly !== null && f.savingsMonthly !== undefined && e.savingsMonthly !== null && e.savingsMonthly !== undefined && f.savingsMonthly < e.savingsMonthly;
+  const status = f.overdue ? `Этап отстаёт на ${f.overdue} дн.` : f.delay ? `Срок сдвинулся на ${f.delay} дн.` : lessMoney ? `Сейчас экономия ниже плана: ${pjRub(f.savingsMonthly)}/мес` : '';
+  const more = [
+    v.approach ? `<p><b>Подход.</b> ${esc(v.approach)}</p>` : '',
+    v.aiTakes?.length ? `<p><b>Что возьмёт на себя ИИ:</b> ${esc(v.aiTakes.join(', '))}</p>` : '',
+    p.request && p.request !== p.title ? `<p><b>Задача:</b> «${esc(p.request)}»</p>` : '',
+    e.assumptions?.length ? `<p><b>Из чего посчитано:</b> ${esc(e.assumptions.join('. '))}</p>` : '',
+    (v.services || []).some((x) => x.source) ? `<p><b>Источники цен:</b> ${(v.services || []).filter((x) => x.source).map((x) => `<a href="${esc(x.source)}" target="_blank" rel="noopener nofollow">${esc(x.name)}</a>`).join(', ')}</p>` : '',
+    p.plannedEnd ? `<p><b>Результат к</b> ${esc(pjFull(p.plannedEnd))}</p>` : '',
+  ].join('');
+  return `<section class="pj2-sum" aria-labelledby="pj2T">
+    <h2 id="pj2T">${esc(p.title)}</h2>
+    ${v.title || v.approach ? `<p class="pj2-lead">${esc(v.title ? `${v.title}${v.approach ? `. ${v.approach}` : ''}` : v.approach)}</p>` : ''}
+    <div class="pj2-ms">${metric('Ожидаемая экономия', savings)}${metric('Вложения', e.oneTime ? pjRub(e.oneTime) : 'Без вложений')}${metric('Окупаемость', e.paybackMonths !== null && e.paybackMonths !== undefined ? `${pjNum(e.paybackMonths)} мес` : 'Уточнить')}${metric('Целевой штат', staff)}</div>
+    <div class="pj2-sum-foot">
+      ${more ? `<details class="pj2-more"><summary>Подробнее: подход, условия и источники</summary><div class="pj2-more-body">${more}</div></details>` : '<span></span>'}
+      <p class="pj2-note">Прогноз проекта. Показатели проверим на контрольной точке.${status ? ` <b>${esc(status)}.</b>` : ''}</p>
+    </div>
+  </section>`;
+}
+
+// контрольная точка: форма «Внести факт» под строкой и результат «Цель / Факт / Статус»
+function pj2CpFormHtml(p, s) {
+  const prev = p.checkpoints.find((c) => c.stageId === s.id);
+  return `<form class="pj2-in" data-cpform="${esc(s.id)}">
+    <h4>Фактические показатели</h4>
+    <p class="pj2-cap">Внесите результаты проверки — сайт сравнит их с целями проекта.</p>
+    <div class="pj2-fields">${(p.metrics || [])
+      .map(
+        (m) => `<label><span>${esc(m.name)}</span><span class="pj2-input"><input name="${esc(m.key)}" inputmode="decimal" autocomplete="off" placeholder="Значение" value="${prev ? esc(prev.rows.find((r) => r.key === m.key)?.fact ?? '') : ''}"><i>${esc(m.unit || '')}</i></span><small>Цель: ${m.better === 'more' ? 'не меньше' : 'не больше'} ${esc(pjMetric(m.target, m.unit))}</small></label>`,
+      )
+      .join('')}</div>
+    <div class="pj2-actions"><button class="btn ghost" type="button" data-cpclose>Отмена</button><button class="btn" type="submit">Сравнить с планом</button></div>
+  </form>`;
+}
+function pj2CpResultHtml(c) {
+  const rows = c.rows.filter((r) => r.fact !== null);
+  const ok = rows.filter((r) => r.ok !== false).length;
+  const next = [c.analysis?.summary, ...(c.analysis?.recommendations || []).slice(0, 1)].filter(Boolean).join(' ');
+  return `<div class="pj2-in${PJ.newCp === c.stageId ? ' is-new' : ''}">
+    <div class="pj2-in-head"><h4>Достигнуты ${ok} из ${rows.length} целей</h4><small>замер ${c.at ? esc(pjLong(c.at.slice(0, 10))) : ''}</small></div>
+    <div class="pj2-table" role="table">
+      <div class="pj2-tr pj2-th" role="row"><span role="columnheader">Показатель</span><span role="columnheader">Цель</span><span role="columnheader">Факт</span><span role="columnheader">Статус</span></div>
+      ${rows.map((r) => `<div class="pj2-tr" role="row"><span role="cell">${esc(r.name)}</span><span role="cell">${esc(pjMetric(r.target, r.unit))}</span><span role="cell"><b>${esc(pjMetric(r.fact, r.unit))}</b></span><span role="cell" class="${r.ok === false ? 'is-bad' : ''}">${r.ok === false ? 'Не достигнута' : 'Достигнута'}</span></div>`).join('')}
+    </div>
+    ${next ? `<div class="pj2-next"><b>Что дальше</b><p>${esc(next)}</p></div>` : ''}
+    <div class="pj2-actions"><button class="btn ghost" type="button" data-cp="${esc(c.stageId)}">Обновить показатели</button></div>
+  </div>`;
+}
+
+// маршрут: одна активная «Готово», без дат и кнопок «Начать»; кадровые этапы — отдельным блоком
+function pj2RouteHtml(p) {
+  const plan = p.plan || [];
+  const cur = plan.find((s) => s.status !== 'done' && s.open && !PJ2_KADR.has(s.kind)) || null;
+  const curIdx = cur ? plan.indexOf(cur) : -1;
+  const nextWork = plan.find((s, i) => i > curIdx && s.status !== 'done' && !PJ2_KADR.has(s.kind)) || null;
+  const out = [];
+  let kadrPut = false;
+  plan.forEach((s) => {
+    if (PJ2_KADR.has(s.kind)) {
+      if (kadrPut) return;
+      kadrPut = true;
+      const k = plan.filter((x) => PJ2_KADR.has(x.kind));
+      const locked = k.some((x) => !x.open);
+      out.push(`<section class="pj2-kadr" aria-label="Кадровые этапы"><h3>Кадровые этапы</h3>
+        ${locked ? '<p class="pj2-cap">Откроются после контрольной точки, которая подтвердит, что замена работает. Отметки технических шагов их не запускают.</p>' : ''}
+        <ul>${k.map((x) => `<li${x.status === 'done' ? ' class="is-done"' : ''}>${esc(x.title)}${x.status === 'done' ? ' <small>выполнено</small>' : ''}</li>`).join('')}</ul></section>`);
+      return;
+    }
+    const isCur = cur && s.id === cur.id;
+    if (s.kind === 'checkpoint') {
+      const cp = p.checkpoints.find((c) => c.stageId === s.id);
+      const open = PJ.cp === s.id;
+      const btn = open ? `<button type="button" class="btn ghost small" data-cpclose>Свернуть</button>` : cp ? '' : `<button type="button" class="btn${isCur ? '' : ' pj2-white'}" data-cp="${esc(s.id)}"${isCur ? '' : ' disabled title="Станет доступно после предыдущих этапов"'}>Внести факт</button>`;
+      out.push(`<article class="pj2-row is-cp${isCur ? ' is-cur' : ''}" id="st-${esc(s.id)}">
+        <div class="pj2-row-main"><div><small class="pj2-k">Контрольная точка</small><h4>${esc(pj2CpTitle(s.title))}</h4></div><div class="pj2-btns">${btn}</div></div>
+        ${open ? pj2CpFormHtml(p, s) : cp ? pj2CpResultHtml(cp) : ''}
+      </article>`);
+      return;
+    }
+    const done = s.status === 'done';
+    const sub = done ? 'Выполнено' : isCur ? 'Сейчас идёт' : nextWork && s.id === nextWork.id ? 'Следующий этап' : s.specialist ? `Нужен ${s.specialist.role}` : !s.open ? 'Откроется после контрольной точки' : 'Впереди';
+    const ready = done
+      ? `<button type="button" class="btn pj2-done" disabled aria-pressed="true">Готово</button>`
+      : isCur
+        ? `<button type="button" class="btn" data-st="${esc(s.id)}" data-a="done">Готово</button>`
+        : `<button type="button" class="btn pj2-white" disabled title="Станет доступно, когда до этапа дойдёт очередь">Готово</button>`;
+    const find = s.specialist && !done ? `<a class="btn pj2-white" href="#/hire/stage/${esc(p.id)}/${esc(s.id)}">Найти специалиста</a>` : '';
+    out.push(`<article class="pj2-row${isCur ? ' is-cur' : ''}${done ? ' is-done' : ''}" id="st-${esc(s.id)}">
+      <div class="pj2-row-main"><div><h4>${esc(s.title)}</h4><small class="pj2-k">${esc(sub)}${s.specialist && (isCur || (nextWork && s.id === nextWork.id)) ? ` · нужен ${esc(s.specialist.role)}` : ''}</small></div><div class="pj2-btns">${find}${ready}</div></div>
+    </article>`);
+  });
+  return `<section class="pj2-route" aria-labelledby="pj2RouteT"><h3 id="pj2RouteT" class="pj2-h">Маршрут решения</h3>${out.join('')}</section>`;
+}
+
+// справа: сервисы и цены, риски, другие варианты (каждый открывает свой проект)
+function pj2SideHtml(p) {
+  const v = p.variant || {};
+  const sec = (title, body) => `<section class="pj2-side-sec"><h3>${title}</h3>${body}</section>`;
+  return [
+    v.services?.length
+      ? sec('Сервисы и цены', `<ul>${v.services.map((x) => `<li><span>${esc(x.name)}${x.plan ? ` · ${esc(x.plan)}` : ''}</span><small>${x.monthly ? `${pjRub(x.monthly)}/мес` : x.oneTime ? `${pjRub(x.oneTime)} разово` : 'цена уточняется'}${x.source ? ` · <a href="${esc(x.source)}" target="_blank" rel="noopener nofollow">источник</a>` : ''}</small></li>`).join('')}</ul>`)
+      : '',
+    v.risks?.length ? sec('Риски', `<ul>${v.risks.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`) : '',
+    p.alternatives?.length
+      ? sec(
+          'Другие варианты',
+          `<ul>${p.alternatives
+            .map(
+              (a, i) => `<li>${a.canOpen ? `<button type="button" class="pj2-alt" data-alt="${i}">${esc(a.title)}</button>` : `<span>${esc(a.title)}</span>`}<small>${a.oneTime ? `Вложения: ${pjRub(a.oneTime)}` : 'Без вложений'}${a.savingsMonthly !== null && a.savingsMonthly !== undefined ? ` · экономия ${pjRub(a.savingsMonthly)}/мес` : ''}${a.projectId ? ' · проект открыт' : ''}</small></li>`,
+            )
+            .join('')}</ul>`,
+        )
+      : '',
+  ].join('');
+}
+
 function drawSolution() {
   const p = PJ.data.project;
   document.title = `${p.title} — К делу`;
   const keepY = PJ.drawn === PJ.id ? window.scrollY : 0; // действия на странице не отбрасывают её наверх
   const focusKey = pjFocusKey();
-  render(`<div class="pj-page pjp">
-    <a class="pjp-back" href="#/projects">← Все проекты</a>
-    ${headHtml(p)}
-    ${resultHtml(p)}
-    <div class="pjp-cols">
-      <div class="pjp-main">${nowHtml(p)}${decisionsHtml(p)}${planHtml(p)}</div>
-      <aside class="pjp-side" aria-label="Подробности">${sideHtml(p)}</aside>
+  render(`<div class="pj-page pjp pj2">
+    <a class="pj2-back" href="#/projects">Все проекты</a>
+    ${pj2SummaryHtml(p)}
+    <div class="pj2-cols">
+      <div class="pj2-main">${pj2RouteHtml(p)}</div>
+      <aside class="pj2-side" aria-label="Подробности">${pj2SideHtml(p)}</aside>
     </div>
     ${chatHtml(p)}
   </div>`);
   PJ.drawn = PJ.id;
   if (keepY) window.scrollTo(0, keepY);
+  const backStage = sessionStorage.getItem('kdStage');
+  if (backStage) {
+    sessionStorage.removeItem('kdStage');
+    document.getElementById(`st-${backStage}`)?.scrollIntoView({ block: 'center' });
+  }
   if (focusKey) (document.querySelector(`.pjp ${focusKey}`) || document.getElementById('pjpNowT'))?.focus({ preventScroll: true });
   const log = document.getElementById('pjLog');
   if (log) log.scrollTop = log.scrollHeight;
@@ -527,6 +664,21 @@ function wireSolution() {
       }),
   );
   root.querySelectorAll('[data-pjs]').forEach((b) => (b.onclick = () => pjChat(b.dataset.pjs)));
+  root.querySelectorAll('[data-alt]').forEach(
+    (b) =>
+      (b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const r = await api(`/solutions/${PJ.id}/alternative`, { method: 'POST', body: { index: Number(b.dataset.alt) } });
+          if (typeof shellLoadProjects === 'function') await shellLoadProjects(true);
+          if (r.created) toast('Открыт отдельный проект по этому варианту — исходный не изменился');
+          location.hash = `#/project/${r.projectId}`;
+        } catch (e) {
+          toast(e.message, true);
+          b.disabled = false;
+        }
+      }),
+  );
   root.querySelectorAll('[data-pick]').forEach((b) => (b.disabled = true)); // варианты в истории — только для чтения
   wireComposer(document.getElementById('pjForm'), {
     onSend: pjChat,

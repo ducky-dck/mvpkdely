@@ -1142,6 +1142,48 @@ route('DELETE', /^\/api\/solutions\/([\w-]+)$/, async (req, [id]) => {
   return { deleted: true };
 });
 
+// Подбор из этапа проекта: конкретные специалисты нужного профиля, без анкеты и запроса
+route('GET', /^\/api\/solutions\/([\w-]+)\/stage\/([\w-]+)\/specialists$/, async (req, [id, sid]) => {
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  const st = (ctx.project.plan || []).find((x) => x.id === sid);
+  if (!st || !st.specialist) throw new HttpError(404, 'У этого этапа нет профиля специалиста');
+  const role = str(st.specialist.role, 80);
+  const skills = (st.specialist.skills || []).map((x) => str(x, 40)).filter(Boolean).slice(0, 6);
+  const opening = { title: role, skills, tasks: [str(st.title, 140)], type: 'vacancy', paid: true, workplace: 'any' };
+  const m = await talent.matchResumes(db, opening, ctx.user.id, { limit: 8, withAi: false });
+  const want = [role, ...skills, st.title].join(' ').toLowerCase();
+  // только люди нужного профиля: навык из профиля этапа или слово из роли в должности/навыках; случайных не подставляем
+  const stems = [...new Set(`${role} ${skills.join(' ')}`.toLowerCase().split(/[^a-zа-яё0-9]+/i).filter((w) => w.length >= 4).map((w) => w.slice(0, 6)))];
+  const skillSet = new Set(skills.map((x) => x.toLowerCase()));
+  const relevant = (c) => {
+    const text = [c.position, ...(c.skills || [])].join(' ').toLowerCase();
+    return (c.skills || []).some((k) => skillSet.has(String(k).toLowerCase())) || stems.some((w) => text.includes(w));
+  };
+  const candidates = m.candidates.filter(relevant).map((c) => {
+    const r = db.resumes.find((x) => x.id === c.resumeId);
+    const skill = (c.skills || []).find((k) => want.includes(String(k).toLowerCase())) || (c.skills || [])[0] || '';
+    const wp = { office: 'офис', remote: 'удалённо', hybrid: 'гибрид', any: '' }[r?.format?.workplace] || '';
+    return { ...c, workplace: wp, skill };
+  });
+  const tags = projects.TAGS.filter((t) => want.includes(t.toLowerCase()));
+  const executors = projects
+    .matchExecutors(db, { industry: '', tags, budget: null })
+    .filter((x) => x.matchedTags.length)
+    .map((x) => ({ id: x.executor.id, name: x.executor.name, type: x.executor.type, city: x.executor.city, remote: x.executor.remote, skill: x.matchedTags.slice(0, 2).join(', ') }));
+  return { project: { id: ctx.project.id, title: ctx.project.title }, stage: { id: st.id, title: st.title }, role, skills, candidates, executors };
+});
+
+// «Другие варианты»: отдельный проект по выбранной альтернативе; исходный не меняется, дубль не создаётся
+route('POST', /^\/api\/solutions\/([\w-]+)\/alternative$/, async (req, [id]) => {
+  const body = await readBody(req);
+  const db = store.get();
+  const ctx = solutionCtx(db, req, id);
+  const r = await solve.createFromAlternative(db, ctx.user, ctx.project, Number(body.index), store.newId);
+  store.save();
+  return { projectId: r.project.id, created: r.created };
+});
+
 // ---------- фото профиля: браузер присылает уже обрезанное и сжатое изображение ----------
 const AVATAR_MAX = 1024 * 1024;
 const avatarKind = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'jpeg' : b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'webp' : null);

@@ -16,29 +16,66 @@ const asFmt = (t) =>
 const asWhyHtml = (m) => (m.why && m.why.text ? `<details class="as-why"><summary>Зачем это спрашиваем</summary><p>${esc(m.why.text)}</p></details>` : '');
 // Запись переписки: текст, карточки вариантов решения, ссылка на созданный проект (общая для панели и страницы проекта)
 const asRub = (n) => (n === null || n === undefined ? '—' : `${Math.round(n).toLocaleString('ru-RU')} ₽`);
-function asEntryHtml(m) {
+// Варианты решения по финальному макету: карточка целиком выбирает вариант, «Подробнее» только раскрывает.
+const asNum = (n) => (n === null || n === undefined ? null : n);
+const asPayback = (v) => (asNum(v.e.paybackMonths) !== null ? `${String(v.e.paybackMonths).replace('.', ',')} мес` : null);
+function asVariantHtml(v) {
+  const svc = v.services || [];
+  const need = [
+    ...svc.map((x) => `${esc(x.name)}${x.plan ? `, ${esc(x.plan)}` : ''}${x.monthly ? ` — ${asRub(x.monthly)}/мес` : x.oneTime ? ` — ${asRub(x.oneTime)} разово` : ' — цена уточняется'}`),
+    ...(v.specialists?.length ? [`Нужен человек: ${esc(v.specialists.join(', '))}${v.platform && (v.platform.candidates || v.platform.executors) ? ` — на «К делу» есть: резюме ${v.platform.candidates}, исполнителей ${v.platform.executors}` : ''}`] : []),
+  ];
+  const basis = [
+    ...(v.e.staffBefore && v.e.cut ? [`Штат: ${v.e.staffBefore} → ${v.e.staffAfter ?? v.e.staffBefore}`] : []),
+    ...(v.e.freedHours ? [`Высвобождается ≈${v.e.freedHours} ч в месяц`] : []),
+    ...(v.e.assumptions || []).map(esc),
+  ];
+  const sources = svc.filter((x) => x.source);
+  const col = (title, items) => (items.length ? `<div><b>${title}</b><ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul></div>` : '');
+  return `<article class="as-var" data-pick="${v.n}" tabindex="0" role="button" aria-label="Выбрать вариант ${v.n}: ${esc(v.title)}">
+    <div class="as-var-top">
+      <header><span class="as-var-n">${v.n}</span><div>${v.kindLabel ? `<small class="as-var-kind">${esc(v.kindLabel)}</small>` : ''}<b>${esc(v.title)}</b></div></header>
+      ${v.approach ? `<p class="as-var-approach">${esc(v.approach)}</p>` : ''}
+      <dl class="as-var-nums">
+        <div><dt>Экономия</dt><dd>${asNum(v.e.savingsMonthly) !== null ? `${asRub(v.e.savingsMonthly)}/мес` : 'Уточнить'}</dd></div>
+        <div><dt>Вложения</dt><dd>${asNum(v.e.oneTime) !== null ? asRub(v.e.oneTime) : 'Уточнить'}</dd></div>
+        <div><dt>Окупаемость</dt><dd>${asPayback(v) || 'Уточнить'}</dd></div>
+        <div><dt>Внедрение</dt><dd>~${v.weeks} нед.</dd></div>
+      </dl>
+    </div>
+    <details class="as-var-more"><summary>Подробнее: подход, условия и источники</summary>
+      <div class="as-var-cols">${col('Что делает ИИ', (v.aiTakes || []).map(esc))}${col('Что нужно для запуска', need)}${col('На чём основан расчёт', basis)}</div>
+      ${sources.length ? `<p class="as-var-src">Источник цен: ${sources.map((x) => `<a href="${esc(x.source)}" target="_blank" rel="noopener nofollow">${esc(x.name)}</a>`).join(', ')}</p>` : ''}
+    </details>
+  </article>`;
+}
+// Сравнение: строки вариантов в одинаковых колонках; рекомендацию считает код — самая короткая окупаемость
+function asCompareHtml(items) {
+  const withPb = items.filter((v) => asNum(v.e.paybackMonths) !== null);
+  const best = withPb.length ? withPb.reduce((x, y) => (y.e.paybackMonths < x.e.paybackMonths ? y : x)) : null;
+  const cell = (x) => (x === null ? '<span class="as-cmp-q">Уточнить</span>' : x);
+  const monthly = (v) => (v.e.servicesMonthly ? asRub(v.e.servicesMonthly) : (v.services || []).some((x) => !x.monthly && !x.oneTime) ? null : asRub(0));
+  return `<section class="as-cmp"><h3>Сравнение вариантов</h3>
+    <div class="as-cmp-table" role="table">
+      <div class="as-cmp-row as-cmp-head" role="row"><span role="columnheader">Вариант</span><span role="columnheader">Разово</span><span role="columnheader">В месяц</span><span role="columnheader">Окупаемость</span><span role="columnheader">Внедрение</span></div>
+      ${items
+        .map(
+          (v) => `<div class="as-cmp-row" role="row" data-pick="${v.n}" tabindex="0" aria-label="Выбрать вариант ${v.n}">
+        <span class="as-cmp-name" role="cell"><i class="${best && best.n === v.n ? 'on' : ''}">${v.n}</i><span><b>${esc(v.title)}</b>${v.kindLabel ? `<small>${esc(v.kindLabel)}</small>` : ''}</span></span>
+        <span role="cell"><b>${cell(asNum(v.e.oneTime) !== null ? asRub(v.e.oneTime) : null)}</b></span>
+        <span role="cell">${cell(monthly(v))}</span>
+        <span role="cell">${cell(asPayback(v))}</span>
+        <span role="cell">~${v.weeks} нед.</span></div>`,
+        )
+        .join('')}
+    </div>
+    ${best ? `<p class="as-cmp-rec">Быстрее всего окупится вариант ${best.n} — за ${asPayback(best)}.</p>` : ''}
+    <p class="as-cmp-note">Оценка по найденным ценам и вашим ответам — проверьте тарифы перед запуском.</p>
+  </section>`;
+}
+function asEntryHtml(m, opts = {}) {
   if (m.role === 'variants')
-    return `<div class="as-vars">${m.items
-      .map(
-        (v) => `<article class="as-var">
-        <header><span class="as-var-n">${v.n}</span><div>${v.kindLabel ? `<small class="as-var-kind">${esc(v.kindLabel)}</small>` : ''}<b>${esc(v.title)}</b></div></header>
-        <p>${esc(v.approach || '')}</p>
-        ${v.aiTakes?.length ? `<p class="as-var-ai">ИИ забирает: ${esc(v.aiTakes.join(', '))}</p>` : ''}
-        <dl class="as-var-nums">
-          <div><dt>Экономия</dt><dd>${v.e.savingsMonthly !== null ? `${asRub(v.e.savingsMonthly)}/мес` : '—'}</dd></div>
-          <div><dt>Вложения</dt><dd>${asRub(v.e.oneTime)}</dd></div>
-          <div><dt>Окупаемость</dt><dd>${v.e.paybackMonths !== null ? `${String(v.e.paybackMonths).replace('.', ',')} мес` : '—'}</dd></div>
-          <div><dt>Внедрение</dt><dd>~${v.weeks} нед.</dd></div>
-        </dl>
-        ${v.e.staffBefore && v.e.cut ? `<p class="as-var-ai">Штат: ${v.e.staffBefore} → ${v.e.staffAfter ?? v.e.staffBefore}</p>` : ''}
-        ${v.e.freedHours ? `<p class="as-var-ai">Высвобождается ≈${v.e.freedHours} ч в месяц</p>` : ''}
-        ${v.services?.length ? `<ul class="as-var-svc">${v.services.map((x) => `<li>${esc(x.name)}${x.plan ? `, ${esc(x.plan)}` : ''}${x.monthly ? ` — ${asRub(x.monthly)}/мес` : x.oneTime ? ` — ${asRub(x.oneTime)} разово` : ' — цена уточняется'}${x.priceNote ? ` <small>(${esc(x.priceNote)})</small>` : ''}${x.source ? ` <a href="${esc(x.source)}" target="_blank" rel="noopener nofollow">источник</a>` : ''}</li>`).join('')}</ul>` : ''}
-        ${v.specialists?.length ? `<p class="as-var-ai">Нужен человек: ${esc(v.specialists.join(', '))}. ${v.platform ? (v.platform.candidates || v.platform.executors ? `На «К делу» уже есть: резюме — ${v.platform.candidates}, исполнителей — ${v.platform.executors}` : 'Подходящих пока нет — опубликуем вакансию на «К делу»') : 'Подберём на «К делу»'}</p>` : ''}
-        ${v.e.assumptions?.length ? `<p class="as-var-note">${esc(v.e.assumptions.join('. '))}</p>` : ''}
-        <button type="button" class="btn small" data-pick="${v.n}">Выбрать вариант ${v.n}</button>
-      </article>`,
-      )
-      .join('')}</div>`;
+    return `<p class="as-vars-label">Варианты:</p><div class="as-vars">${m.items.map(asVariantHtml).join('')}</div>${opts.compare && m.items.length > 1 ? asCompareHtml(m.items) : ''}`;
   if (m.role === 'project') return `<div class="as-msg act">${asFmt(m.text)} <a href="#/project/${esc(m.projectId)}">Открыть проект →</a></div>`;
   const files = m.files?.length ? `<div class="ap-att">${m.files.map((n) => `<span class="ap-chip">${AP_ICON.file}${esc(n)}</span>`).join('')}</div>` : '';
   return `<div class="as-msg ${m.role === 'user' ? 'me' : m.role === 'action' ? 'act' : 'ai'}">${asFmt(m.text)}${files}${m.role === 'assistant' ? asWhyHtml(m) : ''}</div>`;
@@ -254,10 +291,11 @@ async function apRecStop(form) {
 
 // ---------- страница помощника ----------
 const AP_LOGO = '<img src="/favicon.svg" alt="" width="15" height="15">';
+const AP_PLUS = apSvg('<path d="M12 5v14"/><path d="M5 12h14"/>', 16);
 
 function apMsgHtml(m, i) {
   const fresh = i >= AS.seen ? ' is-new' : '';
-  if (m.role === 'variants' || m.role === 'project' || m.role === 'action') return `<div class="ap-wide${fresh}">${asEntryHtml(m)}</div>`;
+  if (m.role === 'variants' || m.role === 'project' || m.role === 'action') return `<div class="ap-wide${fresh}">${asEntryHtml(m, { compare: m.role === 'variants' })}</div>`;
   const me = m.role === 'user';
   const files = m.files?.length ? `<div class="ap-att">${m.files.map((n) => `<span class="ap-chip">${AP_ICON.file}${esc(n)}</span>`).join('')}</div>` : '';
   return `<div class="ap-msg${me ? ' me' : ''}${fresh}"><div class="ap-ava">${me ? AP_ICON.user : AP_LOGO}</div><div class="ap-bubble">${asFmt(m.text)}${files}${me ? '' : asWhyHtml(m)}</div></div>`;
@@ -296,8 +334,8 @@ function apDraw() {
   if (empty) {
     render(`<div class="ap-page ap-empty">
       <div class="ap-hero">
-        <div class="ap-brand"><img src="/favicon.svg" alt="" width="40" height="40"><span>Помощник</span></div>
-        <p class="ap-sub">${exec ? 'Соберу резюме, найду стажировки и вакансии, помогу откликнуться и ответить на приглашения.' : 'Опишите задачу одной фразой — например, «клиенты ждут ответа в мессенджерах по три часа, хочу отвечать за минуту». Задам пару вопросов, найду цены и предложу три варианта решения с планом.'}</p>
+        <h2 class="ap-title">Помощник</h2>
+        <p class="ap-sub">${exec ? 'Соберу резюме, найду стажировки и вакансии, помогу откликнуться.' : 'Опишите задачу бизнеса. Я уточню детали и предложу варианты с планом.'}</p>
         ${composer}
         <div class="ap-chips">${(d.suggestions || []).map((x) => `<button type="button" class="ap-sugg" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
         ${d.enabled === false ? '<p class="ap-note">ИИ сейчас недоступен — подскажу нужные разделы.</p>' : ''}
@@ -305,7 +343,7 @@ function apDraw() {
     </div>`);
   } else {
     render(`<div class="ap-page">
-      <div class="ap-top"><button type="button" class="btn small secondary" id="apReset">${AP_ICON.reset} Новый чат</button></div>
+      <div class="ap-top"><h2 class="ap-title">Помощник</h2><button type="button" class="btn small secondary" id="apReset">${AP_PLUS} Новый разговор</button></div>
       <div class="ap-thread" id="apThread">
         ${d.log.map(apMsgHtml).join('')}
         ${d.pending ? `<div class="ap-wide"><div class="as-confirm${d.pending.id !== AS.seenPending ? ' is-new' : ''}"><b>${esc(d.pending.title)}</b>${d.pending.details ? `<p>${asFmt(d.pending.details)}</p>` : ''}<div class="as-row"><button type="button" class="btn" id="apYes">Подтвердить</button><button type="button" class="btn secondary" id="apNo">Отмена</button></div></div></div>` : ''}
@@ -326,7 +364,19 @@ function apDraw() {
       yes.onclick = () => apConfirm(true);
       document.getElementById('apNo').onclick = () => apConfirm(false);
     }
-    th.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => apSend(`Выбираю вариант ${b.dataset.pick}`)));
+    th.querySelectorAll('[data-pick]').forEach((b) => {
+      const pick = (e) => {
+        if (e.target.closest('summary, details, a')) return; // «Подробнее» и источники только раскрывают
+        apSend(`Выбираю вариант ${b.dataset.pick}`);
+      };
+      b.onclick = pick;
+      b.onkeydown = (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === b) {
+          e.preventDefault();
+          pick(e);
+        }
+      };
+    });
   }
   document.querySelectorAll('.ap-sugg').forEach((b) => (b.onclick = () => apSend(b.dataset.s)));
   wireComposer(document.getElementById('apForm'), {
